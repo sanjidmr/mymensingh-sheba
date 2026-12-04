@@ -61,10 +61,6 @@ export default function ServiceHeroCta({
         <p className={`mt-2 text-[11.5px] leading-relaxed ${clean ? 'text-ink-500' : 'text-brand-200/80'}`}>
           আপনার যোগাযোগের তথ্য পাবলিক প্রোফাইলে দেখানো হয় না।
         </p>
-      ) : category === 'kajer-bua' ? (
-        <p className={`mt-2 text-center text-xs leading-relaxed sm:text-left ${clean ? 'text-ink-500' : 'text-brand-200/80'}`}>
-          আপনার যোগাযোগের তথ্য গোপন থাকবে; অনুরোধটি অ্যাডমিন টিমের কাছে যাবে।
-        </p>
       ) : null}
     </div>
   );

@@ -87,9 +87,9 @@ export interface TutorJoin {
 /**
  * Monthly expected fee, in Bangla, for a tutor profile.
  */
-export function formatTutorFee(amount: number): string {
+export function formatTutorFee(amount: number, includePeriod = true): string {
   if (!amount || amount < 0) return 'আলোচনা সাপেক্ষে';
-  return `৳${amount.toLocaleString('bn-BD')} (মাসিক)`;
+  return `৳${amount.toLocaleString('bn-BD')}${includePeriod ? ' (মাসিক)' : ''}`;
 }
 
 /**
@@ -177,7 +177,7 @@ export const TUTOR_EDUCATION_STATUS_LABELS: Record<
 > = {
   passed: { labelBn: 'পাশ করেছেন', className: 'border-brand-200 bg-brand-50 text-brand-700' },
   completed: { labelBn: 'পাশ করেছেন', className: 'border-brand-200 bg-brand-50 text-brand-700' },
-  studying: { labelBn: 'চলতে', className: 'border-accent-200 bg-accent-100/70 text-accent-700' },
+  studying: { labelBn: 'পড়াশোনা চলতেছে', className: 'border-accent-200 bg-accent-100/70 text-accent-700' },
 };
 
 /**

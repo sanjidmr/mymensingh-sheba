@@ -24,7 +24,6 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { useToast } from '@/components/admin/ToastProvider';
 import type { AdminUserRow } from '@/lib/admin-types';
 import { DONOR_STATUS_META } from '@/lib/blood-donor-types';
-import { TUTOR_STATUS_META } from '@/lib/home-tutor-types';
 import { ServiceProfileStatus } from '@/lib/supabase/types';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { AdminError, AdminLoading } from '@/components/admin/States';
@@ -177,7 +176,6 @@ export default function AdminUsersPage() {
                     </div>
                     <div className="text-xs text-slate-500 flex flex-wrap gap-4">
                       <span>To-Let: <strong>{u.toletStatus ? SERVICE_STATUS_LABELS[u.toletStatus as ServiceProfileStatus] : 'না'}</strong></span>
-                      <span>টিউটর: <strong>{u.tutorStatus ? TUTOR_STATUS_META[u.tutorStatus as keyof typeof TUTOR_STATUS_META]?.labelBn || u.tutorStatus : 'না'}</strong></span>
                       <span>রক্তদাতা: <strong>{u.donorStatus ? DONOR_STATUS_META[u.donorStatus as keyof typeof DONOR_STATUS_META]?.labelBn || u.donorStatus : 'না'}</strong></span>
                     </div>
                   </div>

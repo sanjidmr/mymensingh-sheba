@@ -1,6 +1,6 @@
 # Mymensingh Sheba
 
-ময়মনসিংহে প্রয়োজনীয় সেবা, এক জায়গায় — বাসা ভাড়া, কাজের বুয়া, ইলেক্ট্রিশিয়ান, প্লাম্বার, বাসা পাল্টানো, গৃহশিক্ষক ও রক্তদাতা।
+ময়মনসিংহে প্রয়োজনীয় সেবা, এক জায়গায় — বাসা ভাড়া, গৃহশিক্ষক, মেরামত, কোচিং, WiFi ও জরুরি সেবা।
 
 ## Stack
 
@@ -27,12 +27,22 @@ Never use browser-only or secure-context APIs directly; use `lib/safe.ts`.
    ```
    NEXT_PUBLIC_SUPABASE_URL=""
    NEXT_PUBLIC_SUPABASE_ANON_KEY=""
-   NEXT_PUBLIC_SITE_URL="https://mymensinghsheba.com"
+   NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+   ALLOWED_ORIGINS=""
    SUPABASE_SERVICE_ROLE_KEY=""
    TELEGRAM_BOT_TOKEN=""
    TELEGRAM_CHAT_ID=""
    ADMIN_TELEGRAM_WORKER_SECRET=""
    ```
+
+   `ALLOWED_ORIGINS` is an optional comma-separated list of additional exact
+   website origins permitted to submit browser analytics (for example, a
+   production or preview domain). Set origins only—no paths or trailing
+   slashes. Local development automatically accepts `localhost` and
+   `127.0.0.1` aliases; this exception is disabled in production.
+   In production, set `NEXT_PUBLIC_SITE_URL` to the canonical HTTPS origin.
+   Add any other served domain (such as `https://www.mymensinghsheba.com`) to
+   `ALLOWED_ORIGINS` if it should also be allowed to submit analytics.
 
    `/admin` uses a signed-in Supabase admin account by default. The
    local-only development auth bypass is disabled by default. For isolated
@@ -154,7 +164,7 @@ TypeScript during `next build`. Install dependencies with `npm ci` (do not use
 `npm ci --omit=dev`), then run:
 
 ```sh
-CIRCLE_NODE_TOTAL=1 NEXT_PRIVATE_BUILD_WORKER=1 npm run build
+npm run build
 ```
 
 The `postbuild` script copies `public` and `.next/static` into `.next/standalone`.

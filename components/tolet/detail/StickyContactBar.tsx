@@ -35,7 +35,7 @@ export function StickyContactBar({
     source,
   });
 
-  // Contact links are available only to signed-in users.
+  // Contact actions are available only to signed-in users.
   if (!isLoggedIn || contact.mode === 'unavailable') {
     return null;
   }
@@ -49,20 +49,25 @@ export function StickyContactBar({
     >
       <div className="pointer-events-auto mx-auto flex w-full max-w-lg gap-2 rounded-xl border border-brand-200 bg-white p-1.5 shadow-[0_4px_16px_rgba(7,39,31,0.10)]">
         <StickyAction
-          icon={MessageCircle}
-          label={contact.whatsappLabelBn}
-          href={contact.whatsappHref}
-          onClick={contact.onWhatsApp}
-          tone="whatsapp"
-        />
-        <StickyAction
           icon={Phone}
           label={contact.callLabelBn}
-          href={contact.telHref}
           onClick={contact.onCall}
           tone="call"
+          disabled={contact.isResolving}
+        />
+        <StickyAction
+          icon={MessageCircle}
+          label={contact.whatsappLabelBn}
+          onClick={contact.onWhatsApp}
+          tone="whatsapp"
+          disabled={contact.isResolving}
         />
       </div>
+      {contact.error && (
+        <p role="alert" className="pointer-events-auto mx-auto mt-1 max-w-lg rounded-lg bg-white px-3 py-1.5 text-center text-xs font-medium text-rose-700 shadow-sm">
+          {contact.error}
+        </p>
+      )}
     </div>
   );
 }
@@ -82,22 +87,22 @@ export function StickyContactBarSpacer({ isLoggedIn }: { isLoggedIn: boolean }) 
 function StickyAction({
   icon: Icon,
   label,
-  href,
   onClick,
   tone,
+  disabled,
 }: {
   icon: React.ElementType;
   label: string;
-  href?: string;
   onClick?: () => void;
   tone: 'whatsapp' | 'call';
+  disabled: boolean;
 }) {
   const toneClass =
     tone === 'whatsapp'
       ? 'bg-[#1F8A4C] hover:bg-[#1a7542]'
       : 'bg-brand-700 hover:bg-brand-800';
 
-  const classes = `inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-extrabold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-1 ${toneClass}`;
+  const classes = `inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-extrabold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-1 disabled:cursor-wait disabled:opacity-70 ${toneClass}`;
 
   const content = (
     <>
@@ -106,22 +111,8 @@ function StickyAction({
     </>
   );
 
-  if (href) {
-    const isExternal = href.startsWith('http');
-    return (
-      <a
-        href={href}
-        onClick={onClick}
-        {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-        className={classes}
-      >
-        {content}
-      </a>
-    );
-  }
-
   return (
-    <button type="button" onClick={onClick} className={classes}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-busy={disabled || undefined} className={classes}>
       {content}
     </button>
   );

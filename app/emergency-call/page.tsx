@@ -1,15 +1,8 @@
 import Link from 'next/link';
-import { Droplet, Flame, Phone, ShieldCheck, Stethoscope } from 'lucide-react';
+import { Droplet, Phone, ShieldCheck } from 'lucide-react';
 import RoutePlaceholderShell from '@/components/RoutePlaceholderShell';
 
 const EMERGENCY_CONTACTS = [
-  {
-    icon: Stethoscope,
-    name: 'ডাক্তার',
-    note: 'চিকিৎসা সহায়তা ও পরামর্শ',
-    number: '১৬২৬৩',
-    tel: 'tel:16263',
-  },
   {
     icon: ShieldCheck,
     name: 'পুলিশ',
@@ -23,13 +16,6 @@ const EMERGENCY_CONTACTS = [
     note: 'জরুরি রোগী পরিবহন',
     number: '৯৯৯',
     tel: 'tel:999',
-  },
-  {
-    icon: Flame,
-    name: 'ফায়ার সার্ভিস',
-    note: 'অগ্নিনির্বাপণ ও উদ্ধার',
-    number: '১০২',
-    tel: 'tel:102',
   },
   {
     icon: Droplet,

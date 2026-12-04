@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Lock, Send, CheckCircle2, Loader2, Camera } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import FacebookUpdatesLink from '@/components/site/FacebookUpdatesLink';
-import { KAJER_BUA_WORK_TYPES, ELECTRICIAN_SERVICE_TYPES, PLUMBING_SERVICE_TYPES } from '@/lib/filter-definitions';
+import { ELECTRICIAN_SERVICE_TYPES, PLUMBING_SERVICE_TYPES } from '@/lib/filter-definitions';
 import { STAFF_PREFERRED_TIMES } from '@/lib/staff-types';
 import type { StaffProfile, StaffServiceUiConfig } from '@/lib/staff-types';
 import { STAFF_ACCENT_CLASSES } from '@/lib/staff-labels';
@@ -14,7 +14,6 @@ import LocationSelectInput from '@/components/LocationSelectInput';
 import { trackFormSubmit } from '@/lib/site-analytics';
 
 const WORK_TYPE_OPTIONS: Record<string, Array<{ id: string; labelBn: string }>> = {
-  'kajer-bua': KAJER_BUA_WORK_TYPES.filter((o) => o.id !== 'all'),
   electrician: ELECTRICIAN_SERVICE_TYPES.filter((o) => o.id !== 'all'),
   plumber: PLUMBING_SERVICE_TYPES.filter((o) => o.id !== 'all'),
 };
@@ -186,7 +185,7 @@ export function StaffRequestForm({ profile, serviceUi }: StaffRequestFormProps) 
 
           <div>
             <label className="block text-[13px] sm:text-xs font-semibold text-slate-700 mb-1.5">
-              {profile.serviceSlug === 'kajer-bua' ? 'কী ধরনের কাজ প্রয়োজন:' : 'প্রয়োজনীয় কাজের ধরন:'}
+              প্রয়োজনীয় কাজের ধরন:
             </label>
             <select
               required
@@ -206,7 +205,7 @@ export function StaffRequestForm({ profile, serviceUi }: StaffRequestFormProps) 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <div>
               <label className="block text-[13px] sm:text-xs font-semibold text-slate-700 mb-1.5">
-                {profile.serviceSlug === 'kajer-bua' ? 'কোন তারিখ থেকে (ঐচ্ছিক):' : 'পছন্দের তারিখ (ঐচ্ছিক):'}
+                পছন্দের তারিখ (ঐচ্ছিক):
               </label>
               <input
                 type="date"
@@ -238,7 +237,7 @@ export function StaffRequestForm({ profile, serviceUi }: StaffRequestFormProps) 
               rows={2}
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              placeholder={profile.serviceSlug === 'kajer-bua' ? 'যেমন: ৩ জনের পরিবারে রান্না, ৪ দিন/সপ্তাহ...' : 'সমস্যার সংক্ষিপ্ত বিবরণ দিন...'}
+              placeholder="সমস্যার সংক্ষিপ্ত বিবরণ দিন..."
               className="w-full px-3 py-2 min-h-11 bg-slate-50 border border-slate-200 rounded-xl text-[16px] sm:min-h-0 sm:text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700"
             />
           </div>

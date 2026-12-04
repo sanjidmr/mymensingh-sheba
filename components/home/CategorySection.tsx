@@ -19,6 +19,7 @@ export default function CategorySection({ category }: CategorySectionProps) {
   const dark = category.tone === 'dark';
   const emergency = category.id === 'emergency';
   const total = category.items.length;
+  const centreThreeOnPhone = category.id === 'daily' && total === 7;
   const bgClass =
     category.tone === 'mist'
       ? 'border-b border-brand-100/70 bg-mist-50'
@@ -64,8 +65,17 @@ export default function CategorySection({ category }: CategorySectionProps) {
           {category.items.map((item, index) => (
             <div
               key={item.id}
-              className={`${item.layoutClass ?? ''}${
-                centreLastOnPhone && index === total - 1 ? ' max-sm:col-start-2' : ''
+              className={`${item.layoutClass ?? ''}${centreThreeOnPhone
+                ? index < 4
+                  ? ' max-sm:col-span-2'
+                  : [
+                      ' max-sm:col-span-2 max-sm:col-start-2',
+                      ' max-sm:col-span-2 max-sm:col-start-4',
+                      ' max-sm:col-span-2 max-sm:col-start-6',
+                    ][index - 4] ?? ''
+                : centreLastOnPhone && index === total - 1
+                  ? ' max-sm:col-start-2'
+                  : ''
               }`}
             >
               <CategoryTile item={item} compact={emergency} />

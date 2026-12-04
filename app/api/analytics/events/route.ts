@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import {
   getAnalyticsRequestContext,
   isSameOriginRequest,
+  logAnalyticsFailure,
   visitorCookieHeader,
 } from '@/lib/analytics/analytics-server';
+import { isAnalyticsEnabled } from '@/lib/analytics/enabled';
 
 const EVENT_TYPES = new Set(['page_view', 'session_start', 'cta_click', 'form_submit']);
 const ROUTE_KINDS = new Set(['home', 'service', 'tolet', 'post', 'directory', 'auth', 'other']);
@@ -31,6 +33,7 @@ function isOptionalString(value: unknown, maximum: number): value is string | nu
 }
 
 export async function POST(request: Request) {
+  if (!isAnalyticsEnabled()) return new Response(null, { status: 204 });
   if (!isSameOriginRequest(request)) {
     return Response.json({ error: 'Cross-origin analytics writes are not allowed.' }, { status: 403 });
   }
@@ -67,23 +70,16 @@ export async function POST(request: Request) {
     (body.deviceType !== 'mobile' && body.deviceType !== 'tablet' && body.deviceType !== 'desktop') ||
     !isOptionalString(body.referrerHost ?? null, 200) ||
     (typeof body.referrerHost === 'string' && /[/?#]/.test(body.referrerHost)) ||
-    typeof body.visitorId !== 'string' ||
-    !OPAQUE_ID_PATTERN.test(body.visitorId) ||
-    typeof body.identityPersistent !== 'boolean' ||
     typeof body.sessionId !== 'string' ||
     !OPAQUE_ID_PATTERN.test(body.sessionId)
   ) {
     return Response.json({ error: 'Invalid analytics event fields.' }, { status: 400 });
   }
 
-  const context = await getAnalyticsRequestContext(
-    request,
-    body.visitorId,
-    body.identityPersistent
-  );
+  const context = await getAnalyticsRequestContext(request);
 
   if ('error' in context) {
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 202 });
   }
 
   try {
@@ -106,10 +102,12 @@ export async function POST(request: Request) {
       }, { onConflict: 'event_id', ignoreDuplicates: true });
 
     if (error) {
-      return new Response(null, { status: 204 });
+      logAnalyticsFailure('event_upsert', error);
+      return new Response(null, { status: 202 });
     }
-  } catch {
-    return new Response(null, { status: 204 });
+  } catch (error) {
+    logAnalyticsFailure('event_upsert_exception', error);
+    return new Response(null, { status: 202 });
   }
 
   const headers = new Headers();

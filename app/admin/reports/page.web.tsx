@@ -8,8 +8,8 @@ import {
   Search,
   Home,
   Sparkles,
-  GraduationCap,
   Heart,
+  GraduationCap,
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
@@ -22,7 +22,7 @@ import { useToast } from '@/components/admin/ToastProvider';
 const TYPE_LABELS: Record<AdminReportRow['type'], { label: string; icon: React.ReactNode }> = {
   listing: { label: 'বিজ্ঞাপন রিপোর্ট', icon: <Home className="w-4 h-4" /> },
   staff: { label: 'কর্মী রিপোর্ট', icon: <Sparkles className="w-4 h-4" /> },
-  tutor: { label: 'টিউটর রিপোর্ট', icon: <GraduationCap className="w-4 h-4" /> },
+  tutor: { label: 'গৃহশিক্ষক রিপোর্ট', icon: <GraduationCap className="w-4 h-4" /> },
   donor: { label: 'রক্তদাতা রিপোর্ট', icon: <Heart className="w-4 h-4" /> },
 };
 
@@ -106,7 +106,7 @@ export default function AdminReportsPage() {
     <div>
       <PageHeader
         title="মডারেশন রিপোর্ট হাব"
-        description="সকল রিপোর্ট (বিজ্ঞাপন, কর্মী, টিউটর, রক্তদাতা) এক জায়গায়"
+        description="বিজ্ঞাপন, কর্মী ও রক্তদাতা-সংক্রান্ত রিপোর্ট এক জায়গায়"
         count={`মোট ${filtered.length} টি রিপোর্ট`}
       />
       {error && (
@@ -136,7 +136,7 @@ export default function AdminReportsPage() {
               <option value="all">সব ধরনের রিপোর্ট</option>
               <option value="listing">বিজ্ঞাপন রিপোর্ট</option>
               <option value="staff">কর্মী রিপোর্ট</option>
-              <option value="tutor">টিউটর রিপোর্ট</option>
+              <option value="tutor">গৃহশিক্ষক রিপোর্ট</option>
               <option value="donor">রক্তদাতা রিপোর্ট</option>
             </select>
             <select

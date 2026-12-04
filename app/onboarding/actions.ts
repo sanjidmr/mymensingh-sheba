@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/client';
 import { normalizeAreaName } from '@/lib/area-names';
 import { isOnboardingComplete, normalizeBangladeshPhone } from '@/lib/onboarding';
+import { verifySupabaseUser } from '@/lib/supabase/verify-user';
 
 export async function completeOnboarding(input: {
   fullName: string;
@@ -12,13 +13,14 @@ export async function completeOnboarding(input: {
     return { success: false, error: 'ডেটাবেজ সংযোগ নেই। পরে আবার চেষ্টা করুন।' };
   }
 
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-  if (authError || !user) {
+  const verification = await verifySupabaseUser(client, 'onboarding_action');
+  if (verification.kind === 'unavailable') {
+    return { success: false, error: 'সংযোগের কারণে সেশন যাচাই করা যাচ্ছে না। আবার চেষ্টা করুন।' };
+  }
+  if (verification.kind === 'invalid') {
     return { success: false, error: 'তথ্য সংরক্ষণের আগে লগইন করুন।' };
   }
+  const user = verification.user;
 
   const fullName = typeof input?.fullName === 'string' ? input.fullName.trim() : '';
   const phone = normalizeBangladeshPhone(

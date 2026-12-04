@@ -1,5 +1,8 @@
 import { getPublicToletStaticParams } from '@/lib/static-route-params';
 
+export const dynamicParams = true;
+export const revalidate = 300;
+
 export async function generateStaticParams() {
   return getPublicToletStaticParams();
 }

@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 
 type ParamName = 'id' | 'slug';
 type StaticParam = { id: string } | { slug: string };
-const STATIC_PARAMS_TIMEOUT_MS = 4000;
+const STATIC_PARAMS_TIMEOUT_MS = 45_000;
+const STATIC_PARAMS_ATTEMPTS = 3;
 
 function publicClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,37 +29,60 @@ async function loadParams(
   }>
 ): Promise<StaticParam[]> {
   const client = publicClient();
-  const fallback: StaticParam = name === 'id'
-    ? { id: '__app_dynamic__' }
-    : { slug: '__app_dynamic__' };
-  if (!client) return [fallback];
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), STATIC_PARAMS_TIMEOUT_MS);
-  try {
-    const { data, error } = await load(client, controller.signal);
-    if (error) {
-      if (!isTransientFetchFailure(error)) {
-        throw new Error(`Static ${name} routes could not be loaded: ${error.message}`);
-      }
-      console.warn(`Static ${name} routes are unavailable; exporting a fallback route.`, error.message);
-      return [fallback];
+  if (!client) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Supabase public credentials are required to generate static route params.');
     }
-
-    const values = [...new Set((data ?? [])
-      .map((row) => row[name])
-      .filter((value): value is string => typeof value === 'string' && value.length > 0))];
-    if (name === 'id') {
-      return values.length ? values.map((id) => ({ id })) : [fallback];
-    }
-    return values.length ? values.map((slug) => ({ slug })) : [fallback];
-  } catch (error) {
-    if (!controller.signal.aborted && !isTransientFetchFailure(error)) throw error;
-    console.warn(`Static ${name} routes are unavailable; exporting a fallback route.`, error);
-    return [fallback];
-  } finally {
-    clearTimeout(timeout);
+    return [];
   }
+
+  for (let attempt = 0; attempt < STATIC_PARAMS_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), STATIC_PARAMS_TIMEOUT_MS);
+    try {
+      const { data, error } = await load(client, controller.signal);
+      if (error) {
+        const permanentPermissionFailure =
+          error.message?.toLowerCase().includes('permission denied') ||
+          error.message?.toLowerCase().includes('row-level security') ||
+          (error as { code?: string }).code === '42501';
+        if (permanentPermissionFailure) {
+          console.warn(
+            `Static ${name} params are unavailable due to public database permissions; dynamic routes will render on demand.`,
+            { code: (error as { code?: string }).code }
+          );
+          return [];
+        }
+        if (!isTransientFetchFailure(error)) {
+          throw new Error(`Static ${name} routes could not be loaded: ${error.message}`);
+        }
+        if (attempt === STATIC_PARAMS_ATTEMPTS - 1) {
+          console.warn(
+            `Static ${name} params could not be loaded after ${STATIC_PARAMS_ATTEMPTS} attempts; dynamic routes will render on demand.`
+          );
+          return [];
+        }
+      } else {
+        const values = [...new Set((data ?? [])
+          .map((row) => row[name])
+          .filter((value): value is string => typeof value === 'string' && value.length > 0))];
+        return values.map((value) => name === 'id' ? { id: value } : { slug: value });
+      }
+    } catch (error) {
+      if (!isTransientFetchFailure(error)) throw error;
+      if (attempt === STATIC_PARAMS_ATTEMPTS - 1) {
+        console.warn(
+          `Static ${name} params could not be loaded after ${STATIC_PARAMS_ATTEMPTS} attempts; dynamic routes will render on demand.`
+        );
+        return [];
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+  }
+
+  return [];
 }
 
 function isTransientFetchFailure(error: unknown): boolean {
@@ -68,9 +92,21 @@ function isTransientFetchFailure(error: unknown): boolean {
   const message = error && typeof error === 'object' && 'message' in error
     ? String(error.message)
     : String(error);
+  const status = error && typeof error === 'object' && 'status' in error
+    ? Number(error.status)
+    : undefined;
+  const code = error && typeof error === 'object' && 'code' in error
+    ? String(error.code)
+    : '';
+  const responseCode = /^\d{3}$/.test(code) ? Number(code) : status;
   return error instanceof TypeError ||
+    code === '42501' ||
+    code === 'PGRST301' ||
+    /permission denied|row-level security|insufficient privilege/i.test(message) ||
+    (responseCode !== undefined &&
+      (responseCode === 408 || responseCode === 429 || responseCode >= 500)) ||
     name === 'AbortError' ||
-    /fetch failed|network|timeout|timed out|enotfound|econn/i.test(message);
+    /fetch(?: failed| error)|network|timeout|timed out|enotfound|econn|internal server error|bad gateway|service unavailable|gateway timeout|temporarily unavailable/i.test(message);
 }
 
 export function getPublicToletStaticParams(): Promise<StaticParam[]> {

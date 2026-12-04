@@ -1,10 +1,9 @@
-import { toletToPreviewCard, staffToPreviewCard, donorToPreviewCard, vehicleToPreviewCard, postToPreviewCard } from '@/lib/home-preview';
+import { toletToPreviewCard, staffToPreviewCard, donorToPreviewCard, tutorToPreviewCard, vehicleToPreviewCard, postToPreviewCard } from '@/lib/home-preview';
 import type { HomePreviewCard } from '@/lib/home-preview';
 import { fetchPublicListings } from '@/lib/tolet-service';
 import { fetchPublicStaffProfiles } from '@/lib/staff-service';
-import { fetchPublishedTutors } from '@/lib/home-tutor-service';
-import type { HomeTutorProfile } from '@/lib/supabase/types';
 import { fetchPublishedDonors } from '@/lib/blood-donor-service';
+import { fetchPublishedTutors } from '@/lib/home-tutor-service';
 import { fetchServiceListings, fetchApprovedPosts } from '@/lib/catalog-service';
 import type { StaffServiceKey } from '@/lib/staff-types';
 
@@ -19,8 +18,6 @@ export function makeLoadStaffCards(slug: StaffServiceKey): () => Promise<HomePre
 export const loadElectricianCards = makeLoadStaffCards('electrician');
 export const loadPlumberCards = makeLoadStaffCards('plumber');
 export const loadAcFridgeCards = makeLoadStaffCards('ac-fridge');
-export const loadMaidCards = makeLoadStaffCards('kajer-bua');
-
 /** Electrician + Plumber + এসি/ফ্রিজ শো-কেস মিশ্রণ — হোমে এক কার্ড হিসেবে দেখানো হয়। */
 export const loadRepairCards = (): Promise<HomePreviewCard[]> =>
   Promise.all([loadElectricianCards(), loadPlumberCards(), loadAcFridgeCards()]).then(([e, p, a]) => [
@@ -29,11 +26,11 @@ export const loadRepairCards = (): Promise<HomePreviewCard[]> =>
     ...a,
   ]);
 
-export const loadTutorProfiles = (): Promise<HomeTutorProfile[]> =>
-  fetchPublishedTutors();
-
 export const loadDonorCards = (): Promise<HomePreviewCard[]> =>
   fetchPublishedDonors().then((donors) => donors.map(donorToPreviewCard));
+
+export const loadTutorCards = (): Promise<HomePreviewCard[]> =>
+  fetchPublishedTutors().then((tutors) => tutors.map(tutorToPreviewCard));
 
 /** গাড়ি / অটো / CNG ভাড়া — admin-curated service_listings. */
 export const loadVehicleCards = (): Promise<HomePreviewCard[]> =>

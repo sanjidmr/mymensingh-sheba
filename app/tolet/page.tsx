@@ -14,6 +14,7 @@ import type { SearchableFields } from '@/lib/directory-search';
 import { fetchPublicListings } from '@/lib/tolet-service';
 import type { ToletListing } from '@/lib/tolet-types';
 import { getToletAreaById } from '@/lib/tolet-areas';
+import { getSupabaseImageUrl } from '@/lib/supabase-image';
 import {
   TOLET_PROPERTY_TYPE_INFO,
   TOLET_LISTING_STATUS_INFO,
@@ -97,7 +98,7 @@ function ToletDirectory() {
     let active = true;
     (async () => {
       try {
-        const data = await fetchPublicListings();
+        const data = await fetchPublicListings({ throwOnError: true });
         if (active) setListings(data);
       } catch {
         if (active) setLoadError(true);
@@ -170,7 +171,9 @@ function ToletDirectory() {
           href: `/tolet/${listing.id}`,
           title: listing.title,
           subtitle: typeInfo?.labelBn,
-          imageUrl: listing.photos?.[0],
+          imageUrl: listing.photos?.[0]
+            ? getSupabaseImageUrl(listing.photos[0], 720, 85, 'cover')
+            : undefined,
           priceLabel: `৳${toBengaliDigits(listing.rentPrice)}`,
           priceSuffix: '/মাস',
           areaLabel: getToletAreaById(listing.areaId)?.nameBn ?? listing.areaId,

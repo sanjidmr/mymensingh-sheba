@@ -82,8 +82,10 @@ export async function moderateToletListing(input: {
     revalidatePath('/admin/tolet');
     revalidatePath('/profile/tolet');
     revalidatePath(`/admin/tolet/${input.id}`);
+    revalidatePath('/admin/approvals');
     revalidatePath(`/tolet/${input.id}`);
     revalidatePath('/admin');
+    revalidatePath('/admin/approvals');
     return {
       ok: true,
       message: notificationError

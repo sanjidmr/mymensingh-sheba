@@ -7,6 +7,7 @@ import { normalizeBdPhone } from '@/lib/contact-types';
 import { apiFetch } from '@/lib/api-fetch';
 import type { ServiceRequestSuccessData } from '@/components/service-request/SubmissionSuccess';
 import { safeUUID } from '@/lib/safe';
+import CompactTimePicker from '@/components/forms/CompactTimePicker';
 
 type BookingService = 'car' | 'auto' | 'cng';
 type BookingFields = {
@@ -19,6 +20,7 @@ type BookingFields = {
   travelTime: string;
   vehiclePreference: string;
   customVehiclePreference: string;
+  estimatedBudget: string;
   additionalInfo: string;
 };
 
@@ -29,9 +31,10 @@ const EMPTY_FIELDS: BookingFields = {
   destination: '',
   passengerCount: '1',
   travelDate: '',
-  travelTime: '',
+  travelTime: '09:00 AM',
   vehiclePreference: '',
   customVehiclePreference: '',
+  estimatedBudget: '',
   additionalInfo: '',
 };
 
@@ -57,6 +60,20 @@ const SERVICE_CONFIG: Record<BookingService, { title: string; tone: string; sugg
 const inputClass =
   'mt-1 min-h-11 w-full min-w-0 rounded-md border border-brand-200 bg-white px-3 text-sm text-ink-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 sm:mt-1.5 sm:min-h-12 sm:px-3.5 sm:text-[15px]';
 const labelClass = 'block min-w-0 text-xs font-semibold text-ink-800 sm:text-sm';
+
+function to24HourTime(value: string): string | null {
+  const match = value.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return null;
+
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 1 || hour > 12 || minute < 0 || minute > 59) return null;
+
+  const hour24 = match[3].toUpperCase() === 'PM'
+    ? (hour % 12) + 12
+    : hour % 12;
+  return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
 
 export default function VehicleBookingForm({
   service,
@@ -108,13 +125,28 @@ export default function VehicleBookingForm({
       setError('গাড়ির ধরন বেছে নিন অথবা নিজের পছন্দ লিখুন।');
       return;
     }
+    const estimatedBudget = service === 'car' ? Number(values.estimatedBudget) : null;
+    if (service === 'car' && (
+      estimatedBudget === null ||
+      !Number.isInteger(estimatedBudget) ||
+      estimatedBudget < 1 ||
+      estimatedBudget > 100000000
+    )) {
+      setError('সঠিক আনুমানিক বাজেট লিখুন।');
+      return;
+    }
     const requestIdempotencyKey = idempotencyKey || safeUUID();
     if (!idempotencyKey) setIdempotencyKey(requestIdempotencyKey);
-    const requestedAt = `${values.travelDate}T${values.travelTime}`;
-    if (!values.travelDate || !values.travelTime || new Date(`${requestedAt}:00+06:00`).getTime() <= Date.now()) {
+    const time24Hour = to24HourTime(values.travelTime);
+    if (
+      !values.travelDate ||
+      !time24Hour ||
+      new Date(`${values.travelDate}T${time24Hour}:00+06:00`).getTime() <= Date.now()
+    ) {
       setError('ভবিষ্যতের যাত্রার তারিখ ও সময় বেছে নিন।');
       return;
     }
+    const requestedAt = `${values.travelDate}T${time24Hour}`;
 
     setSubmitting(true);
     try {
@@ -129,6 +161,7 @@ export default function VehicleBookingForm({
           passengerCount,
           requestedAt,
           ...(service === 'car' ? { vehiclePreference } : {}),
+          ...(service === 'car' ? { estimatedBudget } : {}),
           additionalInfo: values.additionalInfo,
           idempotencyKey: requestIdempotencyKey,
         }),
@@ -153,6 +186,7 @@ export default function VehicleBookingForm({
           `গন্তব্য: ${values.destination.trim()}`,
           `যাত্রী: ${passengerCount} জন`,
           ...(service === 'car' ? [`গাড়ির ধরন: ${vehiclePreference}`] : []),
+          ...(service === 'car' ? [`আনুমানিক বাজেট: ৳${estimatedBudget?.toLocaleString('bn-BD')}`] : []),
         ],
         preferredDate: values.travelDate,
         preferredTime: values.travelTime,
@@ -210,10 +244,15 @@ export default function VehicleBookingForm({
                 যাত্রার তারিখ <span className="text-rose-700">*</span>
                 <input required type="date" value={values.travelDate} onChange={(event) => update('travelDate', event.target.value)} className={inputClass} />
               </label>
-              <label className={labelClass}>
+              <div className={`${labelClass} min-[360px]:col-span-2`}>
                 যাত্রার সময় <span className="text-rose-700">*</span>
-                <input required type="time" value={values.travelTime} onChange={(event) => update('travelTime', event.target.value)} className={inputClass} />
-              </label>
+                <div className="mt-1.5">
+                  <CompactTimePicker
+                    value={values.travelTime}
+                    onChange={(value) => update('travelTime', value)}
+                  />
+                </div>
+              </div>
               {service === 'car' && (
                 <label className={`${labelClass} min-[360px]:col-span-2`}>
                   কী ধরনের গাড়ি প্রয়োজন <span className="text-rose-700">*</span>
@@ -233,6 +272,23 @@ export default function VehicleBookingForm({
                       placeholder="আপনার পছন্দের গাড়ির ধরন লিখুন"
                     />
                   )}
+                </label>
+              )}
+              {service === 'car' && (
+                <label className={`${labelClass} min-[360px]:col-span-2`}>
+                  Your Estimated Budget <span className="text-rose-700">*</span>
+                  <input
+                    required
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={100000000}
+                    step={1}
+                    value={values.estimatedBudget}
+                    onChange={(event) => update('estimatedBudget', event.target.value)}
+                    className={inputClass}
+                    placeholder="আপনার আনুমানিক বাজেট"
+                  />
                 </label>
               )}
               <label className={`${labelClass} min-[360px]:col-span-2`}>

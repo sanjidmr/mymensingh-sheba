@@ -56,13 +56,14 @@ export function PropertyLocation({ listing }: { listing: ToletListing }) {
       <div className="mt-2.5 overflow-hidden rounded-xl border border-brand-100 bg-white">
         {/* Address block */}
         <div className="px-4 py-4 sm:px-5">
-          <p className="flex items-start gap-2 text-[15px] font-bold leading-relaxed text-ink-950 sm:text-base">
-            <MapPin className="mt-1 h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
-            <span>{listing.specificAddress}</span>
+          <p className="flex items-start gap-2 text-lg font-extrabold leading-relaxed text-brand-800 sm:text-xl">
+            <MapPin className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>{areaName}</span>
           </p>
-          <p className="mt-1.5 pl-7 text-sm font-semibold text-ink-700">
-            {areaName}
-            {' • '}ময়মনসিংহ সিটি কর্পোরেশন
+          <p className="mt-1.5 pl-7 text-[13px] leading-relaxed text-ink-700 sm:text-sm">
+            {listing.specificAddress}
+            {listing.specificAddress ? ' • ' : ''}
+            ময়মনসিংহ সিটি কর্পোরেশন
           </p>
 
           {/* Landmarks — the part that actually answers "will the commute work?" */}

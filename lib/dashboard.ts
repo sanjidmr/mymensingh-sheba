@@ -1,11 +1,10 @@
 /**
  * Shared row model for the customer dashboard's post lists.
  *
- * The dashboard shows TWO kinds of submission side by side — community posts
- * (news / jobs / buy-sell) and to-let listings — which live in different
- * tables with different status vocabularies. Normalising both into one row
- * shape is what lets the home page and the "আমার পোস্ট" page sort, filter and
- * render them with a single code path instead of two drifting copies.
+ * The dashboard combines community posts, to-let listings, and service
+ * profiles that live in different tables with different status vocabularies.
+ * Normalising them into one row shape lets both dashboard pages sort, filter,
+ * and render them through a single code path.
  *
  * Pure data helpers only: no Supabase, no React — safe to import anywhere.
  */
@@ -169,12 +168,11 @@ function profileRow(profile: HomeTutorProfile | BloodDonorProfile, kind: 'tutor'
     paused: 'বিরতি',
     suspended: 'স্থগিত',
   };
-  const isTutor = kind === 'tutor';
   return {
     source: kind,
     id: profile.id,
     title: profile.fullName,
-    typeLabel: isTutor ? 'গৃহশিক্ষক' : 'রক্তদাতা',
+    typeLabel: kind === 'tutor' ? 'গৃহশিক্ষক' : 'রক্তদাতা',
     categoryFilter: kind,
     date: profile.createdAt,
     statusLabel: labels[status] || status,
@@ -191,11 +189,11 @@ function profileRow(profile: HomeTutorProfile | BloodDonorProfile, kind: 'tutor'
     rejectionReason: profile.rejectionReason,
     canRemove: false,
     viewHref: status === 'approved'
-      ? (isTutor ? `/home-tutor/${profile.id}` : `/blood-donor/${profile.id}`)
-      : (isTutor ? '/profile/home-tutor/setup' : '/profile/blood-donor/setup'),
+      ? kind === 'tutor' ? `/home-tutor/${profile.id}` : `/blood-donor/${profile.id}`
+      : kind === 'tutor' ? '/profile/home-tutor' : '/profile/blood-donor/setup',
     editHref: status === 'suspended' || status === 'paused'
       ? undefined
-      : isTutor ? '/profile/home-tutor/edit' : '/profile/blood-donor/edit',
+      : kind === 'tutor' ? '/profile/home-tutor/edit' : '/profile/blood-donor/edit',
   };
 }
 

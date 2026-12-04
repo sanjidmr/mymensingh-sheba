@@ -49,20 +49,30 @@ function HomeTutorContent() {
   const [query, setQuery] = useState('');
   const [tutors, setTutors] = useState<HomeTutorProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    fetchPublishedTutors().then((data) => {
-      if (cancelled) return;
-      setTutors(data);
-      setLoading(false);
-    }).catch(() => {
-      if (!cancelled) setLoading(false);
-    });
+    fetchPublishedTutors({ throwOnError: true })
+      .then((data) => {
+        if (cancelled) return;
+        setTutors(data);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setLoadError(
+            error instanceof Error ? error.message : 'গৃহশিক্ষকদের তালিকা লোড করা যায়নি।'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [retryCount]);
 
   const handleFilterChange = (newFilters: Record<string, unknown>) => {
     setFilterValues(newFilters);
@@ -226,10 +236,10 @@ function HomeTutorContent() {
         inlineAction={
           <Link
             href="/profile/home-tutor/setup"
-            className={`inline-flex h-12 w-full min-w-0 items-center justify-center gap-1 rounded-xl border border-brand-200 bg-brand-50 px-1.5 text-center text-[11px] font-bold leading-tight text-brand-800 transition-colors hover:bg-brand-100 min-[375px]:gap-1.5 min-[375px]:text-xs sm:basis-0 sm:flex-1 sm:gap-2 sm:px-3 sm:text-sm ${LIGHT_FOCUS}`}
+            className={`inline-flex h-12 w-full min-w-0 items-center justify-center gap-1 rounded-xl border border-brand-200 bg-brand-50 px-1.5 text-center text-[11px] font-bold leading-tight text-brand-800 transition-colors hover:bg-brand-100 min-[375px]:gap-1.5 min-[375px]:text-xs sm:px-3 sm:text-sm ${LIGHT_FOCUS}`}
           >
             <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="whitespace-nowrap">গৃহশিক্ষক খুলুন</span>
+            <span>আপনার গৃহশিক্ষক প্রোফাইল খুলুন</span>
           </Link>
         }
       />
@@ -238,6 +248,21 @@ function HomeTutorContent() {
         <div className="flex flex-col items-center gap-3 py-16 text-ink-500">
           <Loader2 className="h-6 w-6 animate-spin text-brand-600" />
           <span className="text-sm">গৃহশিক্ষকদের তালিকা লোড হচ্ছে...</span>
+        </div>
+      ) : loadError ? (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-rose-200 bg-white px-4 py-8 text-center">
+          <p role="alert" className="text-sm font-semibold text-rose-800">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setLoadError('');
+              setRetryCount((count) => count + 1);
+            }}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800"
+          >
+            আবার চেষ্টা করুন
+          </button>
         </div>
       ) : filteredTutors.length === 0 ? (
         <EmptyFilterResults

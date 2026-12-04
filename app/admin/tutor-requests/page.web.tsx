@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, FilePlus2 } from 'lucide-react';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { AdminTable, type AdminColumn } from '@/components/admin/AdminTable';
 import { TablePager } from '@/components/admin/TablePager';
@@ -50,6 +50,19 @@ const columns: AdminColumn<AdminTutorRequestListRow>[] = [
     key: 'requester',
     header: 'আবেদনকারী',
     render: (row) => <span className="block text-xs"><span className="block font-semibold">{row.contact_name || '—'}</span><span className="block text-admin-muted">{row.contact_phone || '—'}</span></span>,
+  },
+  {
+    key: 'receipt',
+    header: 'পেমেন্ট রসিদ',
+    render: (row) => (
+      <Link
+        href={`/admin/receipts/new?sourceType=service_request&sourceId=${encodeURIComponent(row.id)}`}
+        className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-800/20 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+      >
+        <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+        রসিদ তৈরি করুন
+      </Link>
+    ),
   },
   { key: 'area', header: 'এলাকা', hideOnMobile: true, render: (row) => row.area_id || '—' },
   {

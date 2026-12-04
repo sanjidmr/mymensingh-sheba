@@ -44,7 +44,6 @@ type SearchParams = Promise<{
 }>;
 
 const SERVICE_CATEGORY_SLUGS = new Set([
-  'kajer-bua',
   'electrician',
   'plumber',
   'basha-paltano',
@@ -319,7 +318,7 @@ function WebsiteAnalyticsSections({ data }: { data: WebsiteAnalyticsData }) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatTile label="মোট পেজ ভিউ (নির্বাচিত সময়)" value={totals.pageViews} icon={Eye} />
+        <StatTile label="চিহ্নিত ট্রাফিকের পেজ ভিউ" value={totals.pageViews} icon={Eye} />
         <StatTile
           label="আনুমানিক ইউনিক ভিজিটর"
           value={totals.uniqueVisitors}
@@ -354,7 +353,7 @@ function WebsiteAnalyticsSections({ data }: { data: WebsiteAnalyticsData }) {
 
       <Panel
         title="ট্রাফিক শ্রেণিবিন্যাস"
-        description="পরিচিত bot ও admin/editor traffic visitor total থেকে বাদ। পরিচয় সংরক্ষণ সম্ভব নয় এমন traffic unique visitor হিসাবে গণনা হয় না; legacy event পুরোনো unclassified রেকর্ড।"
+        description="পরিচিত bot ও admin/editor traffic বাদ। এগুলো বাস্তব মানুষ—এমন নিশ্চয়তা নেই; পরিচয় অনির্দিষ্ট ও পুরোনো legacy event আলাদাভাবে দেখানো হয়।"
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label="চিহ্নিত bot event" value={data.trafficQuality.botEvents} icon={Users} />
@@ -615,7 +614,7 @@ export default async function WebsiteAnalyticsPageContent({ searchParams }: { se
             type="text"
             name="category"
             defaultValue={category ?? ''}
-            placeholder="যেমন: kajer-bua"
+            placeholder="যেমন: electrician"
             className="min-h-10 rounded-md border border-admin-border bg-white px-3 text-sm text-admin-text focus:outline-none focus:ring-2 focus:ring-admin-navy/30"
           />
         </label>

@@ -2,11 +2,19 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { NewsEditorHeader } from '@/components/news/editor/NewsEditorHeader';
 import { getNewsRouteRole } from '@/lib/news/news-authorization.server';
+import AuthVerificationRetry from '@/components/auth/AuthVerificationRetry';
+import { isRetryableAuthVerificationError } from '@/lib/auth/retryable-verification';
 
 export const dynamic = 'force-dynamic';
 
 export default async function NewsEditorLayout({ children }: { children: React.ReactNode }) {
-  const role = await getNewsRouteRole();
+  let role: Awaited<ReturnType<typeof getNewsRouteRole>>;
+  try {
+    role = await getNewsRouteRole();
+  } catch (error) {
+    if (isRetryableAuthVerificationError(error)) return <AuthVerificationRetry />;
+    throw error;
+  }
   if (role === 'admin') redirect('/admin/news');
   if (role !== 'news_editor') redirect('/login?next=%2Fnews%2Feditor');
 

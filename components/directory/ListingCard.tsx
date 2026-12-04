@@ -7,7 +7,7 @@ import { MapPin, BadgeCheck, Star } from 'lucide-react';
 export type ListingCardVariant =
   /** To-Let: price-led rental listing. */
   | 'rental'
-  /** Kajer Bua / Tutor: person or organisation profile. */
+  /** Directory entries may represent a person or an organization. */
   | 'profile'
   /** Kena-Becha: product for sale. */
   | 'product'
@@ -16,9 +16,7 @@ export type ListingCardVariant =
   /** WiFi / Coaching: local service provider. */
   | 'service'
   /** Job portal. */
-  | 'job'
-  /** Bus schedule row. */
-  | 'bus';
+  | 'job';
 
 export interface ListingCardData {
   id: string;
@@ -86,9 +84,7 @@ export default function ListingCard({
   const showRating = item.rating !== undefined && (item.ratingCount ?? 0) > 0;
   const initial = (fallbackLabel || item.title).trim().slice(0, 2);
 
-  // Bus cards are a schedule, not a product: the route is the headline and the
-  // times are the payload, so they get a taller image slot and a route strip.
-  const aspect = variant === 'bus' ? 'aspect-[16/10]' : 'aspect-[4/3]';
+  const aspect = 'aspect-[4/3]';
   const actionHref = item.actionHref || item.href;
 
   return (

@@ -103,7 +103,7 @@ export default function ToletDetailPage({ params }: ToletDetailPageProps) {
     (async () => {
       let found: ToletListing | null;
       try {
-        found = await fetchListingById(id, { includeContact: hasSignedInUser });
+        found = await fetchListingById(id, { throwOnError: true });
       } catch (error) {
         if (cancelled) return;
         setLoad({

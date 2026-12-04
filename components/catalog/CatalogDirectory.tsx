@@ -13,7 +13,7 @@
  * It deliberately reuses the existing `useDirectoryController`,
  * `DirectorySearchBar` and `DirectoryResults` so URL-shared filter state, the
  * filter sheet and the site-wide search behaviour stay identical to /tolet and
- * /kajer-bua.
+ * active staff directories.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import DirectoryShell from '@/components/directory/DirectoryShell';

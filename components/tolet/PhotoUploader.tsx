@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import { Camera, X, Loader2, ImagePlus, Crown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getSupabaseImageUrl } from '@/lib/supabase-image';
 
 const MAX_PHOTOS = 6;
 const MAX_SIZE_MB = 5;
@@ -93,7 +94,7 @@ export function PhotoUploader({
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <label className="block text-xs sm:text-sm font-semibold text-slate-800">
+        <label className="block text-[13px] sm:text-sm font-semibold text-slate-800">
           {label} <span className="text-slate-400 font-normal">(সর্বোচ্চ {maxPhotos}টি)</span>
         </label>
         <span className="text-xs text-slate-500">{photos.length}/{maxPhotos}</span>
@@ -106,7 +107,7 @@ export function PhotoUploader({
             className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 snap-start"
           >
             <Image
-              src={photo}
+              src={getSupabaseImageUrl(photo, 256, 80, 'cover')}
               alt={`ছবি ${idx + 1}`}
               fill
               sizes="112px"
@@ -122,7 +123,7 @@ export function PhotoUploader({
                 type="button"
                 onClick={() => setCover(idx)}
                 title="কভার করতে"
-                className="absolute top-1 left-1 p-1 rounded-md bg-white/90 hover:bg-white text-emerald-800 shadow-xs"
+                className="absolute left-1 top-1 flex h-10 w-10 items-center justify-center rounded-md bg-white/90 text-emerald-800 shadow-xs hover:bg-white"
               >
                 <Crown className="w-2.5 h-2.5" />
               </button>
@@ -131,7 +132,7 @@ export function PhotoUploader({
               type="button"
               onClick={() => removePhoto(idx)}
               title="ছবি সরান"
-              className="absolute top-1 right-1 p-1 rounded-full bg-white/90 hover:bg-white text-rose-600 shadow-xs"
+              className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-rose-600 shadow-xs hover:bg-white"
             >
               <X className="w-3 h-3" />
             </button>
@@ -173,7 +174,7 @@ export function PhotoUploader({
         aria-label={label}
       />
 
-      <p className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-500">
+      <p className="flex items-start gap-1.5 mt-1 text-[12px] leading-relaxed text-slate-500">
         <ImagePlus className="w-3.5 h-3.5 text-emerald-700" />
         প্রথম ছবিটি কভার ছবি হিসেবে দেখানো হবে। JPG / PNG, সর্বোচ্চ {MAX_SIZE_MB}MB প্রতি ছবি।
       </p>

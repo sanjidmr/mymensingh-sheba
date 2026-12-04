@@ -24,7 +24,7 @@
 import { isSupabaseConfigured } from './supabase/client';
 import { toCamelObject } from './supabase/transform';
 import { mockFetchStaffProfileById } from './staff-service-mock';
-import type { StaffProfile, StaffServiceKey } from './staff-types';
+import { STAFF_SERVICE_KEYS, type StaffProfile, type StaffServiceKey } from './staff-types';
 
 /** Same column list as `PUBLIC_PROFILE_COLUMNS` in `staff-service.ts`. */
 const PUBLIC_PROFILE_COLUMNS =
@@ -34,7 +34,7 @@ function mapProfileRow(row: Record<string, unknown>): StaffProfile {
   const c = toCamelObject(row) as Record<string, unknown>;
   return {
     id: (c.id as string) || '',
-    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'kajer-bua',
+    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'electrician',
     nameBn: (c.nameBn as string) || '',
     titleBn: (c.titleBn as string) || '',
     imageUrl: (c.imageUrl as string) || '',
@@ -66,7 +66,8 @@ export async function fetchStaffProfileForMetadata(
   id: string
 ): Promise<StaffProfile | null> {
   if (!isSupabaseConfigured) {
-    return mockFetchStaffProfileById(id) ?? null;
+    const profile = mockFetchStaffProfileById(id) ?? null;
+    return profile && STAFF_SERVICE_KEYS.includes(profile.serviceSlug) ? profile : null;
   }
 
   try {
@@ -78,9 +79,11 @@ export async function fetchStaffProfileForMetadata(
       .select(PUBLIC_PROFILE_COLUMNS)
       .eq('id', id)
       .eq('is_active', true)
+      .in('service_slug', STAFF_SERVICE_KEYS)
       .maybeSingle();
     if (error || !data) return null;
-    return mapProfileRow(data as Record<string, unknown>);
+    const profile = mapProfileRow(data as Record<string, unknown>);
+    return STAFF_SERVICE_KEYS.includes(profile.serviceSlug) ? profile : null;
   } catch {
     return null;
   }

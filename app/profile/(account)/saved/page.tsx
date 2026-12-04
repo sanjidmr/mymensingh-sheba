@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, ArrowLeft, Trash2, ExternalLink, Home, GraduationCap, Briefcase } from 'lucide-react';
+import { Bookmark, ArrowLeft, Trash2, ExternalLink, Home, Briefcase, GraduationCap } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
 export default function SavedPage() {
@@ -16,13 +16,14 @@ export default function SavedPage() {
   } = useAuth();
   const [removingId, setRemovingId] = useState('');
   const [actionError, setActionError] = useState('');
+  const activeSavedListings = savedListings;
 
   const categoryLabel = (type: string) => {
     switch (type) {
       case 'tolet': return 'বাসাভাড়ার পোস্ট';
-      case 'tutor': return 'গৃহশিক্ষক পোস্ট';
       case 'market': return 'কেনাবেচার পোস্ট';
       case 'service': return 'সেবার পোস্ট';
+      case 'tutor': return 'গৃহশিক্ষক প্রোফাইল';
       default: return 'সংরক্ষিত পোস্ট';
     }
   };
@@ -46,15 +47,15 @@ export default function SavedPage() {
             <span>প্রোফাইলে ফিরে যান</span>
           </Link>
           <span>/</span>
-          <span className="text-ink-800 font-semibold">পছন্দের বাসা ও সেবা</span>
+          <span className="text-ink-800 font-semibold">পছন্দের সেবা</span>
         </div>
 
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-ink-900">
-            পছন্দের তালিকা ({savedListings.length}টি সংরক্ষিত)
+            পছন্দের তালিকা ({activeSavedListings.length}টি সংরক্ষিত)
           </h1>
           <p className="text-xs sm:text-sm text-ink-500 mt-0.5">
-            পরবর্তীতে সহজে পাওয়ার জন্য যে বাসা ও সেবাগুলো আপনি বুকমার্ক করে রেখেছেন
+            পরবর্তীতে সহজে পাওয়ার জন্য সংরক্ষিত বাসা, সেবা ও প্রোফাইল
           </p>
         </div>
 
@@ -62,14 +63,14 @@ export default function SavedPage() {
           <div role="status" className="rounded-2xl border border-brand-100 bg-white p-10 text-center text-sm font-semibold text-ink-600">
             সংরক্ষিত পোস্ট লোড হচ্ছে...
           </div>
-        ) : savedListings.length === 0 && !savedListingsError ? (
+        ) : activeSavedListings.length === 0 && !savedListingsError ? (
           <div className="bg-white rounded-2xl border border-brand-100 p-12 text-center">
             <Bookmark className="w-12 h-12 text-brand-200 mx-auto mb-3" />
             <h3 className="text-base font-bold text-ink-900">
               কোনো পছন্দের বাসা বা সেবা সংরক্ষিত নেই
             </h3>
             <p className="text-xs text-ink-400 mt-1 max-w-xs mx-auto mb-5">
-              বাসা ভাড়া বা গৃহশিক্ষকের তালিকা দেখার সময় বুকমার্ক বাটনে ক্লিক করে পছন্দ করে রাখুন।
+              বাসা ভাড়া বা চালু সেবার তালিকা দেখার সময় বুকমার্ক বাটনে ক্লিক করে পছন্দ করে রাখুন।
             </p>
             <div className="flex justify-center gap-3">
               <Link
@@ -78,17 +79,11 @@ export default function SavedPage() {
               >
                 বাসা ভাড়া দেখুন
               </Link>
-              <Link
-                href="/home-tutor"
-                className="px-4 py-2 rounded-xl border border-brand-100 text-ink-700 text-xs font-medium hover:bg-mist-50"
-              >
-                শিক্ষক দেখুন
-              </Link>
             </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {savedListings.map((item) => (
+            {activeSavedListings.map((item) => (
               <div
                 key={item.id}
                 className="bg-white rounded-2xl border border-brand-100 p-5  hover:border-brand-200 transition-all flex flex-col justify-between"

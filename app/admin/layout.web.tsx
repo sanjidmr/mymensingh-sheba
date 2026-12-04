@@ -4,6 +4,8 @@ import AdminShell from '@/components/admin/AdminShell';
 import { ToastProvider } from '@/components/admin/ToastProvider';
 import { fetchAdminBadgeCounts } from '@/lib/admin/queries';
 import AdminAutoRefresh from '@/components/admin/AdminAutoRefresh';
+import AuthVerificationRetry from '@/components/auth/AuthVerificationRetry';
+import { isRetryableAuthVerificationError } from '@/lib/auth/retryable-verification';
 
 export const metadata: Metadata = {
   title: 'অ্যাডমিন কন্ট্রোল',
@@ -32,7 +34,13 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await requireAdmin();
+  let session: Awaited<ReturnType<typeof requireAdmin>>;
+  try {
+    session = await requireAdmin();
+  } catch (error) {
+    if (isRetryableAuthVerificationError(error)) return <AuthVerificationRetry />;
+    throw error;
+  }
   const badges = await fetchAdminBadgeCounts();
 
   return (

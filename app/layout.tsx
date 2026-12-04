@@ -25,67 +25,46 @@ export const viewport: Viewport = {
 };
 
 const DEFAULT_SITE_TITLE = 'Mymensingh Sheba — ময়মনসিংহে প্রয়োজনীয় সেবা, এক জায়গায়';
-const DEFAULT_SITE_DESCRIPTION = 'ময়মনসিংহ সিটি কর্পোরেশনের স্থানীয় সেবা প্ল্যাটফর্ম। বাসা ভাড়া, কাজের বুয়া, ইলেক্ট্রিশিয়ান, প্লাম্বার, বাসা পাল্টানো, গৃহশিক্ষক ও জরুরি রক্তদাতা।';
+const DEFAULT_SITE_DESCRIPTION = 'ময়মনসিংহ সিটি কর্পোরেশনের স্থানীয় সেবা প্ল্যাটফর্ম। বাসা ভাড়া, গৃহশিক্ষক, মেরামত, কোচিং, WiFi ও জরুরি সেবা।';
 
 export async function generateMetadata(): Promise<Metadata> {
-  try {
-    const seo = (await getSiteContentOverrides()).seo;
-    const title = seo?.title?.trim() || DEFAULT_SITE_TITLE;
-    const description = seo?.description?.trim() || DEFAULT_SITE_DESCRIPTION;
-    const image = seo?.ogImage?.trim();
-    return {
-      metadataBase: new URL('https://mymensinghsheba.com'),
-      alternates: {
-        canonical: '/',
-      },
-      title: {
-        default: title,
-        template: '%s | Mymensingh Sheba',
-      },
+  const seo = (await getSiteContentOverrides()).seo;
+  const title = seo?.title?.trim() || DEFAULT_SITE_TITLE;
+  const description = seo?.description?.trim() || DEFAULT_SITE_DESCRIPTION;
+  const image = seo?.ogImage?.trim();
+  return {
+    metadataBase: new URL('https://mymensinghsheba.com'),
+    alternates: {
+      canonical: '/',
+    },
+    title: {
+      default: title,
+      template: '%s | Mymensingh Sheba',
+    },
+    description,
+    icons: {
+      icon: '/favicon.png',
+      shortcut: '/favicon.png',
+      apple: '/favicon.png',
+    },
+    openGraph: {
+      title,
       description,
-      icons: {
-        icon: '/favicon.png',
-        shortcut: '/favicon.png',
-        apple: '/favicon.png',
-      },
-      openGraph: {
-        title,
-        description,
-        type: 'website',
-        locale: 'bn_BD',
-        url: 'https://mymensinghsheba.com',
-        ...(image ? { images: [image] } : {}),
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title,
-        description,
-        ...(image ? { images: [image] } : {}),
-      },
-      other: {
-        google: 'notranslate',
-      },
-    };
-  } catch {
-    return {
-      metadataBase: new URL('https://mymensinghsheba.com'),
-      alternates: {
-        canonical: '/',
-      },
-      title: {
-        default: DEFAULT_SITE_TITLE,
-        template: '%s | Mymensingh Sheba',
-      },
-      description: DEFAULT_SITE_DESCRIPTION,
-      openGraph: {
-        title: DEFAULT_SITE_TITLE,
-        description: DEFAULT_SITE_DESCRIPTION,
-        type: 'website',
-        locale: 'bn_BD',
-        url: 'https://mymensinghsheba.com',
-      },
-    };
-  }
+      type: 'website',
+      locale: 'bn_BD',
+      url: 'https://mymensinghsheba.com',
+      ...(image ? { images: [image] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      ...(image ? { images: [image] } : {}),
+    },
+    other: {
+      google: 'notranslate',
+    },
+  };
 }
 
 export default function RootLayout({
@@ -103,7 +82,7 @@ export default function RootLayout({
       'https://www.facebook.com',
     ],
     areaServed: 'Mymensingh, Bangladesh',
-    description: 'ময়মনসিংহে প্রয়োজনীয় সেবা, এক জায়গায় — বাসা ভাড়া, কাজের বুয়া, ইলেক্ট্রিশিয়ান, প্লাম্বার, বাসা পাল্টানো, গৃহশিক্ষক ও রক্তদাতা।',
+    description: 'ময়মনসিংহে প্রয়োজনীয় সেবা, এক জায়গায় — বাসা ভাড়া, গৃহশিক্ষক, মেরামত, কোচিং, WiFi ও জরুরি সেবা।',
   };
 
   return (

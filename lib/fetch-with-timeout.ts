@@ -8,6 +8,10 @@ export interface TransientAuthRefreshFailure {
 }
 
 let lastAuthRefreshFailure: TransientAuthRefreshFailure | null = null;
+const SLOW_REQUEST_THRESHOLD_MS =
+  process.env.NEXT_PHASE === 'phase-production-build' ? 30_000 : 3_000;
+const SLOW_REQUEST_LOG_INTERVAL_MS = 60_000;
+const loggedRequestAt = new Map<string, number>();
 
 export function getRecentAuthRefreshFailure(
   maxAgeMs = 60_000
@@ -63,6 +67,13 @@ function logRequestOutcome(
 ): void {
   if (typeof window !== 'undefined') return;
   const details = getRequestDetails(input, init);
+  const now = Date.now();
+  const logKey = `${details.method}:${details.route}`;
+  if ((loggedRequestAt.get(logKey) ?? 0) > now - SLOW_REQUEST_LOG_INTERVAL_MS) return;
+  loggedRequestAt.set(logKey, now);
+  for (const [key, loggedAt] of loggedRequestAt) {
+    if (loggedAt <= now - SLOW_REQUEST_LOG_INTERVAL_MS) loggedRequestAt.delete(key);
+  }
   const candidate =
     outcome.error && typeof outcome.error === 'object'
       ? (outcome.error as { message?: unknown; name?: unknown })
@@ -84,38 +95,70 @@ function logRequestOutcome(
   );
 }
 
+function getTimeoutMs(input: RequestInfo | URL, init: RequestInit | undefined, requested: number) {
+  const { route } = getRequestDetails(input, init);
+  if (requested !== 20_000) return requested;
+  if (/\/auth\/v1\/user\/?$/.test(route)) return 12_000;
+  if (/\/auth\/v1\//.test(route)) return 15_000;
+  if (/\/rest\/v1\/rpc\//.test(route)) return 20_000;
+  if (/\/rest\/v1\//.test(route)) return 15_000;
+  return requested;
+}
+
+function waitBeforeRetry(attempt: number, signal?: AbortSignal): Promise<void> {
+  const delayMs = 250 * 2 ** attempt + Math.floor(Math.random() * 250);
+  return new Promise<void>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
+    const cleanup = () => signal?.removeEventListener('abort', onAbort);
+    const onAbort = () => {
+      clearTimeout(timer);
+      cleanup();
+      reject(signal?.reason ?? new DOMException('Request aborted', 'AbortError'));
+    };
+    if (signal?.aborted) {
+      reject(signal.reason ?? new DOMException('Request aborted', 'AbortError'));
+      return;
+    }
+    timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, delayMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export function fetchWithTimeout(
   input: RequestInfo | URL,
   init?: RequestInit,
   timeoutMs = 20_000
 ): Promise<Response> {
   const startedAt = Date.now();
-  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const effectiveTimeoutMs = getTimeoutMs(input, init, timeoutMs);
   const sourceSignal =
     init?.signal ??
     (typeof Request !== 'undefined' && input instanceof Request ? input.signal : undefined);
-  const abortFromSource = () => controller?.abort(sourceSignal?.reason);
-  let timedOut = false;
-  const timeoutId = controller
-    ? setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, timeoutMs)
-    : undefined;
-  const requestSignal = controller?.signal ?? sourceSignal;
-
-  if (sourceSignal?.aborted) {
-    abortFromSource();
-  } else {
-    sourceSignal?.addEventListener('abort', abortFromSource, { once: true });
-  }
-
   const method = getRequestDetails(input, init).method;
   const canRetry = method === 'GET';
   const isAuthRefresh = isAuthRefreshRequest(input, init);
   return (async () => {
     for (let attempt = 0; ; attempt += 1) {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const abortFromSource = () => controller?.abort(sourceSignal?.reason);
+      let timedOut = false;
+      const timeoutId = controller
+        ? setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, effectiveTimeoutMs)
+        : undefined;
+      const requestSignal = controller?.signal ?? sourceSignal;
+      let shouldRetry = false;
       try {
+        if (sourceSignal?.aborted) {
+          abortFromSource();
+          throw sourceSignal.reason ?? new DOMException('Request aborted', 'AbortError');
+        }
+        sourceSignal?.addEventListener('abort', abortFromSource, { once: true });
         const response = await fetch(input, { ...init, signal: requestSignal });
         if (isAuthRefresh) {
           if (response.status === 429) {
@@ -136,62 +179,45 @@ export function fetchWithTimeout(
         }
         if (
           canRetry &&
-          attempt < 2 &&
-          [502, 503, 504].includes(response.status) &&
+          attempt < 1 &&
+          [429, 502, 503, 504].includes(response.status) &&
           !sourceSignal?.aborted
         ) {
-          await response.body?.cancel();
-          await new Promise<void>((resolve, reject) => {
-            let retryTimer: ReturnType<typeof setTimeout> | undefined;
-            const onAbort = () => {
-              if (retryTimer) clearTimeout(retryTimer);
-              reject(sourceSignal?.reason ?? new DOMException('Request aborted', 'AbortError'));
-            };
-            if (sourceSignal?.aborted) {
-              onAbort();
-              return;
-            }
-            retryTimer = setTimeout(() => {
-              sourceSignal?.removeEventListener('abort', onAbort);
-              resolve();
-            }, 250 * 2 ** attempt);
-            sourceSignal?.addEventListener('abort', onAbort, { once: true });
-          });
-          continue;
+          shouldRetry = true;
+        } else {
+          const durationMs = Date.now() - startedAt;
+          if (response.status >= 500 || durationMs >= SLOW_REQUEST_THRESHOLD_MS) {
+            logRequestOutcome(input, init, durationMs, { status: response.status });
+          }
+          return response;
         }
-
-        const durationMs = Date.now() - startedAt;
-        if (response.status >= 500 || durationMs >= 3_000) {
-          logRequestOutcome(input, init, durationMs, { status: response.status });
-        }
-        return response;
       } catch (error: unknown) {
+        let requestError = error;
         if (timedOut) {
           if (isAuthRefresh) {
             lastAuthRefreshFailure = { kind: 'timeout', occurredAt: Date.now() };
           }
           const timeoutError = new Error(REQUEST_TIMEOUT_MESSAGE);
           timeoutError.name = 'TimeoutError';
-          logRequestOutcome(input, init, Date.now() - startedAt, { error: timeoutError });
-          throw timeoutError;
+          requestError = timeoutError;
         }
         if (sourceSignal?.aborted) throw error;
-        if (isAuthRefresh && error instanceof TypeError) {
+        if (isAuthRefresh && requestError instanceof TypeError) {
           lastAuthRefreshFailure = { kind: 'network', occurredAt: Date.now() };
         }
-        if (canRetry && attempt < 2 && error instanceof TypeError) {
-          await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
-          continue;
+        if (canRetry && attempt < 1 && (timedOut || requestError instanceof TypeError)) {
+          shouldRetry = true;
+        } else {
+          logRequestOutcome(input, init, Date.now() - startedAt, { error: requestError });
+          throw requestError;
         }
-        logRequestOutcome(input, init, Date.now() - startedAt, { error });
-        throw error;
+      } finally {
+        if (timeoutId !== undefined) clearTimeout(timeoutId);
+        sourceSignal?.removeEventListener('abort', abortFromSource);
       }
+      if (shouldRetry) await waitBeforeRetry(attempt, sourceSignal);
     }
   })()
-    .finally(() => {
-      if (timeoutId !== undefined) clearTimeout(timeoutId);
-      sourceSignal?.removeEventListener('abort', abortFromSource);
-    });
 }
 
 export function isAbortError(error: unknown): boolean {

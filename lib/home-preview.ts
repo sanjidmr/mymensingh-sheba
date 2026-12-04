@@ -1,6 +1,7 @@
 ﻿import type { ToletListing } from '@/lib/tolet-types';
 import type { StaffProfile } from '@/lib/staff-types';
-import type { HomeTutorProfile, BloodDonorProfile } from '@/lib/supabase/types';
+import type { BloodDonorProfile } from '@/lib/supabase/types';
+import type { HomeTutorProfile } from '@/lib/supabase/types';
 import type { ServiceListing, CommunityPost } from '@/lib/catalog-types';
 import { areaNames, bnTakaRange, tagLabels, toBn } from '@/lib/catalog-types';
 import {
@@ -9,14 +10,14 @@ import {
   formatExperienceBn,
   formatSalaryBn,
 } from '@/lib/staff-types';
-import { TUTOR_AVAILABILITY_LABELS, formatTutorFee } from '@/lib/home-tutor-types';
 import { DONOR_AVAILABILITY_LABELS, formatLastDonation } from '@/lib/blood-donor-types';
 import { getAreaById } from '@/lib/locations';
 import { getToletAreaById } from '@/lib/tolet-areas';
 import { resolveStaffImageUrl } from '@/lib/staff-service';
 import { resolveListingPhotoUrl } from '@/lib/tolet-service';
-import { resolveTutorPhotoUrl } from '@/lib/home-tutor-service';
 import { resolveDonorPhotoUrl } from '@/lib/blood-donor-service';
+import { resolveTutorPhotoUrl } from '@/lib/home-tutor-service';
+import { TUTOR_AVAILABILITY_LABELS, TUTOR_TEACHING_MODE_LABELS, formatTutorFee } from '@/lib/home-tutor-types';
 import { staffWorkTypeLabels } from '@/lib/staff-labels';
 import { TOLET_PROPERTY_TYPE_INFO } from '@/lib/tolet-types';
 
@@ -49,12 +50,6 @@ const STAFF_AVAILABILITY_TONE: Record<string, 'green' | 'amber' | 'slate'> = {
   busy: 'slate',
 };
 
-const TUTOR_AVAILABILITY_TONE: Record<string, 'green' | 'amber' | 'slate'> = {
-  available: 'green',
-  limited: 'amber',
-  busy: 'slate',
-};
-
 export function toletToPreviewCard(listing: ToletListing): HomePreviewCard {
   const area = getToletAreaById(listing.areaId);
   const typeInfo = TOLET_PROPERTY_TYPE_INFO[listing.propertyType] || {
@@ -71,7 +66,7 @@ export function toletToPreviewCard(listing: ToletListing): HomePreviewCard {
     avatarTone: 'green',
     title: listing.title,
     subtitle: typeInfo.labelBn,
-    mobileSubtitle: listing.specificAddress,
+    mobileSubtitle: area?.nameBn || listing.areaId,
     mobileMinimal: true,
     location: area?.nameBn || undefined,
     metaChips: [
@@ -124,37 +119,6 @@ export function staffToPreviewCard(profile: StaffProfile): HomePreviewCard {
   };
 }
 
-export function tutorToPreviewCard(tutor: HomeTutorProfile): HomePreviewCard {
-  const areas = (tutor.preferredAreas || [])
-    .map((id) => getAreaById(id)?.nameBn)
-    .filter((n): n is string => Boolean(n));
-  const subjectHeadline = (tutor.preferredSubjects || []).slice(0, 2).join(', ');
-  return {
-    id: tutor.id,
-    href: `/home-tutor/${tutor.id}`,
-    imageUrl: tutor.profilePhotoUrl
-      ? resolveTutorPhotoUrl(tutor.profilePhotoUrl)
-      : undefined,
-    avatarLabel: tutor.fullName.charAt(0) || '?',
-    avatarTone: 'green',
-    title: tutor.fullName,
-    subtitle: subjectHeadline || tutor.department || tutor.institution,
-    location: areas.length ? areas.slice(0, 2).join(', ') : 'ময়মনসিংহ সিটি কর্পোরেশন',
-    rating: tutor.ratingAvg && tutor.ratingCount ? tutor.ratingAvg : undefined,
-    ratingCount: tutor.ratingCount,
-    metaChips: [
-      formatExperienceBn(tutor.experienceYears),
-      tutor.institution ? tutor.institution.split(',')[0] : '',
-    ].filter(Boolean),
-    availability: {
-      label: TUTOR_AVAILABILITY_LABELS[tutor.availability]?.labelBn || 'প্রস্তুত',
-      tone: TUTOR_AVAILABILITY_TONE[tutor.availability] || 'slate',
-    },
-    verified: tutor.isVerified,
-    footer: formatTutorFee(tutor.expectedSalary),
-  };
-}
-
 export function donorToPreviewCard(donor: BloodDonorProfile): HomePreviewCard {
   const area = getAreaById(donor.areaId);
   return {
@@ -180,6 +144,36 @@ export function donorToPreviewCard(donor: BloodDonorProfile): HomePreviewCard {
     },
     verified: donor.isVerified,
     footer: 'রক্তদানে প্রস্তুত',
+  };
+}
+
+export function tutorToPreviewCard(tutor: HomeTutorProfile): HomePreviewCard {
+  const areas = tutor.preferredAreas
+    .map((id) => getAreaById(id)?.nameBn)
+    .filter((name): name is string => Boolean(name));
+  const availability = TUTOR_AVAILABILITY_LABELS[tutor.availability];
+  return {
+    id: tutor.id,
+    href: `/home-tutor/${tutor.id}`,
+    imageUrl: tutor.profilePhotoUrl ? resolveTutorPhotoUrl(tutor.profilePhotoUrl) : undefined,
+    avatarLabel: tutor.fullName.charAt(0) || '?',
+    avatarTone: 'green',
+    title: tutor.fullName,
+    subtitle: tutor.preferredSubjects.slice(0, 2).join(' · ') || tutor.institution,
+    mobileSubtitle: tutor.preferredClasses.slice(0, 2).join(' · '),
+    location: areas.slice(0, 2).join(' · ') || undefined,
+    rating: tutor.ratingAvg,
+    ratingCount: tutor.ratingCount,
+    metaChips: [
+      TUTOR_TEACHING_MODE_LABELS[tutor.teachingMode],
+      ...tutor.preferredClasses.slice(0, 1),
+    ],
+    availability: {
+      label: availability.labelBn,
+      tone: tutor.availability === 'available' ? 'green' : tutor.availability === 'limited' ? 'amber' : 'slate',
+    },
+    verified: tutor.isVerified,
+    footer: formatTutorFee(tutor.expectedSalary),
   };
 }
 

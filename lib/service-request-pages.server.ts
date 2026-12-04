@@ -6,7 +6,6 @@ import {
 } from '@/lib/service-request-pages';
 
 const CMS_SERVICE_SLUG: Record<RequestServiceSlug, string> = {
-  'kajer-bua': 'kajer-bua',
   electrician: 'electrician',
   plumber: 'plumber',
   'basha-paltano': 'home-moving',

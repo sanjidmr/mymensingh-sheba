@@ -17,13 +17,11 @@ import { STAFF_SERVICE_KEYS, type StaffServiceKey } from '@/lib/staff-types';
 export const dynamic = 'force-dynamic';
 
 const SERVICE_LABEL: Record<string, string> = {
-  'kajer-bua': 'কাজের বুয়া',
   electrician: 'ইলেকট্রিশিয়ান',
   plumber: 'প্লাম্বার',
   'basha-paltano': 'বাসা বদলানো',
   'home-moving': 'বাসা বদলানো (পুরোনো রেকর্ড)',
   'ac-fridge': 'AC ও ফ্রিজ মেরামত',
-  'home-tutor': 'গৃহশিক্ষক',
 };
 
 function valueOrDash(value: string | null | undefined) {
@@ -86,7 +84,7 @@ export default async function AdminHomeServiceRequestOperationsPage({
     <>
       <PageHeader
         title="হোম সার্ভিস রিকোয়েস্ট"
-        description={SERVICE_LABEL[request.service_slug] ?? request.service_slug}
+        description={SERVICE_LABEL[request.service_slug] ?? 'সেবা অনুরোধ'}
         breadcrumb={{ href: '/admin/requests', label: 'রিকোয়েস্ট তালিকা' }}
         count={`ID: ${request.id}`}
         actions={<StatusPill label={status.label} tone={status.tone} />}

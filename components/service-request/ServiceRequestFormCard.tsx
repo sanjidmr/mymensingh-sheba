@@ -23,7 +23,6 @@ import { useAuth } from '@/lib/auth-context';
 import { createAreaSource, getAllMCCAreas, getAreaById } from '@/lib/locations';
 import LocationSelectInput from '@/components/LocationSelectInput';
 import {
-  REQUEST_TIME_OPTIONS,
   formatAnswersBn,
   type ServiceField,
   type ServiceLocationBlock,
@@ -41,6 +40,7 @@ import type { ServiceRequestSuccessData } from '@/components/service-request/Sub
 import { trackFormSubmit } from '@/lib/site-analytics';
 import { safeCopy } from '@/lib/safe';
 import FacebookUpdatesLink from '@/components/site/FacebookUpdatesLink';
+import CompactTimePicker from '@/components/forms/CompactTimePicker';
 
 /* -------------------------------------------------------------------------- */
 /* Shared control chrome                                                      */
@@ -150,7 +150,7 @@ export default function ServiceRequestFormCard({ config, onSubmitted }: ServiceR
     answers: {},
     locations: { work: emptyLocation(), destination: emptyLocation() },
     preferredDate: '',
-    preferredTime: '',
+    preferredTime: '09:00 AM',
     preferredTimeCustom: '',
     details: '',
   }));
@@ -303,10 +303,6 @@ export default function ServiceRequestFormCard({ config, onSubmitted }: ServiceR
     if (config.requireDetails && !form.details.trim()) {
       next.details = 'আপনার কাজের বিবরণ লিখুন।';
     }
-    if (form.preferredTime === CUSTOM_OPTION && !form.preferredTimeCustom.trim()) {
-      next.preferredTime = 'সময়ের বিবরণ লিখুন';
-    }
-
     if (file) {
       if (!file.type.startsWith('image/')) next.file = 'শুধুমাত্র ছবি আপলোড করা যাবে';
       else if (file.size > 5 * 1024 * 1024) next.file = 'ছবির সাইজ ৫MB এর কম হতে হবে';
@@ -434,7 +430,7 @@ export default function ServiceRequestFormCard({ config, onSubmitted }: ServiceR
       answers: {},
       locations: { work: emptyLocation(), destination: emptyLocation() },
       preferredDate: '',
-      preferredTime: '',
+      preferredTime: '09:00 AM',
       preferredTimeCustom: '',
       details: '',
     });
@@ -757,7 +753,7 @@ export default function ServiceRequestFormCard({ config, onSubmitted }: ServiceR
             কখন দরকার
           </SectionTitle>
 
-          <div className="mt-3 grid gap-2.5 min-[360px]:grid-cols-2 sm:gap-4">
+          <div className="mt-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4">
             <Field id="service-date" label={config.dateLabel}>
               <input
                 id="service-date"
@@ -790,40 +786,16 @@ export default function ServiceRequestFormCard({ config, onSubmitted }: ServiceR
               <Field
                 id="service-time"
                 label="কোন সময়ে সুবিধা হবে"
-                hint="সময় জানালে কাজের লোক সেই সময়েই আসতে পারবেন।"
+                hint="সময়ের ঘরে চাপুন, তারপর ঘণ্টা ও মিনিট উপরে-নিচে স্ক্রল করে বেছে নিন।"
               >
-                <select
+                <CompactTimePicker
                   id="service-time"
-                  name="preferredTime"
                   value={form.preferredTime}
-                  onChange={(e) => setTop('preferredTime', e.target.value)}
-                  ref={(el) => {
-                    fieldRefs.current.preferredTime = el;
+                  onChange={(value) => {
+                    setTop('preferredTime', value);
+                    clearError('preferredTime');
                   }}
-                  className={`${controlClass()} appearance-none bg-[length:16px] bg-[right_0.9rem_center] bg-no-repeat pr-10`}
-                  style={CHEVRON_BG}
-                >
-                  <option value="">— বেছে নিন (ঐচ্ছিক) —</option>
-                  {REQUEST_TIME_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.label}>
-                      {option.label}
-                    </option>
-                  ))}
-                  <option value={CUSTOM_OPTION}>নিজে লিখুন</option>
-                </select>
-                {form.preferredTime === CUSTOM_OPTION && (
-                  <input
-                    value={form.preferredTimeCustom}
-                    onChange={(event) => {
-                      setTop('preferredTimeCustom', event.target.value, 'preferredTime');
-                    }}
-                    placeholder="আপনার সুবিধাজনক সময় লিখুন"
-                    className={`${controlClass(errors.preferredTime)} mt-2`}
-                  />
-                )}
-                {errors.preferredTime && (
-                  <p role="alert" className="mt-1 text-xs font-semibold text-red-700">{errors.preferredTime}</p>
-                )}
+                />
               </Field>
             )}
           </div>

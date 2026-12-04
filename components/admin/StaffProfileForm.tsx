@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { saveStaffProfile } from '@/app/admin/actions/staff';
 import type { StaffProfile, StaffProfileInput, StaffServiceKey } from '@/lib/staff-types';
-import { STAFF_SERVICE_UI } from '@/lib/staff-types';
+import { STAFF_SERVICE_KEYS, STAFF_SERVICE_UI } from '@/lib/staff-types';
 
 interface StaffProfileFormProps {
   mode: 'create' | 'edit';
@@ -29,7 +29,7 @@ export default function StaffProfileForm({ mode, initialProfile }: StaffProfileF
   const router = useRouter();
 
   const [serviceSlug, setServiceSlug] = useState<StaffServiceKey>(
-    initialProfile?.serviceSlug || 'kajer-bua'
+    initialProfile?.serviceSlug || 'electrician'
   );
   const [nameBn, setNameBn] = useState(initialProfile?.nameBn || '');
   const imageUrl = initialProfile?.imageUrl || '';
@@ -140,8 +140,8 @@ export default function StaffProfileForm({ mode, initialProfile }: StaffProfileF
                   className={inputCls}
                   disabled={mode === 'edit'}
                 >
-                  {Object.values(STAFF_SERVICE_UI).map(({ key, nameBn }) => (
-                    <option key={key} value={key}>{nameBn}</option>
+                  {STAFF_SERVICE_KEYS.map((key) => (
+                    <option key={key} value={key}>{STAFF_SERVICE_UI[key].nameBn}</option>
                   ))}
                 </select>
               </div>

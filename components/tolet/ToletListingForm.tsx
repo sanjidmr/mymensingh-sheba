@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { AlertTriangle, Building2, Camera, FileText, Loader2, MapPin, Phone, Save, Send, Wallet } from 'lucide-react';
+import { AlertTriangle, Building2, Camera, FileText, Loader2, MapPin, Minus, Phone, Plus, Save, Send, Wallet } from 'lucide-react';
 import { TOLET_AREA_SOURCE } from '@/lib/tolet-areas';
 import LocationSelectInput from '@/components/LocationSelectInput';
 import { TOLET_FACILITY_OPTIONS } from '@/lib/filter-definitions';
@@ -15,6 +15,7 @@ import {
 import { PhotoUploader } from '@/components/tolet/PhotoUploader';
 import { cn } from '@/lib/utils';
 import { isValidBDPhone, normalizePhone } from '@/lib/phone';
+import { toBengaliDigits } from '@/lib/bengali-numerals';
 
 /**
  * One-page To-Let listing form.
@@ -68,9 +69,9 @@ const defaultForm: FormState = {
   floor: '',
   availableFrom: '',
   rentPrice: '',
-  bedrooms: '',
-  bathrooms: '',
-  balconies: '',
+  bedrooms: '1',
+  bathrooms: '1',
+  balconies: '1',
   hasDrawingRoom: false,
   hasDiningRoom: false,
   totalRooms: undefined,
@@ -78,12 +79,28 @@ const defaultForm: FormState = {
   unavailableFacilitiesText: '',
 };
 
-const AVAILABLE_FROM_OPTIONS = [
-  'তাৎক্ষণিক সম্ভব',
-  'চলতি মাস থেকে',
-  'আগামী মাস থেকে',
-  '১লা অক্টোবর থেকে',
-  '১লা নভেম্বর থেকে',
+const PROPERTY_TYPE_OPTIONS: Array<{ value: ToletPropertyType; label: string }> = [
+  { value: 'flat', label: 'ফ্ল্যাট বাসা' },
+  { value: 'sublet', label: 'সাবলেট' },
+  { value: 'bachelor', label: 'ব্যাচেলর' },
+  { value: 'mess', label: 'মেস' },
+  { value: 'hostel', label: 'হোস্টেল' },
+  { value: 'family', label: 'হাফ বিল্ডিং' },
+];
+
+const MONTH_OPTIONS = [
+  'জানুয়ারি',
+  'ফেব্রুয়ারি',
+  'মার্চ',
+  'এপ্রিল',
+  'মে',
+  'জুন',
+  'জুলাই',
+  'আগস্ট',
+  'সেপ্টেম্বর',
+  'অক্টোবর',
+  'নভেম্বর',
+  'ডিসেম্বর',
 ];
 
 // ---------------------------------------------------------------------------
@@ -150,9 +167,9 @@ function fromListing(listing: ToletListing): FormState {
     floor: listing.floor || '',
     availableFrom: listing.availableFrom || '',
     rentPrice: String(listing.rentPrice),
-    bedrooms: listing.bedrooms ? String(listing.bedrooms) : '',
-    bathrooms: listing.bathrooms ? String(listing.bathrooms) : '',
-    balconies: listing.balconies ? String(listing.balconies) : '',
+    bedrooms: String(Math.min(10, Math.max(1, listing.bedrooms))),
+    bathrooms: String(Math.min(10, Math.max(0, listing.bathrooms))),
+    balconies: String(Math.min(5, Math.max(0, listing.balconies))),
     hasDrawingRoom: listing.hasDrawingRoom ?? false,
     hasDiningRoom: listing.hasDiningRoom ?? false,
     totalRooms: listing.totalRooms == null ? '' : String(listing.totalRooms),
@@ -173,6 +190,7 @@ function Field({
   id,
   label,
   required,
+  optional,
   error,
   hint,
   group,
@@ -181,6 +199,7 @@ function Field({
   id: string;
   label: string;
   required?: boolean;
+  optional?: boolean;
   error?: string;
   hint?: string;
   /** True when the field wraps several controls instead of one labelled input. */
@@ -191,6 +210,11 @@ function Field({
   const labelContent = (
     <>
       {label}
+      {optional && (
+        <span className="ml-1.5 text-[11px] font-medium text-slate-400">
+          (ঐচ্ছিক)
+        </span>
+      )}
       {required && (
         <span className="ml-0.5 text-rose-500" aria-hidden="true">
           *
@@ -260,6 +284,66 @@ function NumberField({
         required={required}
         className={controlClass()}
       />
+      {error && <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600">{error}</p>}
+    </div>
+  );
+}
+
+function QuantityField({
+  id,
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  error,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  min: number;
+  max: number;
+  error?: string;
+}) {
+  const parsedValue = Number(value);
+  const currentValue = Number.isFinite(parsedValue) ? parsedValue : min;
+
+  return (
+    <div id={`tolet-field-${id}`}>
+      <span id={`tolet-label-${id}`} className="mb-1 block text-[12px] font-semibold text-slate-700 sm:mb-1.5 sm:text-[13px]">
+        {label}
+      </span>
+      <div
+        role="group"
+        aria-labelledby={`tolet-label-${id}`}
+        className="grid min-h-11 grid-cols-[32px_minmax(16px,1fr)_32px] items-center overflow-hidden rounded-xl border border-slate-200 bg-white sm:min-h-12 sm:grid-cols-[48px_1fr_48px]"
+      >
+        <button
+          type="button"
+          onClick={() => onChange(String(Math.max(min, currentValue - 1)))}
+          disabled={currentValue <= min}
+          aria-label={`${label} কমান`}
+          className="flex h-11 items-center justify-center text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 sm:h-12"
+        >
+          <Minus className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <output
+          aria-live="polite"
+          className="text-center text-[15px] font-extrabold tabular-nums text-slate-900 sm:text-base"
+        >
+          {toBengaliDigits(currentValue)}
+        </output>
+        <button
+          type="button"
+          onClick={() => onChange(String(Math.min(max, currentValue + 1)))}
+          disabled={currentValue >= max}
+          aria-label={`${label} বাড়ান`}
+          className="flex h-11 items-center justify-center text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 sm:h-12"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
       {error && <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600">{error}</p>}
     </div>
   );
@@ -347,8 +431,8 @@ export function ToletListingForm({
       if (Number(form.bedrooms) < 1 || Number(form.bedrooms) > 10) {
         return { field: 'bedrooms', message: 'বেডরুম সংখ্যা ১ থেকে ১০-এর মধ্যে লিখুন।' };
       }
-      if (form.bathrooms && (Number(form.bathrooms) < 1 || Number(form.bathrooms) > 10)) {
-        return { field: 'bathrooms', message: 'বাথরুম সংখ্যা ১ থেকে ১০-এর মধ্যে লিখুন।' };
+      if (Number(form.bathrooms) < 0 || Number(form.bathrooms) > 10) {
+        return { field: 'bathrooms', message: 'বাথরুম সংখ্যা ০ থেকে ১০-এর মধ্যে লিখুন।' };
       }
       if (form.balconies && (Number(form.balconies) < 0 || Number(form.balconies) > 5)) {
         return { field: 'balconies', message: 'বারান্দার সংখ্যা ০ থেকে ৫-এর মধ্যে লিখুন।' };
@@ -431,7 +515,7 @@ export function ToletListingForm({
         event.preventDefault();
         submit(false);
       }}
-      className="space-y-3 sm:space-y-4"
+      className="tolet-listing-form space-y-2.5 sm:space-y-4"
     >
       {formError && (
         <div
@@ -447,17 +531,16 @@ export function ToletListingForm({
         {/* 1 — শিরোনাম */}
         <Field
           id="title"
-          label="বিজ্ঞাপনের শিরোনাম"
+          label="বাসার নাম / বিজ্ঞাপনের নাম"
           required
           error={errors.title}
-          hint="অন্তত ৮ অক্ষর — ভাড়াটিয়া যেন প্রথম নজরেই বুঝতে পারে।"
         >
           <input
             id="tolet-title"
             value={form.title}
             onChange={(e) => set('title', e.target.value)}
             maxLength={120}
-            placeholder="যেমন: চরপাড়ায় আলো-বাতাসপূর্ণ ফ্যামিলি ফ্ল্যাট"
+            placeholder="যেমন: চরপাড়ায় ২ বেডরুমের ফ্ল্যাট"
             className={controlClass(Boolean(errors.title))}
           />
         </Field>
@@ -466,25 +549,33 @@ export function ToletListingForm({
         <Field
           id="description"
           label="বিবরণ"
-          required
-          error={errors.description}
-          hint="বাসার আকার, পরিবেশ, বিদ্যুৎ-পানি, যাতায়াত ইত্যাদি লিখুন।"
+          optional
         >
           <textarea
             id="tolet-description"
-            rows={3}
+            rows={2}
             value={form.description}
             onChange={(e) => set('description', e.target.value)}
             maxLength={2000}
-            placeholder="বাসাটি সম্পর্কে বিস্তারিত লিখুন..."
+            placeholder="যেমন: ২ বেডরুম, লিফট ও গ্যাস আছে"
             className={cn(controlClass(Boolean(errors.description)), 'resize-y')}
           />
         </Field>
 
-        <Field id="propertyType" label="বাসার ধরন নির্বাচন করুন" required group>
+        <Field id="propertyType" label="বাসার ধরন" required group>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(Object.keys(TOLET_PROPERTY_TYPE_INFO) as ToletPropertyType[]).map((pt) => {
-              const info = TOLET_PROPERTY_TYPE_INFO[pt];
+            {[
+              ...PROPERTY_TYPE_OPTIONS,
+              ...(Object.keys(TOLET_PROPERTY_TYPE_INFO) as ToletPropertyType[])
+                .filter((type) =>
+                  type === form.propertyType &&
+                  !PROPERTY_TYPE_OPTIONS.some((option) => option.value === type)
+                )
+                .map((type) => ({
+                  value: type,
+                  label: TOLET_PROPERTY_TYPE_INFO[type].labelBn,
+                })),
+            ].map(({ value: pt, label }) => {
               const selected = form.propertyType === pt;
               return (
                 <button
@@ -499,7 +590,7 @@ export function ToletListingForm({
                       : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-700/60'
                   )}
                 >
-                  {info.labelBn}
+                  {label}
                 </button>
               );
             })}
@@ -512,7 +603,7 @@ export function ToletListingForm({
           id="phone"
           label="মোবাইল নম্বর"
           required
-          hint="এই নম্বরটি বাসা ভাড়ার বিজ্ঞাপনে কল ও WhatsApp যোগাযোগের জন্য দেখানো হবে।"
+          error={errors.phone}
         >
           <input
             id="tolet-phone"
@@ -521,28 +612,29 @@ export function ToletListingForm({
             autoComplete="tel"
             value={form.phone}
             onChange={(event) => set('phone', event.target.value)}
+            placeholder="০১৭১২৩৪৫৬৭৮"
             required
-            aria-invalid={!isValidBDPhone(form.phone)}
-            className={controlClass(!isValidBDPhone(form.phone))}
+            aria-invalid={Boolean(errors.phone)}
+            className={controlClass(Boolean(errors.phone))}
           />
         </Field>
       </SectionCard>
 
-      <SectionCard title="ছবি" icon={Camera} description="বাসার পরিষ্কার ও সাম্প্রতিক ছবি যোগ করুন।">
+      <SectionCard title="বাসার ছবি" icon={Camera}>
         <div id="tolet-field-photos">
           <PhotoUploader
             photos={form.photos}
             onChange={(photos) => set('photos', photos)}
             onUpload={onUploadFile}
             onBusyChange={setUploadingPhotos}
-            label="বাসার ছবি আপলোড"
+            label="ছবি বাছাই করুন"
           />
         </div>
 
       </SectionCard>
 
-      <SectionCard title="ঠিকানা / এলাকা" icon={MapPin} description="ভাড়াটিয়ারা যেন সহজে বাসাটি খুঁজে পান।">
-        <Field id="areaId" label="এলাকা" required error={errors.areaId}>
+      <SectionCard title="এলাকা ও ঠিকানা" icon={MapPin}>
+        <Field id="areaId" label="এলাকা নির্বাচন" required error={errors.areaId}>
           <LocationSelectInput
             id="areaId"
             value={form.areaId || null}
@@ -558,7 +650,6 @@ export function ToletListingForm({
           label="সুনির্দিষ্ট ঠিকানা"
           required
           error={errors.specificAddress}
-          hint="রোড, বাড়ি নম্বর বা নিকটবর্তী পরিচিত স্থান লিখুন।"
         >
           <textarea
             id="tolet-specificAddress"
@@ -572,7 +663,7 @@ export function ToletListingForm({
         </Field>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="floor" label="কত তলায়" hint="ঐচ্ছিক">
+          <Field id="floor" label="কত তলায়" optional>
             <input
               id="tolet-floor"
               value={form.floor}
@@ -582,32 +673,30 @@ export function ToletListingForm({
               className={controlClass()}
             />
           </Field>
-          <Field id="availableFrom" label="কোন মাস থেকে ভাড়া দেওয়া হবে" hint="ঐচ্ছিক">
-            <input
+          <Field id="availableFrom" label="কোন মাস থেকে ভাড়া দেওয়া হবে" optional>
+            <select
               id="tolet-availableFrom"
               value={form.availableFrom}
               onChange={(e) => set('availableFrom', e.target.value)}
-              maxLength={60}
-              placeholder="যেমন: আগামী মাস থেকে"
-              list="tolet-available-from-options"
               className={controlClass()}
-            />
-            <datalist id="tolet-available-from-options">
-              {AVAILABLE_FROM_OPTIONS.map((option) => (
-                <option key={option} value={option} />
+            >
+              <option value="">মাস নির্বাচন করুন</option>
+              {MONTH_OPTIONS.map((month) => (
+                <option key={month} value={month}>
+                  {month}
+                </option>
               ))}
-            </datalist>
+            </select>
           </Field>
         </div>
       </SectionCard>
 
-      <SectionCard title="ভাড়া ও ঘরের সংখ্যা" icon={Wallet} description="সব টাকার পরিমাণ নিজে লিখুন।">
+      <SectionCard title="মাসিক ভাড়া ও ঘরের তথ্য" icon={Wallet}>
         <Field
           id="rentPrice"
           label="মাসিক ভাড়া (৳)"
           required
           error={errors.rentPrice}
-          hint="শুধু মাসিক ভাড়ার পরিমাণ লিখুন।"
         >
           <div className="relative">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
@@ -622,7 +711,7 @@ export function ToletListingForm({
               step={100}
               value={form.rentPrice || ''}
               onChange={(e) => set('rentPrice', e.target.value)}
-              placeholder="যেমন: ৫০০০"
+              placeholder="মাসিক ভাড়া লিখুন"
               className={cn(controlClass(Boolean(errors.rentPrice)), 'pl-8 font-bold tabular-nums')}
             />
           </div>
@@ -634,7 +723,7 @@ export function ToletListingForm({
           label={isMessLike ? 'মোট সিট / শয্যা সংখ্যা' : 'বেডরুম, বাথরুম ও বারান্দার সংখ্যা'}
           group
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-2">
             {isMessLike ? (
               <NumberField
                 id="totalRooms"
@@ -648,26 +737,25 @@ export function ToletListingForm({
               />
             ) : (
               <>
-                <NumberField
+                <QuantityField
                   id="bedrooms"
                   label="বেডরুম"
                   value={form.bedrooms}
                   onChange={(v) => set('bedrooms', v)}
                   min={1}
                   max={10}
-                  required
                   error={errors.bedrooms}
                 />
-                <NumberField
+                <QuantityField
                   id="bathrooms"
                   label="বাথরুম"
                   value={form.bathrooms}
                   onChange={(v) => set('bathrooms', v)}
-                  min={1}
+                  min={0}
                   max={10}
                   error={errors.bathrooms}
                 />
-                <NumberField
+                <QuantityField
                   id="balconies"
                   label="বারান্দা"
                   value={form.balconies}
@@ -680,23 +768,38 @@ export function ToletListingForm({
             )}
           </div>
           {!isMessLike && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               {([
                 ['hasDrawingRoom', 'ড্রয়িং রুম'],
                 ['hasDiningRoom', 'ডাইনিং রুম'],
               ] as const).map(([key, label]) => (
-                <label
+                <div
                   key={key}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700"
+                  className="flex min-w-0 flex-col items-start gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-3 sm:py-2"
                 >
-                  <input
-                    type="checkbox"
-                    checked={form[key]}
-                    onChange={(event) => set(key, event.target.checked)}
-                    className="h-4 w-4 accent-emerald-800"
-                  />
-                  {label}
-                </label>
+                  <span className="text-[13px] font-semibold text-slate-700">{label}</span>
+                  <div className="flex shrink-0 gap-1" role="group" aria-label={label}>
+                    {[
+                      { value: true, text: 'হ্যাঁ' },
+                      { value: false, text: 'না' },
+                    ].map((choice) => (
+                      <button
+                        key={String(choice.value)}
+                        type="button"
+                        aria-pressed={form[key] === choice.value}
+                        onClick={() => set(key, choice.value)}
+                        className={cn(
+                          'min-h-10 min-w-10 rounded-lg border px-2 text-xs font-semibold',
+                          form[key] === choice.value
+                            ? 'border-emerald-800 bg-emerald-800 text-white'
+                            : 'border-slate-200 bg-white text-slate-600'
+                        )}
+                      >
+                        {choice.text}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           )}
@@ -707,17 +810,17 @@ export function ToletListingForm({
       <SectionCard title="সুবিধাসমূহ">
         <Field
           id="facilitiesText"
-          label="যেসব সুবিধা আছে"
-          hint="একাধিক সুবিধা কমা (,) বা নতুন লাইনে লিখুন।"
+          label="কী কী সুবিধা রয়েছে"
+          optional
+          group
         >
           <textarea
             id="tolet-facilitiesText"
-            rows={2}
+            rows={1}
             value={form.facilitiesText}
             onChange={(e) => set('facilitiesText', e.target.value)}
             maxLength={600}
-            placeholder="যেমন: ২৪ ঘণ্টা পানি, লিফট, পার্কিং"
-            className={cn(controlClass(), 'resize-y')}
+            className={cn(controlClass(), 'resize-none')}
           />
         </Field>
 
@@ -725,11 +828,11 @@ export function ToletListingForm({
         <Field
           id="unavailableFacilitiesText"
           label="যেসব সুবিধা নেই"
-          hint="ঐচ্ছিক — ভাড়াটিয়া যেন আগেই জেনে নিতে পারে।"
+          optional
         >
           <textarea
             id="tolet-unavailableFacilitiesText"
-            rows={2}
+            rows={1}
             value={form.unavailableFacilitiesText}
             onChange={(e) => set('unavailableFacilitiesText', e.target.value)}
             maxLength={600}
@@ -743,7 +846,7 @@ export function ToletListingForm({
       <div className="form-sticky-submit space-y-2.5">
         <button
           type="submit"
-          disabled={busy || !isValidBDPhone(form.phone)}
+          disabled={busy}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60 sm:py-3.5"
         >
           {submitting ? (
@@ -764,11 +867,11 @@ export function ToletListingForm({
           <button
             type="button"
             onClick={() => submit(true)}
-            disabled={busy || !isValidBDPhone(form.phone)}
+            disabled={busy}
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:py-3"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            জমা দেওয়া হয়নি হিসেবে সংরক্ষণ
+            সংরক্ষণ
           </button>
         )}
 

@@ -533,14 +533,14 @@ export function ContactRow({
     ? `+${dialPhone.slice(1).replace(/\+/g, '')}`
     : dialPhone?.replace(/\+/g, '');
   return (
-    <article className="flex flex-col items-center rounded-xl border border-brand-100 bg-white p-4 text-center transition-colors hover:border-brand-200 sm:p-5">
-      <div className="flex w-full items-start justify-center gap-2 text-center">
+    <article className="flex min-h-0 flex-col items-center rounded-lg border border-brand-100 bg-white p-3 text-center transition-colors hover:border-brand-200 sm:rounded-xl sm:p-4">
+      <div className="flex w-full items-start justify-center gap-1.5 text-center">
         <div className="min-w-0">
-          <h3 className="break-words text-[15px] font-bold leading-snug text-ink-900 sm:text-base">
+          <h3 className="break-words text-[14px] font-bold leading-snug text-ink-900 sm:text-[15px]">
             {name}
           </h3>
           {organization && (
-            <p className="mt-1 text-[12px] leading-snug text-ink-600 sm:text-[13px]">
+            <p className="mt-0.5 line-clamp-1 text-[11.5px] leading-snug text-ink-600 sm:text-[12.5px]">
               {organization}
             </p>
           )}
@@ -557,14 +557,14 @@ export function ContactRow({
       </div>
 
       {areaLabel && (
-        <p className="mt-1.5 flex items-center justify-center gap-1 text-xs text-ink-600 sm:text-xs">
+        <p className="mt-1 flex items-center justify-center gap-1 text-[11.5px] text-ink-600">
           <MapPin className="h-3 w-3 shrink-0 text-brand-500" aria-hidden="true" />
           <span className="truncate">{areaLabel}</span>
         </p>
       )}
 
       {address && (
-        <p className="mt-1 max-w-prose text-[12px] leading-relaxed text-ink-600 sm:text-[13px]">
+        <p className="mt-1 line-clamp-2 max-w-prose text-[11.5px] leading-relaxed text-ink-600 sm:text-[12.5px]">
           {address}
         </p>
       )}
@@ -575,15 +575,15 @@ export function ContactRow({
         </p>
       )}
 
-      <div className="mt-auto pt-3">
+      <div className="mt-auto w-full pt-2.5">
         {hasPhone ? (
           <a
             href={`tel:${normalizedDialPhone}`}
-            className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-extrabold text-white transition-colors hover:bg-brand-800 ${LIGHT_FOCUS}`}
+            aria-label="কল করুন"
+            className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-extrabold text-white transition-colors hover:bg-brand-800 ${LIGHT_FOCUS}`}
           >
             <Phone className="h-4 w-4" aria-hidden="true" />
-            এখনই কল করুন
-            <span className="font-bold">{phone}</span>
+            কল করুন
           </a>
         ) : (
           <Link

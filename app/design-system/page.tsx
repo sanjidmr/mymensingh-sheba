@@ -201,7 +201,7 @@ export default function DesignSystemShowcasePage() {
                 <Avatar name="তানভীর আহমেদ" size="sm" isVerified />
                 <Avatar name="সাদিয়া তাসনিম" size="md" isVerified />
                 <Avatar name="মো. রফিকুল ইসলাম" size="lg" isVerified isAvailable />
-                <Avatar name="ডাক্তার শাহেদ" size="xl" isVerified />
+                <Avatar name="শাহেদ আলম" size="xl" isVerified />
               </div>
               <p className="text-xs text-slate-500">
                 ছবি না থাকলে স্বয়ংক্রিয়ভাবে বাংলা/ইংরেজি নামের আদ্যক্ষর (Initials) জেনারেট করে।
@@ -246,9 +246,7 @@ export default function DesignSystemShowcasePage() {
                 placeholder="সেবা বাছাই করুন"
                 options={[
                   { value: 'tolet', label: 'বাসা ভাড়া / To-Let' },
-                  { value: 'bua', label: 'কাজের বুয়া' },
                   { value: 'electrician', label: 'ইলেক্ট্রিশিয়ান' },
-                  { value: 'tutor', label: 'গৃহশিক্ষক' },
                   { value: 'moving', label: 'বাসা পাল্টানো' },
                 ]}
               />
@@ -284,7 +282,7 @@ export default function DesignSystemShowcasePage() {
 
                 <FileUpload
                   label="প্রেসক্রিপশন বা প্রয়োজনীয় ডকুমেন্টের ছবি"
-                  helperText="ডাক্তারের সিলযুক্ত প্রেসক্রিপশন আপলোড করুন (JPG, PNG বা PDF)"
+                  helperText="প্রয়োজনীয় কাগজের ছবি আপলোড করুন (JPG, PNG বা PDF)"
                 />
               </div>
             </div>
@@ -411,23 +409,9 @@ export default function DesignSystemShowcasePage() {
             {/* Variant C: Provider Person Card */}
             <div>
               <h4 className="text-sm font-bold text-slate-700 mb-3">
-                Variant C: প্রোভাইডার / শিক্ষক / টেকনিশিয়ান কার্ড
+                Variant C: প্রোভাইডার / টেকনিশিয়ান কার্ড
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                <ProviderPersonCard
-                  id="tutor-1"
-                  name="মো. তানভীর আহমেদ"
-                  category="tutor"
-                  titleOrSpecialty="গণিত ও পদার্থবিজ্ঞান (৯ম-১২শ শ্রেণি)"
-                  institutionOrOrg="বাংলাদেশ কৃষি বিশ্ববিদ্যালয় (BAU)"
-                  areaBn="চরপাড়া"
-                  experienceYears="৩ বছর অভিজ্ঞতা"
-                  rating={4.9}
-                  reviewCount={18}
-                  hourlyOrMonthlyRate="৳৫,০০০ /মাস"
-                  detailHref="/home-tutor/sample-1"
-                  isVerified
-                />
                 <ProviderPersonCard
                   id="blood-1"
                   name="আহমেদ হাসান"

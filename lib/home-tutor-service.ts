@@ -39,6 +39,7 @@ import {
 import { notifyCustomer, notifyAdminHub } from './notification-service';
 import { TUTOR_STATUS_META } from './home-tutor-types';
 import { DEMO_TUTOR_PROFILES, getDemoTutor as getDemoTutorProfile } from './home-tutor-demo-data';
+import { getSupabaseImageUrl } from './supabase-image';
 
 /** Normalized admin-console shape of a 'home-tutor' service request. */
 export interface AdminTutorRequest {
@@ -185,10 +186,15 @@ function withTutorShowcase(real: HomeTutorProfile[]): HomeTutorProfile[] {
   return real.length > 0 ? real : [...DEMO_TUTOR_PROFILES];
 }
 
-export async function fetchPublishedTutors(): Promise<HomeTutorProfile[]> {
+export async function fetchPublishedTutors(
+  options: { throwOnError?: boolean } = {}
+): Promise<HomeTutorProfile[]> {
   if (!isSupabaseConfigured) return withTutorShowcase(mockFetchPublishedTutors());
   const client = createClient();
-  if (!client) return [];
+  if (!client) {
+    if (options.throwOnError) throw new Error('গৃহশিক্ষকদের তালিকা লোড করা যায়নি।');
+    return [];
+  }
   const initialResult = await client
     .from('home_tutor_profiles')
     .select(PUBLIC_TUTOR_COLUMNS)
@@ -211,6 +217,9 @@ export async function fetchPublishedTutors(): Promise<HomeTutorProfile[]> {
   // error or an empty approval list is an honest empty state, never a sample.
   if (error) {
     console.error('Published home-tutor directory could not be loaded.', error);
+    if (options.throwOnError) {
+      throw new Error('গৃহশিক্ষকদের তালিকা লোড করা যায়নি। আবার চেষ্টা করুন।');
+    }
     return [];
   }
   return (data || [])
@@ -218,14 +227,20 @@ export async function fetchPublishedTutors(): Promise<HomeTutorProfile[]> {
     .map((t) => ({ ...t, privatePhone: '__protected__' }));
 }
 
-export async function fetchPublishedTutorById(id: string): Promise<HomeTutorProfile | null> {
+export async function fetchPublishedTutorById(
+  id: string,
+  options: { throwOnError?: boolean } = {}
+): Promise<HomeTutorProfile | null> {
   if (!isSupabaseConfigured) {
     const demo = getDemoTutorProfile(id);
     if (demo) return demo;
     return mockFetchPublishedTutorById(id) || null;
   }
   const client = createClient();
-  if (!client) return null;
+  if (!client) {
+    if (options.throwOnError) throw new Error('প্রোফাইলটি লোড করা যায়নি।');
+    return null;
+  }
   const initialResult = await client
     .from('home_tutor_profiles')
     .select(PUBLIC_TUTOR_COLUMNS)
@@ -248,6 +263,9 @@ export async function fetchPublishedTutorById(id: string): Promise<HomeTutorProf
   }
   if (error) {
     console.error('Published home-tutor profile could not be loaded.', error);
+    if (options.throwOnError) {
+      throw new Error('প্রোফাইলটি লোড করা যায়নি। আবার চেষ্টা করুন।');
+    }
     return null;
   }
   if (!data) return null;
@@ -605,11 +623,12 @@ export async function uploadTutorProfilePhoto(
 /** Resolves a tutor photo raw value into a displayable src. */
 export function resolveTutorPhotoUrl(src?: string): string {
   if (!src) return '';
-  if (/^(https?:|blob:|data:)/.test(src)) return src;
+  if (/^https?:/.test(src)) return getSupabaseImageUrl(src, 640, 80, 'contain');
+  if (/^(blob:|data:)/.test(src)) return src;
   const client = createClient();
   if (client) {
     const { data } = client.storage.from('avatars').getPublicUrl(src);
-    if (data.publicUrl) return data.publicUrl;
+    if (data.publicUrl) return getSupabaseImageUrl(data.publicUrl, 640, 80, 'contain');
   }
   return src;
 }

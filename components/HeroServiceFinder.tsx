@@ -4,11 +4,9 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Home,
-  Sparkles,
   Zap,
   Wrench,
   Truck,
-  GraduationCap,
   HeartHandshake,
   Search,
   CheckCircle2,
@@ -26,11 +24,9 @@ interface ServiceOption {
 
 const SERVICE_OPTIONS: ServiceOption[] = [
   { id: 'tolet', nameBn: 'বাসা ভাড়া (To-Let)', category: 'আবাসন', route: '/tolet', icon: Home },
-  { id: 'kajer-bua', nameBn: 'কাজের বুয়া', category: 'গৃহকর্মী', route: '/kajer-bua', icon: Sparkles },
   { id: 'electrician', nameBn: 'ইলেকট্রিশিয়ান', category: 'মেরামত', route: '/electrician', icon: Zap },
   { id: 'plumber', nameBn: 'প্লাম্বার', category: 'মেরামত', route: '/plumber', icon: Wrench },
   { id: 'home-moving', nameBn: 'বাসা পাল্টানো', category: 'শিফটিং', route: '/home-moving', icon: Truck },
-  { id: 'home-tutor', nameBn: 'গৃহশিক্ষক', category: 'শিক্ষা', route: '/home-tutor', icon: GraduationCap },
   { id: 'blood-donor', nameBn: 'রক্তদাতা', category: 'জরুরি', route: '/blood-donor', icon: HeartHandshake },
 ];
 
@@ -77,7 +73,7 @@ export default function HeroServiceFinder() {
         </h1>
 
         <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto mb-8 font-normal leading-relaxed">
-          বাসা ভাড়া, কাজের বুয়া, ইলেকট্রিশিয়ান, শিফটিং, গৃহশিক্ষক কিংবা জরুরি রক্তদাতা — ময়মনসিংহ সিটি কর্পোরেশন এলাকার সেবা এক ঠিকানায়।
+          বাসা ভাড়া, ইলেকট্রিশিয়ান, শিফটিং কিংবা জরুরি রক্তদাতা — ময়মনসিংহ সিটি কর্পোরেশন এলাকার সেবা এক ঠিকানায়।
         </p>
 
         {/* Central Search Card */}
@@ -88,7 +84,7 @@ export default function HeroServiceFinder() {
               <label className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700">
                 ১. সেবা নির্বাচন করুন:
               </label>
-              <span className="text-xs text-slate-400">৭টি সেবা উপলব্ধ</span>
+              <span className="text-xs text-slate-400">{SERVICE_OPTIONS.length}টি সেবা উপলব্ধ</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">

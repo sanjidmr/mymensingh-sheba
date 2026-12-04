@@ -1480,7 +1480,7 @@ export default function PostForm({
                 className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 text-[12px] font-bold text-brand-700 hover:bg-mist-50 disabled:opacity-60 ${LIGHT_FOCUS}`}
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
-                {draftBusy ? 'সংরক্ষণ হচ্ছে…' : 'জমা দেওয়া হয়নি সংরক্ষণ'}
+                {draftBusy ? 'সংরক্ষণ হচ্ছে…' : 'সংরক্ষণ'}
               </button>
             )}
             <button

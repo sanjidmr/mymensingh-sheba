@@ -45,7 +45,7 @@ const SORT_OPTIONS = [
 
 /**
  * DirectoryPageClient — the browse-and-filter layout for the staff directories
- * (কাজের বুয়া today; shared shape so the other staff pages stay consistent).
+ * (shared shape so the staff pages stay consistent).
  *
  * Kept as a client component because the whole result region is interactive,
  * but the shell/hero copy is passed in from the server page so metadata and the
@@ -121,8 +121,7 @@ export default function DirectoryPageClient({
       area: p.areaIds.map((id) => getAreaById(id)?.nameBn).filter(Boolean).join(' '),
       tags: p.workTypes,
       description: p.aboutBn,
-      // Salary leads, so "১০০০০ টাকা খরচে কাজের বুয়া" ranks by pay band
-      // rather than by experience.
+      // Salary leads, so searches can rank by pay band rather than experience.
       numbers: [p.salaryMax, p.salaryMin, p.experienceYears].filter(
         (n): n is number => typeof n === 'number'
       ),
@@ -253,7 +252,7 @@ export default function DirectoryPageClient({
                 item={card}
                 variant={variant}
                 imageless={imageless}
-                fallbackLabel="কাজের বুয়া"
+                fallbackLabel="সেবাদাতা"
               />
             ))}
           </ListingGrid>

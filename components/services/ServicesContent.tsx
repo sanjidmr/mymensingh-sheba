@@ -8,13 +8,6 @@ import CategoryTile from '@/components/home/CategoryTile';
 import CommunityBandSection from '@/components/services/CommunityBandSection';
 import type { ServiceCategory } from '@/lib/services-data';
 
-const EMERGENCY_ROUTES: Record<string, string> = {
-  doctor: '/doctors',
-  police: '/police',
-  ambulance: '/ambulance',
-  'fire-service': '/fireservice',
-};
-
 /**
  * Community categories whose catalog slug is not their route.
  *
@@ -44,9 +37,7 @@ export default function ServicesContent({ services }: { services: ServiceCategor
   const initialQuery = searchParams.get('q') || '';
   const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
 
-  const filteredServices = services.filter(
-    (service) => service.slug !== 'doctor' && service.slug !== 'fire-service'
-  ).filter((service) => {
+  const filteredServices = services.filter((service) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -84,7 +75,6 @@ export default function ServicesContent({ services }: { services: ServiceCategor
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {filteredServices.map((service) => {
           const route =
-            EMERGENCY_ROUTES[service.slug] ??
             COMMUNITY_ROUTES[service.slug] ??
             `/${service.slug}`;
           const href = route;

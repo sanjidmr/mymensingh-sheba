@@ -197,7 +197,6 @@ export default function AdminSettingsPage() {
     { key: 'tolet', label: 'বাসা ভাড়া (To-Let)' },
     { key: 'home-tutor', label: 'গৃহশিক্ষক' },
     { key: 'home-moving', label: 'বাসা পাল্টানো' },
-    { key: 'kajerBua', label: 'কাজের বুয়া' },
     { key: 'electrician', label: 'ইলেক্ট্রিশিয়ান' },
     { key: 'plumber', label: 'প্লাম্বার' },
   ] as const;

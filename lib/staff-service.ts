@@ -52,7 +52,7 @@ function mapProfileRow(row: Record<string, unknown>, opts: { admin?: boolean } =
   return {
     id: (c.id as string) || '',
     publicId: (c.serviceCode as string) || (c.publicId as string) || undefined,
-    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'kajer-bua',
+    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'electrician',
     nameBn: (c.nameBn as string) || '',
     titleBn: (c.titleBn as string) || '',
     imageUrl: (c.imageUrl as string) || '',
@@ -79,7 +79,7 @@ function mapRequestRow(row: Record<string, unknown>): StaffRequest {
   const c = toCamelObject(row) as Record<string, unknown>;
   return {
     id: (c.id as string) || '',
-    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'kajer-bua',
+    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'electrician',
     profileId: (c.profileId as string) || undefined,
     profileTitleBn: (c.profileTitleBn as string) || (c.profileTitle as string) || undefined,
     customerId: (c.customerId as string) || '',
@@ -104,7 +104,7 @@ function mapReportRow(row: Record<string, unknown>): StaffReport {
   return {
     id: (c.id as string) || '',
     profileId: (c.profileId as string) || '',
-    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'kajer-bua',
+    serviceSlug: (c.serviceSlug as StaffServiceKey) || 'electrician',
     reporterId: (c.reporterId as string) || undefined,
     reporterName: (c.reporterName as string) || '',
     reason: (c.reason as string) || '',
@@ -142,6 +142,7 @@ function toProfileInsertObject(input: StaffProfileInput): Record<string, unknown
 // ---------------------------------------------------------------------------
 
 export async function fetchPublicStaffProfiles(slug: StaffServiceKey): Promise<StaffProfile[]> {
+  if (!STAFF_SERVICE_KEYS.includes(slug)) return [];
   if (!isSupabaseConfigured) return mockFetchPublicStaffProfiles(slug);
   const client = createClient();
   if (!client) return mockFetchPublicStaffProfiles(slug);
@@ -156,9 +157,15 @@ export async function fetchPublicStaffProfiles(slug: StaffServiceKey): Promise<S
 }
 
 export async function fetchStaffProfileById(id: string): Promise<StaffProfile | null> {
-  if (!isSupabaseConfigured) return mockFetchStaffProfileById(id) || null;
+  if (!isSupabaseConfigured) {
+    const profile = mockFetchStaffProfileById(id) || null;
+    return profile && STAFF_SERVICE_KEYS.includes(profile.serviceSlug) ? profile : null;
+  }
   const client = createClient();
-  if (!client) return mockFetchStaffProfileById(id) || null;
+  if (!client) {
+    const profile = mockFetchStaffProfileById(id) || null;
+    return profile && STAFF_SERVICE_KEYS.includes(profile.serviceSlug) ? profile : null;
+  }
   const { data, error } = await client
     .from('staff_profiles')
     .select(PUBLIC_PROFILE_COLUMNS)
@@ -166,7 +173,8 @@ export async function fetchStaffProfileById(id: string): Promise<StaffProfile | 
     .eq('is_active', true)
     .maybeSingle();
   if (error || !data) return null;
-  return mapProfileRow(data as Record<string, unknown>);
+  const profile = mapProfileRow(data as Record<string, unknown>);
+  return STAFF_SERVICE_KEYS.includes(profile.serviceSlug) ? profile : null;
 }
 
 // ---------------------------------------------------------------------------

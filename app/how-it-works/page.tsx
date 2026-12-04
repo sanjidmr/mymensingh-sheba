@@ -56,7 +56,6 @@ const SELF_SERVICE = [
 ];
 
 const ASSISTED_SERVICES = [
-  { title: 'কাজের বুয়া', href: '/kajer-bua' },
   { title: 'ইলেকট্রিশিয়ান', href: '/electrician' },
   { title: 'প্লাম্বার', href: '/plumber' },
   { title: 'গাড়ি ভাড়া', href: '/gari-auto-cng' },
@@ -79,7 +78,7 @@ const POST_STEPS = [
 const PROFILE_STEPS = [
   'রেজিস্ট্রেশন বা লগইন করুন',
   'প্রোফাইল অপশনে যান, অথবা উপরের “পোস্ট করুন” বাটনে ক্লিক করুন',
-  '“সেবা প্রোফাইল খুলুন” নির্বাচন করে প্রয়োজনীয় তথ্য পূরণ করুন',
+  '“নতুন পোস্ট” নির্বাচন করে প্রয়োজনীয় তথ্য পূরণ করুন',
 ];
 
 function NumberedSteps({ steps }: { steps: string[] }) {
@@ -180,10 +179,10 @@ export default function HowItWorksPage() {
             <div className="max-w-2xl">
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-red-700">আপনার তথ্য, আপনার হাতে</p>
               <h2 id="create-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">
-                পোস্ট বা সেবা প্রোফাইল খুলুন
+                পোস্ট ও সেবা তথ্য যোগ করুন
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-ink-600 sm:text-base">
-                অ্যাকাউন্টে লগইন করে নতুন পোস্ট প্রকাশ করুন, অথবা আপনার সেবার জন্য একটি প্রোফাইল তৈরি করুন।
+                অ্যাকাউন্টে লগইন করে নতুন পোস্ট বা সেবার তথ্য যোগ করুন।
               </p>
             </div>
 
@@ -210,13 +209,13 @@ export default function HowItWorksPage() {
                     <UserRound className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="font-extrabold text-ink-900">সেবা প্রোফাইল খুলতে চাইলে</h3>
+                    <h3 className="font-extrabold text-ink-900">সেবা পোস্ট করতে চাইলে</h3>
                     <p className="text-xs text-ink-500">আপনার সেবার তথ্য যোগ করুন</p>
                   </div>
                 </div>
                 <NumberedSteps steps={PROFILE_STEPS} />
-                <Link href="/dashboard/profiles" className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-4 text-sm font-bold text-brand-900 hover:bg-brand-50">
-                  সেবা প্রোফাইল খুলুন <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <Link href="/dashboard/new" className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-4 text-sm font-bold text-brand-900 hover:bg-brand-50">
+                  নতুন পোস্ট <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </article>
             </div>

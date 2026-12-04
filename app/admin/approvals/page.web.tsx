@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { AdminEmpty, AdminError } from '@/components/admin/States';
 import ApprovalManagement from '@/components/admin/ApprovalManagement';
+import AdminQueueBadgeSeen from '@/components/admin/AdminQueueBadgeSeen';
 import { fetchAdminApprovalQueue } from '@/lib/admin/queries';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,7 @@ export default async function AdminApprovalsPage({
 
   return (
     <>
+      {!result.unavailable && <AdminQueueBadgeSeen queue="approvals" />}
       <PageHeader
         title="সকল অনুমোদন"
         description="শুধু অপেক্ষমাণ পোস্ট, প্রোফাইল ও রিভিউ এখানে দেখানো হয়। অনুমোদিত পোস্ট পোস্ট ব্যবস্থাপনা পাতায় সংরক্ষিত থাকবে।"

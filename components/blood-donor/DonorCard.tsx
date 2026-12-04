@@ -109,31 +109,33 @@ export default function DonorCard({ donor }: DonorCardProps) {
 
   const body = (
     <div className="min-w-0 flex-1">
-      <div className="min-w-0">
-        <h3 className="line-clamp-2 break-words text-base font-bold leading-[1.5] text-red-700 sm:text-[17px]">
-          {donor.fullName}
-        </h3>
-        <p className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-red-700">
-          {donor.bloodGroup} রক্তের গ্রুপ
-        </p>
+      <div className="flex min-w-0 items-start gap-2.5">
+        <DonorAvatar donor={donor} className="h-10 w-10 text-sm sm:h-12 sm:w-12 sm:text-base" />
+        <div className="min-w-0 flex-1">
+          <h3 className="line-clamp-1 break-words text-[15px] font-bold leading-snug text-red-700 sm:text-[17px]">
+            {donor.fullName}
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-red-700">
+            <span className="font-extrabold">{donor.bloodGroup} রক্তের গ্রুপ</span>
+            <span className="flex min-w-0 items-center gap-1">
+              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{area?.nameBn || 'এলাকা জানা নেই'}</span>
+            </span>
+          </div>
+        </div>
       </div>
 
-      <p className="mt-1.5 flex min-w-0 items-center gap-1 text-sm text-red-700">
-        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="truncate">{area?.nameBn || 'এলাকা জানা নেই'}</span>
-      </p>
-
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-2 flex flex-wrap gap-1">
         {donationDetails.map((detail) => (
           <span
             key={detail}
-            className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-800"
+            className="rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-800"
           >
             {detail}
           </span>
         ))}
         {donor.isVerified && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-800">
+          <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-800">
             <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
             যাচাইকৃত
           </span>
@@ -147,11 +149,6 @@ export default function DonorCard({ donor }: DonorCardProps) {
 
       {donor.intro && (
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-600">{donor.intro}</p>
-      )}
-      {donor.publicId && (
-        <p className="mt-1 font-mono text-[10px] font-bold tracking-wide text-brand-700">
-          আইডি: {donor.publicId}
-        </p>
       )}
     </div>
   );
@@ -199,11 +196,11 @@ export default function DonorCard({ donor }: DonorCardProps) {
   return (
     <article
       ref={cardRef}
-      className="group flex h-full flex-col overflow-hidden rounded-lg border border-brand-100/90 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-bronze-300/70 hover:shadow-lg hover:shadow-brand-900/8 sm:rounded-xl"
+      className="group flex h-full flex-col overflow-hidden rounded-lg border border-brand-100/90 bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-bronze-300/70 hover:shadow-md hover:shadow-brand-900/8 sm:rounded-xl"
     >
-      <div className="flex flex-1 flex-col gap-2.5 p-4 sm:p-5">
+      <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
         {body}
-        <div className="mt-auto flex items-center border-t border-brand-100 pt-3">
+        <div className="mt-auto flex items-center border-t border-brand-100 pt-2">
           <div className="w-full">{callAction}</div>
         </div>
       </div>

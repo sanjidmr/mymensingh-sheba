@@ -65,7 +65,6 @@ function revalidateStaffPaths(id?: string) {
   revalidatePath('/admin/services');
   revalidatePath('/admin/requests');
   revalidatePath('/admin');
-  revalidatePath('/kajer-bua');
   revalidatePath('/electrician');
   revalidatePath('/plumber');
   revalidatePath('/home-moving');

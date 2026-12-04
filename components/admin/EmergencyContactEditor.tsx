@@ -25,6 +25,10 @@ const EMPTY_FORM: EmergencyContactFormData = {
   sortOrder: 0,
 };
 
+function isActiveService(value: string): value is EmergencyService {
+  return value === 'police' || value === 'ambulance';
+}
+
 export default function EmergencyContactEditor({
   contact,
 }: {
@@ -37,7 +41,7 @@ export default function EmergencyContactEditor({
   const [form, setForm] = useState<EmergencyContactFormData>(() =>
     contact
       ? {
-          service: contact.service,
+          service: isActiveService(contact.service) ? contact.service : EMPTY_FORM.service,
           nameBn: contact.name_bn,
           organizationBn: contact.organization_bn ?? '',
           areaId: contact.area_id ?? '',
@@ -60,7 +64,13 @@ export default function EmergencyContactEditor({
     try {
       const result = await saveEmergencyContact(contact?.id ?? null, {
         service: form.service,
+        nameBn: form.nameBn,
+        organizationBn: form.organizationBn,
+        areaId: form.areaId,
+        addressBn: form.addressBn,
         phone: form.phone,
+        sourceNote: form.sourceNote,
+        sortOrder: form.sortOrder,
       });
       if (!result.ok) {
         notify('error', 'সংরক্ষণ ব্যর্থ হয়েছে', result.error);
@@ -134,19 +144,46 @@ export default function EmergencyContactEditor({
                   onChange={(event) => update('service', event.target.value as EmergencyService)}
                   className="min-h-11 rounded-lg border border-brand-100 px-3 text-sm"
                 >
-                  {contact && (contact.service === 'doctor' || contact.service === 'fire_service') && (
-                    <option value={contact.service} disabled>
-                      {contact.service === 'doctor' ? 'চিকিৎসক (পুরোনো রেকর্ড)' : 'ফায়ার সার্ভিস (পুরোনো রেকর্ড)'}
-                    </option>
-                  )}
                   {SERVICES.map((service) => (
                     <option key={service.value} value={service.value}>{service.label}</option>
                   ))}
                 </select>
               </label>
               <label className="grid gap-1 text-xs font-semibold text-ink-700">
+                যোগাযোগের নাম
+                <input
+                  required
+                  maxLength={120}
+                  value={form.nameBn}
+                  onChange={(event) => update('nameBn', event.target.value)}
+                  className="min-h-11 rounded-lg border border-brand-100 px-3 text-sm"
+                  placeholder="ব্যক্তি বা প্রতিষ্ঠানের নাম"
+                />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-ink-700 sm:col-span-2">
+                প্রতিষ্ঠান (ঐচ্ছিক)
+                <input
+                  maxLength={160}
+                  value={form.organizationBn}
+                  onChange={(event) => update('organizationBn', event.target.value)}
+                  className="min-h-11 rounded-lg border border-brand-100 px-3 text-sm"
+                  placeholder="প্রতিষ্ঠানের নাম"
+                />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-ink-700">
                 ফোন নম্বর
                 <input required type="tel" maxLength={30} value={form.phone} onChange={(event) => update('phone', event.target.value)} className="min-h-11 rounded-lg border border-brand-100 px-3 text-sm" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-ink-700 sm:col-span-2">
+                নম্বর যাচাইয়ের উৎস
+                <input
+                  required
+                  maxLength={500}
+                  value={form.sourceNote}
+                  onChange={(event) => update('sourceNote', event.target.value)}
+                  className="min-h-11 rounded-lg border border-brand-100 px-3 text-sm"
+                  placeholder="নম্বরটি কোথা থেকে যাচাই করেছেন"
+                />
               </label>
               <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
                 <Button type="button" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>বাতিল</Button>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { MessageCircle, Phone, Lock, Check } from 'lucide-react';
 import type { ToletEventSource, ToletListing } from '@/lib/tolet-types';
@@ -8,15 +8,17 @@ import { trackToletEvent } from '@/lib/tolet-tracking';
 import { getToletAreaById } from '@/lib/tolet-areas';
 import { cn } from '@/lib/utils';
 import { shareContent } from '@/lib/native-actions';
-import { formatPhone, normalizePhone } from '@/lib/phone';
+import { normalizePhone } from '@/lib/phone';
+import { fetchListingContactPhone } from '@/lib/tolet-service';
 
 /**
  * Contact actions for a listing: WhatsApp + direct call.
  *
  * Two contact modes
  * -----------------
- * `direct`  — the signed-in visitor may use the published number for
- *             WhatsApp or a direct call.
+ * `direct`  — the signed-in visitor may ask for a call or WhatsApp action.
+ *             The contact number is fetched only after a button press and is
+ *             never rendered as page text.
  * `unavailable` — no phone is published. Contact actions are omitted rather
  *                 than rendered as dead links or invented numbers.
  *
@@ -24,24 +26,22 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
  *
  * Tracking contract
  * -----------------
- * Both buttons record a press BEFORE the navigation starts. `call_click` is a
- * button press, not a completed call — the platform has no telephony
+ * A button press is recorded only after the contact lookup succeeds.
+ * `call_click` is a button press, not a completed call — the platform has no telephony
  * integration and cannot know whether anyone dialled or was answered. The
  * analytics wording in `TOLET_EVENT_TYPE_INFO` reflects that, and any
  * admin-facing surface must reuse it rather than inventing "কল হয়েছে".
  *
- * Tracking is fire-and-forget and must never delay the tap, so it is not
- * awaited; the link navigates in parallel.
+ * Tracking is fire-and-forget and never delays navigation.
  */
 export interface ContactHandlers {
   mode: 'direct' | 'unavailable';
-  /** Populated in `direct` mode; undefined otherwise. */
-  whatsappHref?: string;
-  telHref?: string;
   whatsappLabelBn: string;
   callLabelBn: string;
   onWhatsApp: () => void;
   onCall: () => void;
+  isResolving: boolean;
+  error: string;
 }
 
 /** Normalises a Bangladeshi phone number to E.164 for `tel:` / `wa.me`. */
@@ -73,10 +73,9 @@ export function useListingContact({
   userId?: string | null;
   source: ToletEventSource;
 }): ContactHandlers {
-  const phone = useMemo(
-    () => (listing.phone ? normalizeBdPhone(listing.phone) : null),
-    [listing.phone]
-  );
+  const [isResolving, setIsResolving] = useState(false);
+  const [error, setError] = useState('');
+  const mode = listing.status === 'approved' && !listing.needsPhone ? 'direct' : 'unavailable';
 
   const track = useCallback(
     (eventType: 'call_click' | 'whatsapp_click') => {
@@ -93,25 +92,66 @@ export function useListingContact({
     [listing, source, userId]
   );
 
-  if (!phone) {
+  const openContact = useCallback(
+    async (kind: 'call' | 'whatsapp') => {
+      if (isResolving) return;
+      setIsResolving(true);
+      setError('');
+      const popup = kind === 'whatsapp' ? window.open('about:blank', '_blank') : null;
+      if (popup) popup.opener = null;
+      try {
+        const rawPhone = listing.phone || (await fetchListingContactPhone(listing.id));
+        const phone = rawPhone ? normalizeBdPhone(rawPhone) : null;
+        if (!phone) {
+          throw new Error('মালিকের যোগাযোগের তথ্য এখন পাওয়া যাচ্ছে না।');
+        }
+
+        track(kind === 'call' ? 'call_click' : 'whatsapp_click');
+        const href =
+          kind === 'call'
+            ? `tel:${phone}`
+            : buildWhatsAppHref(phone, buildWhatsAppMessage(listing));
+        if (kind === 'call') {
+          window.location.assign(href);
+        } else if (popup && !popup.closed) {
+          popup.location.href = href;
+        } else {
+          window.location.assign(href);
+        }
+      } catch (contactError) {
+        popup?.close();
+        setError(
+          contactError instanceof Error
+            ? contactError.message
+            : 'মালিকের সাথে যোগাযোগ করা যাচ্ছে না। আবার চেষ্টা করুন।'
+        );
+      } finally {
+        setIsResolving(false);
+      }
+    },
+    [isResolving, listing, track]
+  );
+
+  if (mode === 'unavailable') {
     return {
       mode: 'unavailable',
-      whatsappLabelBn: 'যোগাযোগ অনুপলব্ধ',
-      callLabelBn: 'নম্বর নেই',
+      whatsappLabelBn: 'হোয়াটসঅ্যাপে মেসেজ করুন',
+      callLabelBn: 'কল করুন',
       onWhatsApp: () => {},
       onCall: () => {},
+      isResolving,
+      error,
     };
   }
 
-  const message = buildWhatsAppMessage(listing);
   return {
     mode: 'direct',
-    whatsappHref: buildWhatsAppHref(phone, message),
-    telHref: `tel:${phone}`,
-    whatsappLabelBn: 'হোয়াটসঅ্যাপ',
+    whatsappLabelBn: 'হোয়াটসঅ্যাপে মেসেজ করুন',
     callLabelBn: 'কল করুন',
-    onWhatsApp: () => track('whatsapp_click'),
-    onCall: () => track('call_click'),
+    onWhatsApp: () => void openContact('whatsapp'),
+    onCall: () => void openContact('call'),
+    isResolving,
+    error,
   };
 }
 
@@ -122,6 +162,7 @@ interface ContactButtonProps {
   label: string;
   tone: 'whatsapp' | 'call';
   className?: string;
+  disabled?: boolean;
 }
 
 /**
@@ -140,6 +181,7 @@ function ContactButton({
   label,
   tone,
   className,
+  disabled = false,
 }: ContactButtonProps) {
   const base =
     'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2';
@@ -166,6 +208,7 @@ function ContactButton({
         {...(isExternal
           ? { target: '_blank', rel: 'noopener noreferrer' }
           : {})}
+        aria-busy={disabled || undefined}
         className={classes}
       >
         {content}
@@ -174,7 +217,7 @@ function ContactButton({
   }
 
   return (
-    <button type="button" onClick={onClick} className={classes}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-busy={disabled || undefined} className={`${classes} disabled:cursor-wait disabled:opacity-70`}>
       {content}
     </button>
   );
@@ -216,33 +259,31 @@ export function ContactActionsPanel({
 
       <p className="mt-2 text-[11.5px] leading-relaxed text-ink-500">
         {!isLoggedIn
-        ? 'মালিকের সাথে কল বা হোয়াটসঅ্যাপে যোগাযোগ করতে লগইন করুন।'
+          ? 'মালিকের সাথে কল বা হোয়াটসঅ্যাপে যোগাযোগ করতে লগইন করুন।'
           : contact.mode === 'direct'
-          ? 'মালিকের সাথে সরাসরি যোগাযোগ করুন।'
-            : 'মালিকের ফোন নম্বর এখনো প্রকাশ করা হয়নি।'}
+            ? 'নিচের বাটনে চাপলে নিরাপদে যোগাযোগের তথ্য আনা হবে।'
+              : 'মালিকের যোগাযোগের তথ্য এখনো পাওয়া যায়নি।'}
       </p>
 
       {!isLoggedIn ? (
         <LoginGateNote listingId={listing.id} className="mt-3" />
       ) : contact.mode === 'direct' ? (
         <div className="mt-3 space-y-2">
-          <p className="text-center text-base font-extrabold tabular-nums text-ink-900">
-            {formatPhone(listing.phone)}
-          </p>
-          <ContactButton
-            tone="whatsapp"
-            icon={MessageCircle}
-            label={contact.whatsappLabelBn}
-            href={contact.whatsappHref}
-            onClick={contact.onWhatsApp}
-          />
           <ContactButton
             tone="call"
             icon={Phone}
             label={contact.callLabelBn}
-            href={contact.telHref}
             onClick={contact.onCall}
+            disabled={contact.isResolving}
           />
+          <ContactButton
+            tone="whatsapp"
+            icon={MessageCircle}
+            label={contact.whatsappLabelBn}
+            onClick={contact.onWhatsApp}
+            disabled={contact.isResolving}
+          />
+          {contact.error && <p role="alert" className="text-center text-xs font-medium text-rose-700">{contact.error}</p>}
         </div>
       ) : (
         <p className="mt-3 flex items-start gap-1.5 px-0.5 text-[10.5px] leading-relaxed text-ink-400">
@@ -273,14 +314,14 @@ export function LoginGateNote({
     >
       <Lock className="mt-px h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
       <span>
-        মালিকের নম্বর দেখতে এবং কল বা হোয়াটসঅ্যাপে যোগাযোগ করতে{' '}
+        কল বা হোয়াটসঅ্যাপে যোগাযোগ করতে{' '}
         <Link
           href={`/login?next=${encodeURIComponent(`/tolet/${listingId}`)}`}
           className="font-bold text-brand-700 underline underline-offset-2"
         >
           লগইন করুন
         </Link>
-        । লগইন করলেই কল ও হোয়াটসঅ্যাপের অপশন দেখা যাবে।
+        ।
       </span>
     </p>
   );

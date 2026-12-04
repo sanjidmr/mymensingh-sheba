@@ -6,12 +6,8 @@ import {
   RotateCcw,
   Check,
   MapPin,
-  Home,
-  Sparkles,
   Zap,
   Wrench,
-  Truck,
-  GraduationCap,
   HeartHandshake,
 } from 'lucide-react';
 import LocationSelectInput from '@/components/LocationSelectInput';
@@ -24,15 +20,12 @@ import {
   TOLET_AVAILABILITY_OPTIONS,
   TOLET_RENT_PRESETS,
   TOLET_FACILITY_OPTIONS,
-  KAJER_BUA_WORK_TYPES,
-  KAJER_BUA_TIME_SLOTS,
-  KAJER_BUA_WORK_MODES,
-  KAJER_BUA_SALARY_PRESETS,
   STAFF_EXPERIENCE_OPTIONS,
   STAFF_AVAILABILITY_OPTIONS,
   ELECTRICIAN_SERVICE_TYPES,
   PLUMBING_SERVICE_TYPES,
   HOME_MOVING_PACKAGES,
+  BLOOD_GROUPS,
   TUTOR_CLASSES,
   TUTOR_SUBJECTS,
   TUTOR_TEACHING_MODES,
@@ -41,7 +34,6 @@ import {
   TUTOR_EDUCATION_OPTIONS,
   TUTOR_FEE_PRESETS,
   TUTOR_AVAILABILITY_OPTIONS,
-  BLOOD_GROUPS,
 } from '@/lib/filter-definitions';
 
 interface ServiceFilterDrawerProps {
@@ -387,185 +379,6 @@ function ServiceFilterDrawerModal({
             </>
           )}
 
-          {/* 2. কাজের বুয়া FILTERS */}
-          {serviceType === 'kajer-bua' && (
-            <>
-              {/* Centralized MCC Area */}
-              <div>
-                <LocationSelectInput
-                  value={(draftFilters.areaId as string) || null}
-                  onChange={(areaId) => updateDraft('areaId', areaId)}
-                  label="এলাকা (ময়মনসিংহ সিটি)"
-                  placeholder="সকল এলাকা"
-                  size="md"
-                />
-              </div>
-
-              {/* Work Type */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  কাজের ধরন
-                </label>
-                <div className="space-y-1.5">
-                  {KAJER_BUA_WORK_TYPES.map((type) => {
-                    const isSelected = (draftFilters.workType || 'all') === type.id;
-                    return (
-                      <button
-                        key={type.id}
-                        type="button"
-                        onClick={() => updateDraft('workType', type.id)}
-                        className={`w-full p-2.5 rounded-xl text-xs text-left border flex items-center justify-between transition-all ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 font-bold shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{type.labelBn}</span>
-                        {isSelected && <Check className="w-4 h-4" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Work Time Slot */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  কাজের সময়সূচি
-                </label>
-                <div className="space-y-1.5">
-                  {KAJER_BUA_TIME_SLOTS.map((slot) => {
-                    const isSelected = (draftFilters.workTime || 'all') === slot.id;
-                    return (
-                      <button
-                        key={slot.id}
-                        type="button"
-                        onClick={() => updateDraft('workTime', slot.id)}
-                        className={`w-full p-2.5 rounded-xl text-xs text-left border flex items-center justify-between transition-all ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 font-bold shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{slot.labelBn}</span>
-                        {isSelected && <Check className="w-4 h-4" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Full-time / Part-time / Live-in / Day-based */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  ফুল-টাইম / পার্ট-টাইম / লাইভ-ইন
-                </label>
-                <div className="space-y-1.5">
-                  {KAJER_BUA_WORK_MODES.map((mode) => {
-                    const isSelected = (draftFilters.workMode || 'all') === mode.id;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => updateDraft('workMode', mode.id)}
-                        className={`w-full p-2.5 rounded-xl text-xs text-left border flex items-center justify-between transition-all ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 font-bold shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{mode.labelBn}</span>
-                        {isSelected && <Check className="w-4 h-4" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Experience */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  অভিজ্ঞতা
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {STAFF_EXPERIENCE_OPTIONS.map((opt) => {
-                    const isSelected = (draftFilters.experienceYears || 'all') === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => updateDraft('experienceYears', opt.id)}
-                        className={`p-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {opt.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Availability */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  প্রাপ্যতা
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {STAFF_AVAILABILITY_OPTIONS.map((opt) => {
-                    const isSelected = (draftFilters.availability || 'all') === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => updateDraft('availability', opt.id)}
-                        className={`p-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {opt.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Expected monthly salary / rate */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  প্রত্যাশিত সম্মানী / বেতন (মাসিক)
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {KAJER_BUA_SALARY_PRESETS.map((preset) => {
-                    const isSelected = (draftFilters.salaryPreset || 'all') === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          updateDraft('salaryPreset', preset.id);
-                          updateDraft('salaryMin', preset.min);
-                          updateDraft('salaryMax', preset.max);
-                        }}
-                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {preset.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
-
           {/* 3. ELECTRICIAN FILTERS */}
           {serviceType === 'electrician' && (
             <>
@@ -732,244 +545,6 @@ function ServiceFilterDrawerModal({
             </>
           )}
 
-          {/* 6. গৃহশিক্ষক (HOME TUTOR) FILTERS */}
-          {serviceType === 'home-tutor' && (
-            <>
-              <div>
-                <LocationSelectInput
-                  value={(draftFilters.areaId as string) || null}
-                  onChange={(areaId) => updateDraft('areaId', areaId)}
-                  label="পড়ানোর এলাকা (ময়মনসিংহ সিটি)"
-                  placeholder="সকল এলাকা"
-                  size="md"
-                />
-              </div>
-
-              {/* Class Level */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  শ্রেণি / স্তর
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {TUTOR_CLASSES.map((cls) => {
-                    const isSelected = (draftFilters.classLevel || 'all') === cls.id;
-                    return (
-                      <button
-                        key={cls.id}
-                        type="button"
-                        onClick={() => updateDraft('classLevel', cls.id)}
-                        className={`p-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {cls.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Subject */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  নির্দিষ্ট বিষয়
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {(subjectOptions ?? TUTOR_SUBJECTS).map((sub) => {
-                    const isSelected = (draftFilters.subject || 'all') === sub.id;
-                    return (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        onClick={() => updateDraft('subject', sub.id)}
-                        className={`p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {sub.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Teaching Mode */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  পড়ানোর মাধ্যম
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {TUTOR_TEACHING_MODES.map((mode) => {
-                    const isSelected = (draftFilters.mode || 'all') === mode.id;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => updateDraft('mode', mode.id)}
-                        className={`p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {mode.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Tutor Gender */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  শিক্ষক জেন্ডার
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {TUTOR_GENDERS.map((gen) => {
-                    const isSelected = (draftFilters.gender || 'all') === gen.id;
-                    return (
-                      <button
-                        key={gen.id}
-                        type="button"
-                        onClick={() => updateDraft('gender', gen.id)}
-                        className={`p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {gen.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Experience */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  অভিজ্ঞতা
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {TUTOR_EXPERIENCE_OPTIONS.map((exp) => {
-                    const isSelected = (draftFilters.experienceYears || 'all') === exp.id;
-                    return (
-                      <button
-                        key={exp.id}
-                        type="button"
-                        onClick={() => updateDraft('experienceYears', exp.id)}
-                        className={`p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {exp.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Education */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  শিক্ষাগত যোগ্যতা
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {TUTOR_EDUCATION_OPTIONS.map((edu) => {
-                    const isSelected = (draftFilters.education || 'all') === edu.id;
-                    return (
-                      <button
-                        key={edu.id}
-                        type="button"
-                        onClick={() => updateDraft('education', edu.id)}
-                        className={`p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {edu.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Expected monthly fee */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  প্রত্যাশিত মাসিক বেতন
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {TUTOR_FEE_PRESETS.map((fee) => {
-                    const isSelected = (draftFilters.salaryPreset || 'all') === fee.id;
-                    return (
-                      <button
-                        key={fee.id}
-                        type="button"
-                        onClick={() => updateDraft('salaryPreset', fee.id)}
-                        className={`p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {fee.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Availability */}
-              <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-800 mb-2">
-                  প্রাপ্যতা
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {TUTOR_AVAILABILITY_OPTIONS.map((av) => {
-                    const isSelected = (draftFilters.availability || 'all') === av.id;
-                    return (
-                      <button
-                        key={av.id}
-                        type="button"
-                        onClick={() => updateDraft('availability', av.id)}
-                        className={`p-2 rounded-xl text-xs font-semibold border transition-all text-center ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        {av.labelBn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Only tutors with genuine reviews */}
-              <div>
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(draftFilters.ratedOnly)}
-                    onChange={(e) => updateDraft('ratedOnly', e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-emerald-800 focus:ring-emerald-700"
-                  />
-                  <span className="text-xs sm:text-sm font-medium text-slate-700">
-                    একমাত্র যাদের বাস্তব রিভিউ আছে তাদের দেখান
-                  </span>
-                </label>
-              </div>
-            </>
-          )}
-
           {/* 7. রক্তদাতা (BLOOD DONOR) FILTERS */}
           {serviceType === 'blood-donor' && (
             <>
@@ -1033,6 +608,62 @@ function ServiceFilterDrawerModal({
               <div className="text-[11px] text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 রক্তদাতার ফোন নম্বর কোথাও লেখা হিসেবে দেখানো হয় না। অনুমোদিত রক্তদাতার কার্ডে “কল করুন” চাপ দিলে সরাসরি কল যায় — আগে অনুরোধ বা প্রেসক্রিপশন পাঠানোর দরকার নেই।
               </div>
+            </>
+          )}
+
+          {serviceType === 'home-tutor' && (
+            <>
+              <LocationSelectInput
+                value={(draftFilters.areaId as string) || null}
+                onChange={(areaId) => updateDraft('areaId', areaId)}
+                label="পড়ানোর এলাকা"
+                placeholder="সকল এলাকা (ময়মনসিংহ সিটি)"
+                size="md"
+              />
+              {[
+                ['classLevel', 'শ্রেণি', TUTOR_CLASSES],
+                ['subject', 'বিষয়', subjectOptions ?? TUTOR_SUBJECTS],
+                ['mode', 'পড়ানোর মাধ্যম', TUTOR_TEACHING_MODES],
+                ['gender', 'শিক্ষক', TUTOR_GENDERS],
+                ['experienceYears', 'অভিজ্ঞতা', TUTOR_EXPERIENCE_OPTIONS],
+                ['education', 'শিক্ষাগত যোগ্যতা', TUTOR_EDUCATION_OPTIONS],
+                ['salaryPreset', 'প্রত্যাশিত বেতন', TUTOR_FEE_PRESETS],
+                ['availability', 'প্রাপ্যতা', TUTOR_AVAILABILITY_OPTIONS],
+              ].map(([key, label, options]) => (
+                <div key={String(key)}>
+                  <label className="mb-2 block text-xs font-semibold text-slate-800 sm:text-sm">
+                    {String(label)}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(options as { id: string; labelBn: string }[]).map((option) => {
+                      const selected = (draftFilters[String(key)] || 'all') === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => updateDraft(String(key), option.id)}
+                          className={`rounded-xl border p-2.5 text-left text-xs transition-colors ${
+                            selected
+                              ? 'border-slate-800 bg-slate-800 font-bold text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {option.labelBn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draftFilters.ratedOnly)}
+                  onChange={(event) => updateDraft('ratedOnly', event.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-slate-800 focus:ring-slate-700"
+                />
+                শুধু রিভিউ থাকা শিক্ষক দেখান
+              </label>
             </>
           )}
         </div>

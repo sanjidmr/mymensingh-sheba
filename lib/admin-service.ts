@@ -41,7 +41,6 @@ function mockDashboardStats(): AdminDashboardStats {
   return {
     users: 0,
     pendingVerifications: 0,
-    publishedTutors: 0,
     publishedDonors: 0,
     activeStaff: 0,
     openRequests: 0,
@@ -61,9 +60,8 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
   if (!client) return mockDashboardStats();
 
   try {
-    const [profilesRes, tutorsRes, donorsRes, staffRes, managedRes, bloodRes, reportsRes, notifsRes] = await Promise.all([
+    const [profilesRes, donorsRes, staffRes, managedRes, bloodRes, reportsRes, notifsRes] = await Promise.all([
       client.from('profiles').select('id, role').order('created_at', { ascending: false }),
-      client.from('home_tutor_profiles').select('id, status'),
       client.from('blood_donor_profiles').select('id, status'),
       client.from('staff_profiles').select('id, is_active'),
       client.from('service_requests').select('id, status').order('created_at', { ascending: false }),
@@ -71,29 +69,25 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
       Promise.all([
         client.from('listing_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
         client.from('staff_profile_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
-        client.from('tutor_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
         client.from('blood_donor_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
       ]),
       client.from('notifications').select('id', { count: 'exact', head: true }).eq('target_role', 'admin').eq('is_read', false),
     ]);
 
     const profiles = profilesRes.data || [];
-    const tutorsArr = (tutorsRes.data || []) as { id: string; status: string }[];
     const donorsArr = (donorsRes.data || []) as { id: string; status: string }[];
     const staffArr = (staffRes.data || []) as { id: string; is_active: boolean }[];
     const reqArr = (managedRes.data || []) as { status: ServiceRequestStatus }[];
     const bloodArr = (bloodRes.data || []) as { status: string }[];
-    const [listingCount, staffCount, tutorCount, donorCount] = reportsRes.map(r => r.count ?? 0);
+    const [listingCount, staffCount, donorCount] = reportsRes.map(r => r.count ?? 0);
 
     const toletPendingCount = await client.from('tolet_profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending_approval');
 
     return {
       users: profiles.length,
       pendingVerifications:
-        tutorsArr.filter((t) => t.status === 'pending_approval').length +
         donorsArr.filter((d) => d.status === 'pending_approval').length +
         (toletPendingCount.count ?? 0),
-      publishedTutors: tutorsArr.filter((t) => t.status === 'approved').length,
       publishedDonors: donorsArr.filter((d) => d.status === 'approved').length,
       activeStaff: staffArr.filter((s) => s.is_active).length,
       openRequests: reqArr.filter(
@@ -105,7 +99,7 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
       bloodPending: bloodArr.filter((b) =>
         ['pending_review', 'approved'].includes(b.status)
       ).length,
-      openReports: listingCount + staffCount + tutorCount + donorCount,
+      openReports: listingCount + staffCount + donorCount,
       unreadAdminNotifs: notifsRes.count ?? 0,
     };
   } catch {
@@ -224,7 +218,7 @@ export async function adminFetchAllReports(): Promise<AdminReportRow[]> {
     }
     for (const r of tutor.data || []) {
       const c = toCamelObject(r as Record<string, unknown>) as unknown as TutorReport;
-      rows.push({ id: c.id, type: 'tutor', status: c.status, title: c.reason, reason: c.reason, createdAt: c.createdAt, relatedId: c.tutorId });
+      rows.push({ id: c.id, type: 'tutor', status: c.status, title: c.tutorName ?? c.reason, reason: c.reason, createdAt: c.createdAt, relatedId: c.tutorId });
     }
     for (const r of donor.data || []) {
       const c = toCamelObject(r as Record<string, unknown>) as unknown as BloodDonorReport;
@@ -387,6 +381,9 @@ export async function adminFetchNotifications(): Promise<NotificationItem[]> {
     const links: Record<string, string> = {
       service_request: id ? `/admin/requests/${id}` : '/admin/requests',
       blood_request: '/admin/blood/donors',
+      home_tutor_profile: id ? `/admin/verifications/${id}` : '/admin/verifications',
+      tutor_profile: id ? `/admin/verifications/${id}` : '/admin/verifications',
+      tutor_review: '/admin/approvals',
       vehicle_request: '/admin/vehicle-requests',
       community_post: '/admin/posts',
       community_post_report: '/admin/reports',
@@ -432,7 +429,7 @@ export function reportTargetLink(type: AdminReportRow['type'], relatedId?: strin
     case 'staff':
       return relatedId ? `/admin/services/${relatedId}` : '/admin/services';
     case 'tutor':
-      return '/admin/verifications';
+      return relatedId ? `/admin/verifications/${relatedId}` : '/admin/verifications';
     case 'donor':
       return '/admin/blood/donors';
   }

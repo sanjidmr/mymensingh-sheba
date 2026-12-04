@@ -235,10 +235,9 @@ export default async function AdminPostsPage({
         <p className="mb-2 text-xs font-bold text-admin-muted">
           অন্যান্য গ্রাহক-তৈরি তালিকা — নিজ নিজ ব্যবস্থাপনা পৃষ্ঠা
         </p>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {[
             { href: '/admin/tolet', label: 'বাসা ভাড়া', detail: 'To-Let বিজ্ঞাপন' },
-            { href: '/admin/verifications', label: 'গৃহশিক্ষক', detail: 'শিক্ষক প্রোফাইল' },
             { href: '/admin/blood/donors', label: 'রক্তদাতা', detail: 'দাতা প্রোফাইল' },
           ].map((item) => (
             <Link

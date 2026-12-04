@@ -5,7 +5,11 @@ import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, LoaderCircle } from 'lucide-react';
-import { getRecentAdminNotifications, markAdminNotificationRead } from '@/app/admin/actions/notifications';
+import {
+  getRecentAdminNotifications,
+  markAdminNotificationRead,
+  markAllAdminNotificationsRead,
+} from '@/app/admin/actions/notifications';
 import type { AdminNotificationRow } from '@/lib/admin/queries';
 import { useToast } from '@/components/admin/ToastProvider';
 import { formatDateTime } from '@/lib/admin/format';
@@ -71,8 +75,17 @@ export default function AdminNotificationMenu({
       }
       setRows(result.rows);
       setLoaded(true);
+      if (unreadCount > 0 || result.rows.some((row) => !row.is_read)) {
+        const readResult = await markAllAdminNotificationsRead();
+        if (!readResult.ok) {
+          notify('error', 'নোটিফিকেশন পঠিত করা যায়নি', readResult.error);
+          return;
+        }
+        setRows((current) => current.map((row) => ({ ...row, is_read: true })));
+        router.refresh();
+      }
     } catch (error) {
-      notify('error', 'নোটিফিকেশন লোড করা যায়নি', error instanceof Error ? error.message : undefined);
+      notify('error', 'নোটিফিকেশন লোড বা পঠিত করা যায়নি', error instanceof Error ? error.message : undefined);
     } finally {
       setLoading(false);
     }

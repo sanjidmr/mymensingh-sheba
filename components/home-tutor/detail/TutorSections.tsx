@@ -156,11 +156,6 @@ function EducationRow({ entry, isLast }: { entry: TutorEducation; isLast: boolea
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-[15px] font-bold leading-snug text-ink-900">{entry.degree}</p>
-          <span
-            className={`rounded-full border px-2.5 py-1 text-xs font-bold ${status.className}`}
-          >
-            {status.labelBn}
-          </span>
           {entry.year && (
             <span className="text-xs font-medium text-ink-600">
               {entry.status === 'studying' ? 'হবে' : ''} {toBengaliDigits(entry.year)}
@@ -176,6 +171,11 @@ function EducationRow({ entry, isLast }: { entry: TutorEducation; isLast: boolea
             </span>
           </p>
         ) : null}
+        <span
+          className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-xs font-bold ${status.className}`}
+        >
+          {status.labelBn}
+        </span>
       </div>
     </li>
   );

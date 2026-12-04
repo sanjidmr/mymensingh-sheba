@@ -16,8 +16,7 @@ export const dynamic = 'force-dynamic';
 
 const ENTITY_LABELS: Record<string, { label: string; href: string }> = {
   profiles: { label: 'ইউজার', href: '/admin/users' },
-  tolet_profiles: { label: 'বাসা মালিক', href: '/admin/verifications' },
-  home_tutor_profiles: { label: 'গৃহশিক্ষক', href: '/admin/verifications' },
+  tolet_profiles: { label: 'বাসা মালিক', href: '/admin/approvals' },
   blood_donor_profiles: { label: 'রক্তদাতা', href: '/admin/blood/donors' },
   staff_profiles: { label: 'সেবা প্রোফাইল', href: '/admin/services' },
   service_requests: { label: 'সেবা রিকোয়েস্ট', href: '/admin/requests' },
@@ -31,7 +30,6 @@ const ENTITY_LABELS: Record<string, { label: string; href: string }> = {
   contact_messages: { label: 'যোগাযোগ বার্তা', href: '/admin/messages' },
   listing_reports: { label: 'লিস্টিং রিপোর্ট', href: '/admin/reports' },
   staff_profile_reports: { label: 'সেবা রিপোর্ট', href: '/admin/reports' },
-  tutor_reports: { label: 'শিক্ষক রিপোর্ট', href: '/admin/reports' },
   blood_donor_reports: { label: 'রক্তদাতা রিপোর্ট', href: '/admin/reports' },
   community_post_reports: { label: 'পোস্ট রিপোর্ট', href: '/admin/reports' },
 };

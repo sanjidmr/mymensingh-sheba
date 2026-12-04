@@ -48,7 +48,7 @@ function categoryColumns(category: keyof typeof LABELS): AdminColumn<AdminServic
       header: 'মাসিক মূল্য (তথ্যসূত্র)',
       render: (row) => row.price_min != null ? `৳${row.price_min}${row.price_max != null ? `–${row.price_max}` : '+'}` : 'উল্লেখ নেই',
     });
-  } else {
+  } else if (category === 'coaching') {
     columns.push({
       key: 'fees',
       header: 'মাসিক ফি (তথ্যসূত্র)',

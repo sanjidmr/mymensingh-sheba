@@ -1,12 +1,13 @@
 import {
   getAnalyticsRequestContext,
   isSameOriginRequest,
+  logAnalyticsFailure,
   visitorCookieHeader,
 } from '@/lib/analytics/analytics-server';
-
-const OPAQUE_ID_PATTERN = /^[A-Za-z0-9_-]{6,80}$/;
+import { isAnalyticsEnabled } from '@/lib/analytics/enabled';
 
 export async function POST(request: Request) {
+  if (!isAnalyticsEnabled()) return new Response(null, { status: 204 });
   if (!isSameOriginRequest(request)) {
     return Response.json({ error: 'Cross-origin analytics writes are not allowed.' }, { status: 403 });
   }
@@ -23,40 +24,33 @@ export async function POST(request: Request) {
 
   const body = payload as Record<string, unknown>;
   if (
-    typeof body.visitorId !== 'string' ||
-    !OPAQUE_ID_PATTERN.test(body.visitorId) ||
-    typeof body.identityPersistent !== 'boolean'
+    typeof body.visitorId !== 'string'
   ) {
     return Response.json({ error: 'Invalid visitor heartbeat.' }, { status: 400 });
   }
 
-  const context = await getAnalyticsRequestContext(
-    request,
-    body.visitorId,
-    body.identityPersistent
-  );
+  const context = await getAnalyticsRequestContext(request);
 
   if ('error' in context) {
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 202 });
   }
   if (context.trafficClass === 'bot' || context.trafficClass === 'internal') {
     return new Response(null, { status: 204 });
   }
 
   try {
-    const { error } = await context.client
-      .from('site_active_visitors')
-      .upsert({
-        visitor_id: context.visitorId,
-        traffic_class: context.trafficClass,
-        last_seen_at: new Date().toISOString(),
-      }, { onConflict: 'visitor_id' });
+    const { error } = await context.client.rpc('fn_record_active_visitor_v2', {
+      p_visitor_id: context.visitorId,
+      p_traffic_class: context.trafficClass,
+    });
 
     if (error) {
-      return new Response(null, { status: 204 });
+      logAnalyticsFailure('active_visitor_rpc', error);
+      return new Response(null, { status: 202 });
     }
-  } catch {
-    return new Response(null, { status: 204 });
+  } catch (error) {
+    logAnalyticsFailure('active_visitor_rpc_exception', error);
+    return new Response(null, { status: 202 });
   }
 
   const headers = new Headers();

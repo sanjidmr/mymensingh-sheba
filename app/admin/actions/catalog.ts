@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { runAdminAction, type ActionResult } from '@/lib/admin/actions';
 
 /**
- * Curated catalog: `service_listings` (coaching / wifi / bus / vehicle) and
+ * Curated catalog: `service_listings` (coaching / wifi / vehicle) and
  * `emergency_contacts`.
  *
  * Both tables already had complete admin CRUD in `lib/catalog-service.ts` and
@@ -127,12 +127,8 @@ export async function setEmergencyContactActive(
 
     revalidatePath('/admin/emergency-contacts');
     revalidatePath('/admin/emergency-contacts');
-    revalidatePath('/doctor');
-    revalidatePath('/doctors');
     revalidatePath('/police');
     revalidatePath('/ambulance');
-    revalidatePath('/fire-service');
-    revalidatePath('/fireservice');
     return { ok: true, message: isActive ? 'নম্বরটি চালু হয়েছে।' : 'নম্বরটি বন্ধ হয়েছে।' };
   });
 }
@@ -158,12 +154,8 @@ export async function setEmergencyContactOrder(
 
     revalidatePath('/admin/emergency-contacts');
     revalidatePath('/admin/emergency-contacts');
-    revalidatePath('/doctors');
-    revalidatePath('/doctor');
     revalidatePath('/police');
     revalidatePath('/ambulance');
-    revalidatePath('/fireservice');
-    revalidatePath('/fire-service');
     return { ok: true, message: 'ক্রম সংরক্ষিত হয়েছে।' };
   });
 }
@@ -181,12 +173,8 @@ export async function deleteEmergencyContact(contactId: string): Promise<ActionR
 
     revalidatePath('/admin/emergency-contacts');
     revalidatePath('/admin/emergency-contacts');
-    revalidatePath('/doctor');
-    revalidatePath('/doctors');
     revalidatePath('/police');
     revalidatePath('/ambulance');
-    revalidatePath('/fire-service');
-    revalidatePath('/fireservice');
     return { ok: true, message: 'নম্বরটি মুছে ফেলা হয়েছে।' };
   });
 }

@@ -5,6 +5,9 @@ import { getPublicPostStaticParams } from '@/lib/static-route-params';
 
 type Params = { params: Promise<{ slug: string }> };
 
+export const dynamicParams = true;
+export const revalidate = 300;
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   return {

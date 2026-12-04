@@ -14,13 +14,11 @@
  */
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { MapPin, MessageCircle, Phone } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { ListingMedia } from '@/components/catalog/CatalogCards';
-import { bnTaka, tagLabel, tagLabels } from '@/lib/catalog-types';
+import { tagLabel, tagLabels } from '@/lib/catalog-types';
 import type { CommunityPost, PostStatus } from '@/lib/catalog-types';
 import { getAreaById } from '@/lib/locations';
-import { resolveBangladeshContact } from '@/lib/bangladesh-phone';
-import { trackCtaClick } from '@/lib/site-analytics';
 
 const CARD_BASE =
   'group flex h-full flex-col overflow-hidden rounded-xl border border-brand-100 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-bronze-300 hover:shadow-md hover:shadow-brand-900/[0.07] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600';
@@ -134,27 +132,13 @@ export function NewsListRow({ post }: { post: CommunityPost }) {
 }
 
 // ---------------------------------------------------------------------------
-// Jobs — compact, salary-forward
+// Jobs — compact, details-on-click
 // ---------------------------------------------------------------------------
 
 export function JobCard({ post }: { post: CommunityPost }) {
-  const { callHref, whatsappHref: whatsappUrl } = resolveBangladeshContact(
-    post.phone,
-    post.whatsappNumber
-  );
-  const salary =
-    post.salaryMin != null || post.salaryMax != null
-      ? `${post.salaryMin != null ? bnTaka(post.salaryMin) : ''}${
-          post.salaryMin != null && post.salaryMax != null ? ' – ' : ''
-        }${post.salaryMax != null ? bnTaka(post.salaryMax) : ''}`
-      : undefined;
-
   return (
     <article className={CARD_BASE}>
-      <Link href={`/jobs/${post.slug}`} className="relative block aspect-[16/7] w-full overflow-hidden bg-mist-100">
-        <ListingMedia src={post.coverImageUrl || '/job.jpg'} alt={post.titleBn} label={post.organizationBn || post.titleBn} />
-      </Link>
-      <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
+      <Link href={`/jobs/${post.slug}`} className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
         <div className="flex items-start justify-between gap-2">
           {post.category && (
             <span className="truncate rounded border border-brand-100 bg-mist-50 px-2 py-1 text-xs font-extrabold text-brand-700">
@@ -164,22 +148,13 @@ export function JobCard({ post }: { post: CommunityPost }) {
           <StatusBadge status={post.status} />
         </div>
 
-        <h3 className="mt-1.5 line-clamp-2 text-[15px] font-bold leading-snug text-ink-900 sm:text-base">
-          {post.titleBn}
-        </h3>
-
         {post.summaryBn && (
-          <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-600 sm:text-sm">
+          <p className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-ink-700 sm:text-sm">
             {post.summaryBn}
           </p>
         )}
 
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {salary && (
-            <span className="text-[13px] font-extrabold text-brand-800 sm:text-sm">
-              {salary}
-            </span>
-          )}
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">
           <AreaLine areaId={post.areaId} />
         </div>
 
@@ -195,41 +170,7 @@ export function JobCard({ post }: { post: CommunityPost }) {
             ))}
           </ul>
         )}
-
-        <div className="mt-3 border-t border-brand-100 pt-2.5">
-          {(callHref || whatsappUrl) && post.status === 'approved' ? (
-            <>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {callHref && (
-                  <a
-                    href={callHref}
-                    onClick={() => trackCtaClick({ ctaType: 'call', category: 'job', contentId: post.slug, routeKind: 'post' })}
-                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-brand-700 px-2 text-xs font-bold text-white hover:bg-brand-800"
-                  >
-                    <Phone className="h-3.5 w-3.5" aria-hidden="true" /> কল করুন
-                  </a>
-                )}
-                {whatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackCtaClick({ ctaType: 'whatsapp', category: 'job', contentId: post.slug, routeKind: 'post' })}
-                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-brand-200 px-2 text-center text-xs font-bold leading-tight text-brand-800 hover:bg-brand-50"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> WhatsApp-এ মেসেজ দিন
-                  </a>
-                )}
-              </div>
-            </>
-          ) : post.status === 'approved' ? (
-            <p className="text-xs text-ink-500">যোগাযোগের নম্বর দেওয়া হয়নি</p>
-          ) : null}
-          <Link href={`/jobs/${post.slug}`} className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-lg border border-brand-100 text-xs font-bold text-brand-700 hover:bg-mist-50">
-            বিস্তারিত দেখুন
-          </Link>
-        </div>
-      </div>
+      </Link>
     </article>
   );
 }

@@ -11,7 +11,6 @@ import type { ServiceRequestStatus } from '@/lib/supabase/types';
 export type StaffServiceKey = 'kajer-bua' | 'electrician' | 'plumber' | 'ac-fridge' | 'auto' | 'cng' | 'home-moving';
 
 export const STAFF_SERVICE_KEYS: StaffServiceKey[] = [
-  'kajer-bua',
   'electrician',
   'plumber',
   'ac-fridge',

@@ -2671,6 +2671,54 @@ export async function fetchMyProfileViewCounts(): Promise<Record<string, number>
   return counts;
 }
 
+export interface CustomerContentEngagement {
+  views: number;
+  callClicks: number;
+  whatsappClicks: number;
+}
+
+export interface CustomerContentEngagementCounts {
+  posts: Record<string, CustomerContentEngagement>;
+  profiles: Record<string, CustomerContentEngagement>;
+}
+
+/**
+ * Read the signed-in member's classified views and contact-button presses for
+ * their own job/marketplace posts and WiFi/coaching listings. The RPC applies
+ * ownership checks in SQL and returns aggregates only, never visitor rows.
+ */
+export async function fetchMyContentEngagement(): Promise<CustomerContentEngagementCounts> {
+  const empty: CustomerContentEngagementCounts = { posts: {}, profiles: {} };
+  if (!isSupabaseConfigured) return empty;
+  const userId = await currentUserId();
+  if (!userId) return empty;
+  const client = createClient();
+  if (!client) return empty;
+
+  const { data, error } = await client.rpc('fn_my_content_engagement');
+  if (error || !Array.isArray(data)) return empty;
+
+  const counts: CustomerContentEngagementCounts = { posts: {}, profiles: {} };
+  for (const row of data as {
+    content_type?: unknown;
+    content_id?: unknown;
+    view_count?: unknown;
+    call_clicks?: unknown;
+    whatsapp_clicks?: unknown;
+  }[]) {
+    if (
+      typeof row.content_id !== 'string' ||
+      (row.content_type !== 'post' && row.content_type !== 'service')
+    ) continue;
+    const values = [row.view_count, row.call_clicks, row.whatsapp_clicks].map(Number);
+    if (values.some((value) => !Number.isSafeInteger(value) || value < 0)) continue;
+    const [views, callClicks, whatsappClicks] = values;
+    const target = row.content_type === 'post' ? counts.posts : counts.profiles;
+    target[row.content_id] = { views, callClicks, whatsappClicks };
+  }
+  return counts;
+}
+
 /**
  * Create a post. Always forced to `pending`, regardless of what the caller
  * passes, and always attributed to the signed-in user.
@@ -2975,7 +3023,6 @@ export async function fetchEmergencyContacts(
     .select('*')
     .eq('service', service)
     .eq('is_active', true)
-    .not('source_note', 'is', null)
     .order('sort_order', { ascending: true })
     .order('name_bn', { ascending: true });
   if (error) throw new Error(`জরুরি নম্বর লোড করা যায়নি: ${error.message}`);

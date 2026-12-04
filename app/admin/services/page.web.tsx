@@ -9,7 +9,7 @@ import { StatCard, StatusPill } from '@/components/admin/StatCard';
 import StaffProfileActions from '@/components/admin/StaffProfileActions';
 import StaffCompletedJobsControl from '@/components/admin/StaffCompletedJobsControl';
 import { fetchAdminStaffDirectory, parseListParams, type AdminStaffListRow } from '@/lib/admin/queries';
-import { STAFF_SERVICE_UI, STAFF_AVAILABILITY_LABELS } from '@/lib/staff-types';
+import { STAFF_SERVICE_KEYS, STAFF_SERVICE_UI, STAFF_AVAILABILITY_LABELS } from '@/lib/staff-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,7 +62,10 @@ const columns: AdminColumn<AdminStaffListRow>[] = [
   },
 ];
 
-const SERVICE_OPTIONS = Object.values(STAFF_SERVICE_UI).map(({ key, nameBn }) => ({ value: key, label: nameBn }));
+const SERVICE_OPTIONS = STAFF_SERVICE_KEYS.map((key) => ({
+  value: key,
+  label: STAFF_SERVICE_UI[key].nameBn,
+}));
 const STATUS_OPTIONS = [
   { value: 'active', label: 'সক্রিয়' },
   { value: 'inactive', label: 'নিষ্ক্রিয়' },
@@ -91,7 +94,7 @@ export default async function AdminServicesPage({
     <>
       <PageHeader
         title="কর্মী ব্যবস্থাপনা"
-        description="কাজের বুয়া, ইলেকট্রিশিয়ান, প্লাম্বার, অটো, CNG, বাসা পাল্টানো ও অন্যান্য সেবা-কর্মীর প্রোফাইল পরিচালনা করুন। কর্মীদের ব্যক্তিগত ফোন নম্বর শুধু অ্যাডমিন দেখতে পান।"
+        description="ইলেকট্রিশিয়ান, প্লাম্বার, AC ও ফ্রিজ, অটো, CNG, বাসা পাল্টানো ও অন্যান্য সেবা-কর্মীর প্রোফাইল পরিচালনা করুন। কর্মীদের ব্যক্তিগত ফোন নম্বর শুধু অ্যাডমিন দেখতে পান।"
         count={`তালিকায় ${result.total} জন কর্মী`}
         actions={
           <Link href="/admin/services/new" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-admin-navy px-4 text-sm font-semibold text-white hover:bg-admin-navy/90">

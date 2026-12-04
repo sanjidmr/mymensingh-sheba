@@ -9,12 +9,11 @@
 
 export type ServiceType =
   | 'tolet'
-  | 'kajer-bua'
   | 'electrician'
   | 'plumber'
   | 'home-moving'
-  | 'home-tutor'
-  | 'blood-donor';
+  | 'blood-donor'
+  | 'home-tutor';
 
 export interface SortOption {
   id: string;

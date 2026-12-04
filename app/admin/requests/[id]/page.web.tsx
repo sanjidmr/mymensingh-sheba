@@ -23,15 +23,13 @@ import {
   Save,
   Camera,
   ShieldCheck,
-  GraduationCap,
 } from 'lucide-react';
-import { adminFetchManagedRequestById, adminUpdateHomeMovingRequest, adminUpdateManagedRequest, getRequestAttachmentViewUrl } from '@/lib/home-moving-service';
+import { adminFetchManagedRequestById, adminUpdateHomeMovingRequest, getRequestAttachmentViewUrl } from '@/lib/home-moving-service';
 import { adminUpdateStaffRequest } from '@/lib/staff-service';
 import type { AdminRequestRow } from '@/lib/home-moving-service';
 import { getAreaById } from '@/lib/locations';
 import type { ServiceRequestStatus } from '@/lib/supabase/types';
 import { HOME_MOVING_STATUS_INFO } from '@/lib/home-moving-types';
-import { TUTOR_SUBJECTS } from '@/lib/filter-definitions';
 import { AdminError, AdminLoading } from '@/components/admin/States';
 
 const ALL_STATUSES: ServiceRequestStatus[] = [
@@ -106,7 +104,6 @@ export default function AdminRequestDetailPage({
   }, [id]);
 
   const isHomeMoving = req?.serviceSlug === 'home-moving';
-  const isTutor = req?.serviceSlug === 'home-tutor';
 
   const handleSave = async () => {
     if (!req) return;
@@ -117,8 +114,6 @@ export default function AdminRequestDetailPage({
       let result: { success: boolean; error?: string };
       if (isHomeMoving) {
         result = await adminUpdateHomeMovingRequest(req.id, { status, adminNotes, quotation });
-      } else if (isTutor) {
-        result = await adminUpdateManagedRequest(req.id, 'home-tutor', status, adminNotes);
       } else {
         result = await adminUpdateStaffRequest(req.id, status, adminNotes);
       }
@@ -191,11 +186,7 @@ export default function AdminRequestDetailPage({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 className="text-xl font-bold text-slate-900">
-                {isHomeMoving
-                  ? 'বাসা পাল্টানো রিকোয়েস্ট'
-                  : isTutor
-                    ? 'গৃহশিক্ষক রিকোয়েস্ট'
-                    : 'সার্ভিস রিকোয়েস्ट'}{' '}
+                {isHomeMoving ? 'বাসা পাল্টানোর রিকোয়েস্ট' : 'সেবা রিকোয়েস্ট'}{' '}
                 <span className="font-mono text-slate-600 font-semibold">{req.referenceCode || `#${req.id}`}</span>
               </h1>
               <div className="flex items-center gap-2 mt-1">
@@ -235,8 +226,6 @@ export default function AdminRequestDetailPage({
           <h2 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
             {isHomeMoving ? (
               <Truck className="w-4 h-4 text-emerald-700" />
-            ) : isTutor ? (
-              <GraduationCap className="w-4 h-4 text-emerald-700" />
             ) : (
               <FileText className="w-4 h-4 text-emerald-700" />
             )}
@@ -294,11 +283,8 @@ export default function AdminRequestDetailPage({
                 )}
                 {req.serviceType && (
                   <div>
-                    <strong className="text-slate-400 block mb-1">{isTutor ? 'বিষয়' : 'কার্য ধরন'}</strong>
-                    {isTutor
-                      ? TUTOR_SUBJECTS.find((s) => s.id === req.serviceType)?.labelBn ||
-                        req.serviceType
-                      : req.serviceType}
+                    <strong className="text-slate-400 block mb-1">কাজের ধরন</strong>
+                    {req.serviceType}
                   </div>
                 )}
               </>

@@ -12,7 +12,10 @@ export function fetchSiteContentOverrides(): Promise<SiteContentOverrides | unde
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => (payload && typeof payload === 'object' && 'overrides' in payload ? payload.overrides as SiteContentOverrides : undefined))
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        console.warn('Site content overrides could not be loaded.', error);
+        return undefined;
+      })
       .finally(() => {
         window.clearTimeout(timeoutId);
         sharedSiteContentRequest = null;

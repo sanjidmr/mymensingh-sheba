@@ -15,20 +15,11 @@ import { Panel } from '@/components/admin/PageHeader';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { cn } from '@/lib/utils';
 
-const LABEL: Record<ServiceCategory, string> = {
+const LABEL: Record<Exclude<ServiceCategory, 'bus'>, string> = {
   vehicle: 'যানবাহন',
-  bus: 'বাস টিকিট তথ্য',
   wifi: 'WiFi প্রদানকারী',
   coaching: 'কোচিং সেন্টার',
 };
-
-const BUS_TYPES = [
-  { id: 'ac', labelBn: 'এসি' },
-  { id: 'non-ac', labelBn: 'নন-এসি' },
-  { id: 'sleeper', labelBn: 'স্লিপার' },
-  { id: 'sitting', labelBn: 'সিটিং' },
-];
-const BUS_DAYS = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
 
 const inputClass = 'h-11 w-full rounded-md border border-admin-border bg-white px-3 text-sm text-admin-text';
 const textAreaClass = 'w-full rounded-md border border-admin-border bg-white px-3 py-2.5 text-sm text-admin-text';
@@ -208,7 +199,7 @@ export default function ServiceListingForm({
   category,
   listing,
 }: {
-  category: ServiceCategory;
+  category: Exclude<ServiceCategory, 'bus'>;
   listing?: AdminServiceListingRow;
 }) {
   const router = useRouter();
@@ -220,8 +211,6 @@ export default function ServiceListingForm({
     .join(', '));
   const [selectedAreaId, setSelectedAreaId] = useState('');
   const [vehicleImages, setVehicleImages] = useState<string[]>(() => initialVehicleImages(listing));
-  const [busStopsText, setBusStopsText] = useState(() => (listing?.stops_bn ?? []).join(', '));
-  const [busFacilitiesText, setBusFacilitiesText] = useState(() => (listing?.available_facilities ?? []).join(', '));
   const [priceMinText, setPriceMinText] = useState(() => String(values.priceMin ?? ''));
   const [priceMaxText, setPriceMaxText] = useState(() => String(values.priceMax ?? ''));
   const [ratePerKmText, setRatePerKmText] = useState(() => String(values.ratePerKm ?? ''));
@@ -242,11 +231,7 @@ export default function ServiceListingForm({
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState('');
   const areas = useMemo(() => getAllMCCAreas({ activeOnly: true }), []);
-  const taxonomy = category === 'coaching'
-    ? [...COACHING_CLASSES, ...COACHING_SUBJECTS]
-    : category === 'bus'
-      ? BUS_TYPES
-      : [];
+  const taxonomy = category === 'coaching' ? [...COACHING_CLASSES, ...COACHING_SUBJECTS] : [];
 
   const set = <K extends keyof ServiceListingInput>(key: K, value: ServiceListingInput[K]) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -286,9 +271,6 @@ export default function ServiceListingForm({
       }
       if (uploaded.length > 0) {
         setVehicleImages((current) => [...current, ...uploaded].slice(0, MAX_VEHICLE_IMAGES));
-        if (category === 'bus') {
-          setValues((current) => ({ ...current, imageUrl: current.imageUrl || uploaded[0] }));
-        }
       }
       if (failure) setError(failure);
       else if (files.length > room) setError(`সর্বোচ্চ ${toBn(MAX_VEHICLE_IMAGES)}টি ছবি যোগ করা যাবে; বাকি ছবিগুলো যোগ করা হয়নি।`);
@@ -328,7 +310,7 @@ export default function ServiceListingForm({
       subtitleBn: isVehicle ? '' : values.subtitleBn,
       summaryBn: isVehicle ? '' : values.summaryBn,
       imageUrl: isVehicle ? vehicleImages[0] ?? '' : values.imageUrl,
-      photos: isVehicle || category === 'bus' ? vehicleImages : [],
+      photos: isVehicle ? vehicleImages : [],
       priceMin: isVehicle ? undefined : toOptionalNumber(priceMinText),
       priceMax: isVehicle ? undefined : toOptionalNumber(priceMaxText),
       priceNoteBn: isVehicle ? '' : values.priceNoteBn,
@@ -338,12 +320,10 @@ export default function ServiceListingForm({
       additionalFeeNoteBn: isVehicle ? '' : values.additionalFeeNoteBn,
       availableFacilities: isVehicle
         ? values.availableFacilities ?? []
-        : category === 'bus'
-          ? busFacilitiesText.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean)
         : availableFacilitiesText.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
-      travelDays: category === 'bus' ? values.travelDays ?? [] : [],
-      stops: category === 'bus' ? busStopsText.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean) : [],
-      journeyDurationBn: category === 'bus' ? values.journeyDurationBn : '',
+      travelDays: [],
+      stops: [],
+      journeyDurationBn: '',
       unavailableFacilities: isVehicle
         ? values.unavailableFacilities ?? []
         : unavailableFacilitiesText.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
@@ -698,7 +678,7 @@ export default function ServiceListingForm({
                     {areaPicker}
                   </div>
                 )}
-                {field('বিস্তারিত', <textarea rows={5} maxLength={10_000} value={values.descriptionBn ?? ''} onChange={(e) => set('descriptionBn', e.target.value)} className={textAreaClass} />, category === 'bus' ? 'প্রকৃত অপারেটরের বুকিং/যোগাযোগ নির্দেশনা এখানে দিন। এটি বুকিং বা আসন নিশ্চিতকরণ নয়।' : undefined)}
+                {field('বিস্তারিত', <textarea rows={5} maxLength={10_000} value={values.descriptionBn ?? ''} onChange={(e) => set('descriptionBn', e.target.value)} className={textAreaClass} />)}
                 {field('অ্যাডমিন-শুধু যোগাযোগ নম্বর', <input value={values.contactPhonePrivate ?? ''} onChange={(e) => set('contactPhonePrivate', e.target.value)} className={inputClass} inputMode="tel" />, 'ফোন নম্বর পাবলিক লিস্টিং query-তে অন্তর্ভুক্ত নয়।')}
                 <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-admin-text">
                   <input type="checkbox" checked={values.isActive} onChange={(e) => set('isActive', e.target.checked)} className="h-4 w-4 accent-admin-navy" />
@@ -713,21 +693,6 @@ export default function ServiceListingForm({
 
             <Panel title="ক্যাটাগরি-নির্দিষ্ট তথ্য">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {category === 'bus' && (
-                  <>
-                    {field('যাত্রার শুরু *', <input required value={values.originBn ?? ''} onChange={(e) => set('originBn', e.target.value)} className={inputClass} />)}
-                    {field('গন্তব্য *', <input required value={values.destinationBn ?? ''} onChange={(e) => set('destinationBn', e.target.value)} className={inputClass} />)}
-                    {field('অপারেটর / বাস কোম্পানি', <input maxLength={160} value={values.operatorBn ?? ''} onChange={(e) => set('operatorBn', e.target.value)} className={inputClass} placeholder="যেমন: নির্দিষ্ট কোম্পানির নাম" />, 'নাম দিলে অপারেটর অনুযায়ীও খুঁজে পাওয়া যাবে।')}
-                    {field('একাধিক ছাড়ার সময়সূচি', <textarea rows={2} maxLength={500} value={values.availableTimeBn ?? ''} onChange={(e) => set('availableTimeBn', e.target.value)} className={textAreaClass} placeholder="যেমন: সকাল ৭টা, ৯টা এবং রাত ১০টা" />)}
-                    {field('যাত্রার দিন', <div className="flex flex-wrap gap-x-4 gap-y-2">{BUS_DAYS.map((day) => <label key={day} className="inline-flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={(values.travelDays ?? []).includes(day)} onChange={() => set('travelDays', values.travelDays?.includes(day) ? values.travelDays.filter((value) => value !== day) : [...(values.travelDays ?? []), day])} className="h-4 w-4 accent-admin-navy" />{day}</label>)}</div>)}
-                    {field('যাত্রার সময়কাল', <input maxLength={120} value={values.journeyDurationBn ?? ''} onChange={(e) => set('journeyDurationBn', e.target.value)} className={inputClass} placeholder="যেমন: ৩ ঘণ্টা ৩০ মিনিট" />)}
-                    {field('পথের স্টপসমূহ (কমা দিয়ে আলাদা)', <textarea rows={2} maxLength={2000} value={busStopsText} onChange={(e) => setBusStopsText(e.target.value)} className={textAreaClass} placeholder="যেমন: ভালুকা, ত্রিশাল, গফরগাঁও" />)}
-                    {field('সর্বনিম্ন ভাড়া', <input type="number" min={0} value={fareMinText} onChange={(e) => setFareMinText(e.target.value)} className={inputClass} />)}
-                    {field('সর্বোচ্চ ভাড়া', <input type="number" min={0} value={fareMaxText} onChange={(e) => setFareMaxText(e.target.value)} className={inputClass} />)}
-                    {field('অপারেটর/বাসের ধরন', <div className="flex flex-wrap gap-3">{BUS_TYPES.map((item) => <label key={item.id} className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={values.tags.includes(item.id)} onChange={() => toggleValue('tags', item.id)} className="h-4 w-4 accent-admin-navy" />{item.labelBn}</label>)}</div>)}
-                    {field('বাসের সুবিধা (কমা দিয়ে আলাদা)', <textarea rows={2} maxLength={2000} value={busFacilitiesText} onChange={(e) => setBusFacilitiesText(e.target.value)} className={textAreaClass} placeholder="যেমন: ওয়াইফাই, এসি, খাবার বিরতি" />)}
-                  </>
-                )}
                 {category === 'wifi' && (
                   <>
                     {field('কভারেজ / এলাকার বিবরণ', <input maxLength={400} value={values.addressBn ?? ''} onChange={(e) => set('addressBn', e.target.value)} className={inputClass} placeholder="যেসব এলাকায় সার্ভিস দেয়" />)}
@@ -747,25 +712,8 @@ export default function ServiceListingForm({
                   </>
                 )}
                 {category === 'wifi' && field('এলাকা/রুট/সেবা ট্যাগ (কমা দিয়ে আলাদা)', <textarea rows={3} value={tagText} onChange={(e) => setTagText(e.target.value)} className={textAreaClass} />)}
-                {category === 'bus' && field('রুট/বুকিং নির্দেশনা', <textarea rows={3} value={values.summaryBn ?? ''} onChange={(e) => set('summaryBn', e.target.value)} className={textAreaClass} />)}
               </div>
             </Panel>
-
-            {category === 'bus' && (
-              <Panel title="বাসের ছবি" description="একাধিক প্রকৃত ছবি আপলোড করুন। প্রথম ছবিটি কভার হিসেবে ব্যবহৃত হবে।">
-                <div className="flex flex-wrap gap-3">
-                  {vehicleImages.map((url, index) => (
-                    <div key={`${url}-${index}`} className="relative h-24 w-32 overflow-hidden rounded-lg border border-admin-border">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt={`বাসের ছবি ${toBn(index + 1)}`} className="h-full w-full object-cover" />
-                      {index === 0 && <span className="absolute left-1 top-1 rounded bg-admin-navy px-1.5 py-0.5 text-[10px] font-bold text-white">কভার</span>}
-                      <button type="button" onClick={() => { const next = vehicleImages.filter((_, i) => i !== index); setVehicleImages(next); if (index === 0) set('imageUrl', next[0] ?? ''); }} className="absolute right-1 top-1 rounded bg-white px-1 text-sm font-bold text-rose-700" aria-label={`ছবি ${toBn(index + 1)} সরান`}>×</button>
-                    </div>
-                  ))}
-                  {vehicleImages.length < MAX_VEHICLE_IMAGES && <label className="flex h-24 w-32 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-admin-border text-xs font-bold text-admin-muted">{uploading ? `আপলোড হচ্ছে ${uploadProgress}%` : 'ছবি যোগ করুন'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={uploading} onChange={(event) => void uploadVehicleImages(event)} className="sr-only" /></label>}
-                </div>
-              </Panel>
-            )}
 
             <Panel title="সার্ভিস এলাকা">{areaPicker}</Panel>
           </>

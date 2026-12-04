@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies, headers } from 'next/headers';
+import { cache } from 'react';
 import { isSupabaseConfigured } from './client';
 import { supabaseCookieOptions } from './cookie-options';
 import { fetchWithTimeout } from '@/lib/fetch-with-timeout';
@@ -54,3 +55,11 @@ export async function createServerSideClient() {
 
   return client;
 }
+
+export const getCachedServerAuth = cache(async () => {
+  const client = await createServerSideClient();
+  if (!client) return { client, user: null, error: null };
+
+  const { data, error } = await client.auth.getUser();
+  return { client, user: data.user, error };
+});

@@ -10,7 +10,9 @@
 
 export const PUBLIC_PHONE = '01408489418';
 export const PUBLIC_PHONE_TEL = '+8801408489418';
+export const PUBLIC_WHATSAPP_URL = `https://wa.me/${PUBLIC_PHONE_TEL.replace(/\D/g, '')}`;
 export const FACEBOOK_PAGE_URL = 'https://facebook.com/mymensinghsheba';
+export const FACEBOOK_MESSENGER_URL = 'https://m.me/mymensinghsheba';
 
 export interface SocialLink {
   /** lucide-react icon name, resolved by the consuming component. */

@@ -10,7 +10,6 @@ import { Textarea } from '@/components/ui/Textarea';
 import type { ServiceSeoEntry } from '@/lib/site-content';
 
 const SERVICE_OPTIONS = [
-  { slug: 'kajer-bua', label: 'কাজের বুয়া' },
   { slug: 'electrician', label: 'ইলেকট্রিশিয়ান' },
   { slug: 'plumber', label: 'প্লাম্বার' },
   { slug: 'home-moving', label: 'বাসা পাল্টানো' },
@@ -34,7 +33,7 @@ export default function WebsiteServiceSeo({
   serviceSeo: Record<string, ServiceSeoEntry>;
 }) {
   const { notify } = useToast();
-  const [selectedSlug, setSelectedSlug] = useState('kajer-bua');
+  const [selectedSlug, setSelectedSlug] = useState('tolet');
   const [draft, setDraft] = useState<Record<string, ServiceSeoEntry>>(() => serviceSeo);
   const [saving, setSaving] = useState(false);
 

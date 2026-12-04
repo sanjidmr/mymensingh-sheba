@@ -11,7 +11,7 @@
 import React, { useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Droplets, Loader2, PlusCircle, ShieldCheck } from 'lucide-react';
+import { Droplets, Loader2, PlusCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ServiceFilterBar from '@/components/filters/ServiceFilterBar';
@@ -34,22 +34,30 @@ function BloodDonorContent() {
   });
   const [donors, setDonors] = useState<BloodDonorProfile[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const cardRefs = useRef(new Map<string, HTMLElement>());
 
   useEffect(() => {
     let cancelled = false;
-    fetchPublishedDonors().then((data) => {
-      if (cancelled) return;
-      setDonors(data);
-      setLoading(false);
-    }).catch(() => {
-      if (!cancelled) setLoading(false);
-    });
+    fetchPublishedDonors(undefined, { throwOnError: true })
+      .then((data) => {
+        if (!cancelled) setDonors(data);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        console.error('Published blood-donor directory request failed.', cause);
+        setDonors(null);
+        setLoadError('রক্তদাতাদের তালিকা লোড করা যায়নি। আবার চেষ্টা করুন।');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   // A shared `/blood-donor/[id]` link lands here; bring that card into view
   // once it exists. Scroll only — never auto-open a request form off a link.
@@ -176,7 +184,26 @@ function BloodDonorContent() {
         )}
 
         <div className="mt-4">
-          {filteredDonors.length === 0 ? (
+          {loadError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-8 text-center"
+            >
+              <p className="text-sm font-semibold text-amber-900">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setLoadError('');
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-300 bg-white px-4 text-sm font-bold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                আবার চেষ্টা করুন
+              </button>
+            </div>
+          ) : filteredDonors.length === 0 ? (
             <EmptyFilterResults
               onResetFilters={handleResetFilters}
               customMessage="নির্বাচিত গ্রুপের কোনো রক্তদাতা পাওয়া যায়নি। অন্য গ্রুপ সিলেক্ট করে দেখুন বা সব গ্রুপ দেখুন।"

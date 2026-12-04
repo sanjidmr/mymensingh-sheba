@@ -19,12 +19,10 @@ import {
   User,
   Briefcase,
   Package,
-  GraduationCap,
   Home,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { getAreaById } from '@/lib/locations';
-import { TUTOR_SUBJECTS } from '@/lib/filter-definitions';
 import { createClient } from '@/lib/supabase/client';
 import { fetchToletRequestsAsCustomer } from '@/lib/tolet-service';
 import type { ToletRequest } from '@/lib/tolet-types';
@@ -177,7 +175,7 @@ export default function RequestsPage() {
             <FileText className="w-12 h-12 text-brand-200 mx-auto mb-3" />
             <h3 className="text-base font-bold text-ink-900">এখনও কোনো রিকোয়েস্ট নেই</h3>
             <p className="text-xs text-ink-400 mt-1 max-w-sm mx-auto mb-5">
-              কাজের বুয়া, ইলেক্ট্রিশিয়ান জাতীয় সেবা রিকোয়েস্ট করলে তা এখানে দেখা যাবে।
+              চালু সেবার জন্য অনুরোধ করলে তা এখানে দেখা যাবে।
             </p>
             <Link
               href="/services"
@@ -326,26 +324,6 @@ export default function RequestsPage() {
                                 <span>পার্কিং: {req.parkingInfo}</span>
                               </div>
                             )}
-                          </>
-) : req.serviceSlug === 'home-tutor' ? (
-                          <>
-                            <div className="flex items-center gap-2">
-                              <GraduationCap className="w-4 h-4 text-ink-400 shrink-0" />
-                              <span>
-                                বিষয়:{' '}
-                                {TUTOR_SUBJECTS.find((s) => s.id === req.serviceType)?.labelBn ||
-                                  req.serviceType ||
-                                  '—'}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <MapPin className="w-4 h-4 text-ink-400 shrink-0" />
-                              <span>{area?.nameBn || req.areaId}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Phone className="w-4 h-4 text-ink-400 shrink-0" />
-                              <span>যোগাযোগ: {req.contactName} ({req.contactPhone})</span>
-                            </div>
                           </>
                         ) : (
                           <>

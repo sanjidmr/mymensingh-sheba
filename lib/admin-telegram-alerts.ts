@@ -4,7 +4,6 @@ export type AdminTelegramAlertType =
   | 'tolet_listing_deleted'
   | 'blood_donor_reports'
   | 'listing_reports'
-  | 'tutor_reports'
   | 'staff_profile_reports'
   | 'community_post_reports'
   | 'contact_message'
@@ -18,7 +17,6 @@ export type AdminTelegramAlertType =
   | 'community_post'
   | 'service_listing'
   | 'tolet_profile'
-  | 'tutor_profile'
   | 'donor_profile'
   | 'critical_error'
   | 'admin_test';

@@ -2,7 +2,8 @@ import { notFound } from 'next/navigation';
 import ServiceListingForm from '@/components/admin/ServiceListingForm';
 import type { ServiceCategory } from '@/lib/catalog-types';
 
-const CATEGORIES: ServiceCategory[] = ['wifi', 'coaching'];
+type FormServiceCategory = Exclude<ServiceCategory, 'bus'>;
+const CATEGORIES: FormServiceCategory[] = ['wifi', 'coaching'];
 
 export function generateStaticParams() {
   return [{ "category": '__app_dynamic__' }];
@@ -14,6 +15,6 @@ export default async function NewServiceListingPage({
   params: Promise<{ category: string }>;
 }) {
   const { category } = await params;
-  if (!CATEGORIES.includes(category as ServiceCategory)) notFound();
-  return <ServiceListingForm category={category as ServiceCategory} />;
+  if (!CATEGORIES.includes(category as FormServiceCategory)) notFound();
+  return <ServiceListingForm category={category as FormServiceCategory} />;
 }

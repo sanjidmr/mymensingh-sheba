@@ -44,17 +44,17 @@ export async function sendContactMessage(
       fallbackEmail: null,
     };
   }
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-  if (authError || !user) {
-    return {
-      status: 'error',
-      errors: {},
-      formErrorBn: 'বার্তা পাঠাতে আগে লগইন করুন।',
-      fallbackEmail: null,
-    };
+  let userId: string | null = null;
+  try {
+    const { data, error } = await client.auth.getUser();
+    if (!error && data.user) {
+      userId = data.user.id;
+    }
+  } catch (error) {
+    console.warn(JSON.stringify({
+      event: 'contact.optional_session_verification_failed',
+      reason: error instanceof Error ? error.message : String(error),
+    }));
   }
 
   const errors = validateContactForm(values);
@@ -78,7 +78,7 @@ export async function sendContactMessage(
     // Safe: `subject` is non-empty because validation passed above.
     subject: values.subject as ContactSubject,
     message: values.message,
-    userId: user.id,
+    userId: userId ?? undefined,
   });
 
   if (!result.ok) {

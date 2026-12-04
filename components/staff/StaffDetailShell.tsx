@@ -1,8 +1,7 @@
 'use client';
 
 /**
- * StaffDetailShell — the client runtime behind `/kajer-bua/[id]`,
- * `/electrician/[id]` and `/plumber/[id]`.
+ * StaffDetailShell — the client runtime behind active staff detail routes.
  *
  * Why this exists
  * ---------------
@@ -14,8 +13,7 @@
  *      fetchStaffProfileById is on the client."
  *
  * which surfaced as a hard HTTP 500 on all three routes. The pages are now split
- * the same way the working `/home-tutor/[id]` page is split: the route file stays
- * a server component so `generateMetadata()` keeps running at build time, and all
+ * the route file stays a server component so `generateMetadata()` keeps running at build time, and all
  * fetching happens here, in the browser, after hydration.
  *
  * The hero markup is carried over verbatim from the three route files — same

@@ -42,6 +42,7 @@
 import { getVisitorId, hasPersistentVisitorId } from './tolet-tracking';
 import { safeStorage, safeUUID } from './safe';
 import { apiFetch } from './api-fetch';
+import { isAnalyticsEnabled } from './analytics/enabled';
 
 // Reuse the same visitor key the To-Let tracker writes, so the two systems
 // agree on who is a repeat visitor. `getVisitorId()` reads it.
@@ -64,9 +65,9 @@ export type CtaClickType =
 export type FormSubmitType =
   | 'service_request'
   | 'vehicle_request'
-  | 'tutor_request'
   | 'buy_sell_request'
   | 'home_moving_request'
+  | 'tutor_request'
   | 'staff_request'
   | 'contact_message';
 
@@ -110,7 +111,6 @@ export function shouldTrackPath(path: string): boolean {
 // ---------------------------------------------------------------------------
 
 const SERVICE_SLUGS = new Set([
-  'kajer-bua',
   'electrician',
   'plumber',
   'basha-paltano',
@@ -122,19 +122,14 @@ const DIRECTORY_ROOTS = new Set([
   'news',
   'jobs',
   'buy-sell',
-  'doctors',
-  'doctor',
   'ambulance',
   'police',
-  'fire-service',
-  'fireservice',
   'emergency-call',
   'blood-donor',
   'coaching',
   'wifi',
   'gari-auto-cng',
   'services',
-  'home-tutor',
   'home-moving',
   'how-it-works',
   'about',
@@ -169,7 +164,7 @@ export function classifyPath(path: string): {
     const category = first === 'buy-sell' ? 'buy_sell' : first === 'jobs' ? 'job' : 'news';
     return { routeKind: 'post', contentId: segments[1], category };
   }
-  if (['wifi', 'coaching', 'blood-donor', 'home-tutor'].includes(first)) {
+  if (['wifi', 'coaching', 'blood-donor'].includes(first)) {
     return {
       routeKind: 'directory',
       contentId: segments[1] ?? null,
@@ -246,25 +241,45 @@ interface EventPayload {
   ctaType?: CtaClickType | FormSubmitType | null;
 }
 
-function postAnalytics(path: string, body: Record<string, unknown>): Promise<Response> {
+const CLIENT_LOG_INTERVAL_MS = 60_000;
+const lastClientLogAt = new Map<string, number>();
+
+function logAnalyticsFailure(path: string, reason: string): void {
+  const now = Date.now();
+  if ((lastClientLogAt.get(path) ?? 0) > now - CLIENT_LOG_INTERVAL_MS) return;
+  lastClientLogAt.set(path, now);
+  console.warn('Analytics request failed.', { path, reason });
+}
+
+async function postAnalytics(
+  path: string,
+  body: Record<string, unknown>,
+  timeoutMs = 3_500
+): Promise<Response> {
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 3500);
-  return apiFetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    keepalive: true,
-    signal: controller.signal,
-    body: JSON.stringify(body),
-  }).finally(() => window.clearTimeout(timeoutId));
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await apiFetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      priority: 'low',
+      signal: controller.signal,
+      body: JSON.stringify(body),
+    });
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }
 
 async function writeEvent(payload: EventPayload): Promise<void> {
   if (typeof window === 'undefined') return;
+  if (!isAnalyticsEnabled()) return;
   if (!shouldTrackPath(payload.path)) return;
 
   try {
     const classified = classifyPath(payload.path);
-    await postAnalytics('/api/analytics/events', {
+    const response = await postAnalytics('/api/analytics/events', {
       eventId: randomEventId(),
       eventType: payload.eventType,
       path: payload.path,
@@ -278,8 +293,14 @@ async function writeEvent(payload: EventPayload): Promise<void> {
       identityPersistent: hasPersistentVisitorId(),
       sessionId: getSessionId(),
     });
-  } catch {
-    // Analytics are best-effort and must not interrupt the user experience.
+    if (!response.ok) {
+      logAnalyticsFailure('/api/analytics/events', `HTTP ${response.status}`);
+    }
+  } catch (error) {
+    logAnalyticsFailure(
+      '/api/analytics/events',
+      error instanceof Error ? error.message : String(error)
+    );
   }
 }
 
@@ -288,6 +309,8 @@ async function writeEvent(payload: EventPayload): Promise<void> {
 // ---------------------------------------------------------------------------
 
 let lastActiveVisitorAt = 0;
+let consecutiveHeartbeatFailures = 0;
+let heartbeatCircuitOpenUntil = 0;
 const profileViewsInMemory = new Set<string>();
 
 function randomEventId(): string {
@@ -343,16 +366,40 @@ export function trackProfileView(profileId: string, category: 'blood-donor'): vo
 
 /** Records a lightweight heartbeat for the opaque browser visitor id. */
 export function trackActiveVisitor(path: string): void {
-  if (typeof window === 'undefined' || !shouldTrackPath(path)) return;
+  if (
+    typeof window === 'undefined' ||
+    !isAnalyticsEnabled() ||
+    document.visibilityState !== 'visible' ||
+    !shouldTrackPath(path)
+  ) return;
   const now = Date.now();
-  if (now - lastActiveVisitorAt < 20_000) return;
+  if (now < heartbeatCircuitOpenUntil || now - lastActiveVisitorAt < 45_000) return;
   lastActiveVisitorAt = now;
 
   void postAnalytics('/api/analytics/active-visitors', {
     visitorId: getVisitorId(),
     identityPersistent: hasPersistentVisitorId(),
-  }).catch(() => {
-    // Keep the heartbeat throttle even when the endpoint is temporarily unavailable.
+  }, 3_000).then((response) => {
+    if (response.status === 202 || !response.ok) {
+      consecutiveHeartbeatFailures += 1;
+      logAnalyticsFailure('/api/analytics/active-visitors', `HTTP ${response.status}`);
+      if (consecutiveHeartbeatFailures >= 3) {
+        heartbeatCircuitOpenUntil = Date.now() + 5 * 60_000;
+        consecutiveHeartbeatFailures = 0;
+      }
+      return;
+    }
+    consecutiveHeartbeatFailures = 0;
+  }).catch((error: unknown) => {
+    consecutiveHeartbeatFailures += 1;
+    logAnalyticsFailure(
+      '/api/analytics/active-visitors',
+      error instanceof Error ? error.message : String(error)
+    );
+    if (consecutiveHeartbeatFailures >= 3) {
+      heartbeatCircuitOpenUntil = Date.now() + 5 * 60_000;
+      consecutiveHeartbeatFailures = 0;
+    }
   });
 }
 

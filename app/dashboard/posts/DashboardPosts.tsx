@@ -3,11 +3,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Archive, Eye, Loader2, Pencil, PlusCircle, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Archive, Eye, Loader2, MessageCircle, Pencil, PhoneCall, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import ProfileManager from '@/app/dashboard/profiles/ProfileManager';
 import {
   deleteCommunityPost,
   deleteCommunityPostDraft,
+  fetchMyContentEngagement,
   fetchMyPosts,
   loadCommunityPostDraft,
   setMyMarketplaceStatus,
@@ -95,6 +97,12 @@ export default function DashboardPosts() {
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [listings, setListings] = useState<ToletListing[]>([]);
   const [listingStats, setListingStats] = useState<Record<string, ToletListingStats>>({});
+  const [postViews, setPostViews] = useState<Record<string, number>>({});
+  const [postEngagement, setPostEngagement] = useState<Record<string, {
+    views: number;
+    callClicks: number;
+    whatsappClicks: number;
+  }>>({});
   const [analyticsError, setAnalyticsError] = useState('');
   const [draftRows, setDraftRows] = useState<DashboardRow[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
@@ -110,9 +118,10 @@ export default function DashboardPosts() {
     let active = true;
     (async () => {
       try {
-        const [userPosts, userListings, ...draftResults] = await Promise.all([
+        const [userPosts, userListings, engagement, ...draftResults] = await Promise.all([
           fetchMyPosts(true),
           fetchMyListings(user.id, true),
+          fetchMyContentEngagement(),
           ...DRAFT_KINDS.map((kind) => loadCommunityPostDraft(kind)),
         ]);
         if (!active) return;
@@ -131,6 +140,10 @@ export default function DashboardPosts() {
         });
         setPosts(userPosts.filter((post) => post.kind !== 'news'));
         setListings(userListings);
+        setPostViews(Object.fromEntries(
+          Object.entries(engagement.posts).map(([slug, stats]) => [slug, stats.views])
+        ));
+        setPostEngagement(engagement.posts);
         setDraftRows(drafts);
         setLoadError('');
         try {
@@ -164,8 +177,8 @@ export default function DashboardPosts() {
   }, [user]);
 
   const rows = useMemo(
-    () => mergeRows(posts, listings, undefined, undefined, draftRows, listingStats),
-    [posts, listings, draftRows, listingStats]
+    () => mergeRows(posts, listings, undefined, undefined, draftRows, listingStats, postViews),
+    [posts, listings, draftRows, listingStats, postViews]
   );
   const shown = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
@@ -299,23 +312,20 @@ export default function DashboardPosts() {
     }
   };
 
-  if (!user || loadedUserId !== user.id) {
+  if (!user) {
     return <div className="h-64 animate-pulse rounded-2xl bg-mist-100" aria-hidden="true" />;
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {loadedUserId !== user.id ? (
+        <div className="h-64 animate-pulse rounded-2xl bg-mist-100" aria-hidden="true" />
+      ) : (
+      <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-ink-900">আমার পোস্টসমূহ</h1>
-          <p className="mt-1 text-[12.5px] text-ink-500">আপনার সব ক্যাটাগরির {rows.length}টি পোস্ট ও প্রোফাইল।</p>
+          <h1 className="text-xl font-extrabold text-ink-900">আপনার পোস্টসমূহ</h1>
         </div>
-        <Link
-          href="/dashboard/new"
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-[13px] font-bold text-white hover:bg-brand-800 ${LIGHT_FOCUS}`}
-        >
-          <PlusCircle className="h-4 w-4" /> নতুন পোস্ট
-        </Link>
       </div>
 
       {draftCleanupKind && (
@@ -398,16 +408,8 @@ export default function DashboardPosts() {
             {rows.length ? 'এই অনুসন্ধানে কোনো পোস্ট পাওয়া যায়নি' : 'এখনো কোনো পোস্ট নেই'}
           </p>
           <p className="mx-auto mt-1 max-w-xs text-[12px] text-ink-500">
-            {rows.length ? 'ক্যাটাগরি বা অবস্থা বদলে আবার চেষ্টা করুন।' : 'নতুন পোস্ট তৈরি করলে এখানে দেখা যাবে।'}
+            {rows.length ? 'ক্যাটাগরি বা অবস্থা বদলে আবার চেষ্টা করুন।' : 'আপনার তৈরি করা পোস্ট এখানে দেখা যাবে।'}
           </p>
-          {!rows.length && (
-            <Link
-              href="/dashboard/new"
-              className={`mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-brand-700 px-5 text-[13px] font-bold text-white ${LIGHT_FOCUS}`}
-            >
-              <PlusCircle className="h-4 w-4" /> নতুন পোস্ট করুন
-            </Link>
-          )}
         </div>
       ) : (
         <ul className="space-y-2.5">
@@ -430,11 +432,24 @@ export default function DashboardPosts() {
                     {row.title}
                   </h2>
                   <p className="mt-1 text-[11px] text-ink-500">তৈরি: {displayDate(row.date)}</p>
-                  {row.source === 'tolet' && row.analytics && (
-                    <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
-                      দেখা {row.analytics.views} · যোগাযোগের বাটন {row.analytics.contactClicks} ·
-                      পছন্দ {row.analytics.favorites}
+                  {typeof row.postViews === 'number' && (
+                    <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-ink-500">
+                      <Eye className="h-3 w-3" aria-hidden="true" />
+                      {row.postViews.toLocaleString('bn-BD')} ভিউ
                     </p>
+                  )}
+                  {row.post && (row.post.kind === 'job' || row.post.kind === 'buy_sell') && postEngagement[row.post.slug] && (
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-500">
+                      <span className="inline-flex items-center gap-1"><PhoneCall className="h-3 w-3" aria-hidden="true" />{postEngagement[row.post.slug].callClicks.toLocaleString('bn-BD')} কল</span>
+                      <span className="inline-flex items-center gap-1"><MessageCircle className="h-3 w-3" aria-hidden="true" />{postEngagement[row.post.slug].whatsappClicks.toLocaleString('bn-BD')} WhatsApp</span>
+                    </div>
+                  )}
+                  {row.source === 'tolet' && row.analytics && (
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-500">
+                      <span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" aria-hidden="true" />{row.analytics.views.toLocaleString('bn-BD')} ভিউ</span>
+                      <span className="inline-flex items-center gap-1"><PhoneCall className="h-3 w-3" aria-hidden="true" />{row.analytics.callClicks.toLocaleString('bn-BD')} কল</span>
+                      <span className="inline-flex items-center gap-1"><MessageCircle className="h-3 w-3" aria-hidden="true" />{row.analytics.whatsappClicks.toLocaleString('bn-BD')} WhatsApp</span>
+                    </div>
                   )}
                   {row.rejectionReason && (
                     <p className="mt-1 rounded-lg bg-red-50 px-2 py-1.5 text-[11.5px] leading-relaxed text-red-800">
@@ -554,6 +569,9 @@ export default function DashboardPosts() {
           ))}
         </ul>
       )}
+      </div>
+      )}
+      <ProfileManager embedded />
     </div>
   );
 }

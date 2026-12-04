@@ -519,12 +519,10 @@ export const CTA_TYPE_LABELS: Record<string, string> = {
   call: '“কল করুন” বাটন',
   whatsapp: 'WhatsApp বাটন',
   contact_request: 'যোগাযোগের অনুরোধ',
-  tutor_contact: 'শিক্ষক নিতে চাই',
   apply: 'আবেদন',
   other: 'অন্যান্য বাটন',
   service_request: 'সেবা অনুরোধ (নিশ্চিত)',
   vehicle_request: 'যানবাহন অনুরোধ (নিশ্চিত)',
-  tutor_request: 'গৃহশিক্ষক অনুরোধ (নিশ্চিত)',
   buy_sell_request: 'কেনাবেচা অনুরোধ (নিশ্চিত)',
   home_moving_request: 'বাসা পাল্টানোর অনুরোধ (নিশ্চিত)',
   staff_request: 'কর্মীর অনুরোধ (নিশ্চিত)',
@@ -532,12 +530,10 @@ export const CTA_TYPE_LABELS: Record<string, string> = {
 };
 
 export const SERVICE_LABELS: Record<string, string> = {
-  'kajer-bua': 'কাজের বুয়া',
   electrician: 'ইলেকট্রিশিয়ান',
   plumber: 'প্লাম্বার',
   'basha-paltano': 'বাসা পাল্টানো',
   'ac-fridge': 'এসি ও ফ্রিজ',
-  'home-tutor': 'গৃহশিক্ষক',
   'home-moving': 'বাসা পাল্টানো',
   news: 'সংবাদ',
   job: 'চাকরি',

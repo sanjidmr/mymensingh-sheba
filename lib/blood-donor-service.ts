@@ -158,17 +158,31 @@ function filterDemoDonors(filters?: PublicDonorFilters): BloodDonorProfile[] {
   });
 }
 
-export async function fetchPublishedDonors(filters?: PublicDonorFilters): Promise<BloodDonorProfile[]> {
+export async function fetchPublishedDonors(
+  filters?: PublicDonorFilters,
+  options: { throwOnError?: boolean } = {}
+): Promise<BloodDonorProfile[]> {
   if (!isSupabaseConfigured) return filterDemoDonors(filters);
   const client = createClient();
-  if (!client) return [];
+  if (!client) {
+    const error = new Error('Supabase ক্লায়েন্ট তৈরি করা যায়নি; রক্তদাতাদের তালিকা লোড করা যায়নি।');
+    if (options.throwOnError) throw error;
+    console.error('Published blood-donor directory could not be loaded.', error);
+    return [];
+  }
   const { data, error } = await client.rpc('fn_public_donor_directory', {
     p_blood_group: filters?.bloodGroup && filters.bloodGroup !== 'all' ? filters.bloodGroup : null,
     p_area_id: filters?.areaId || null,
     p_available_only: Boolean(filters?.isAvailableNow),
   });
-  // A query error or an empty approval list is an honest empty state, never demo rows.
-  if (error) return [];
+  // Never mix sample rows into a configured live directory.
+  if (error) {
+    console.error('Published blood-donor directory could not be loaded.', error);
+    if (options.throwOnError) {
+      throw new Error('রক্তদাতাদের তালিকা লোড করা যায়নি। আবার চেষ্টা করুন।');
+    }
+    return [];
+  }
   return ((data as Record<string, unknown>[]) || []).map((row) => mapDonorRow(row));
 }
 

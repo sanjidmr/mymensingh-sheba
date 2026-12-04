@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import ProfileManager from './ProfileManager';
+import { redirect } from 'next/navigation';
 
 export const metadata: Metadata = {
-  title: 'সেবা প্রোফাইল — ময়মনসিংহ শেবা',
+  title: 'আমার পোস্ট — ময়মনসিংহ শেবা',
   robots: { index: false, follow: false },
 };
 
 export default function ProfileManagementPage() {
-  return <ProfileManager />;
+  redirect('/dashboard/posts');
 }

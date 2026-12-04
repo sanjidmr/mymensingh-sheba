@@ -9,11 +9,16 @@ import {
   Facebook,
   MessagesSquare,
 } from 'lucide-react';
-import { SITE_CONTACT, CONTACT_FORM_ANCHOR } from '@/lib/site-contact';
+import {
+  SITE_CONTACT,
+  CONTACT_FORM_ANCHOR,
+  PUBLIC_PHONE,
+  PUBLIC_PHONE_TEL,
+  PUBLIC_WHATSAPP_URL,
+} from '@/lib/site-contact';
 import type { mergeSiteContact } from '@/lib/site-content';
 import { LIGHT_FOCUS } from '@/components/about/AboutSectionBits';
 import { useAuth } from '@/lib/auth-context';
-import { PUBLIC_PHONE, PUBLIC_PHONE_TEL } from '@/lib/site-contact';
 
 type ChannelState = 'ready' | 'pending';
 
@@ -50,16 +55,6 @@ export default function ContactChannels({
   const { user, isLoading } = useAuth();
   const messenger = contact.socials.find((s) => s.icon === 'messenger');
   const facebook = contact.socials.find((s) => s.icon === 'facebook');
-  const phoneDigits = contact.phone?.replace(/\D/g, '') ?? '';
-  const whatsappDigits = phoneDigits.startsWith('00')
-    ? phoneDigits.slice(2)
-    : phoneDigits.startsWith('0')
-      ? `88${phoneDigits}`
-      : phoneDigits;
-  const whatsappHref = whatsappDigits.length >= 8 && whatsappDigits.length <= 15
-    ? `https://wa.me/${whatsappDigits}`
-    : undefined;
-
   if (isLoading || !user) {
     return (
       <div className="rounded-2xl border border-brand-100 bg-white p-5 sm:p-6">
@@ -70,11 +65,13 @@ export default function ContactChannels({
           ফোন, চ্যাট বা বার্তা পাঠাতে লগইন করুন। জরুরি সেবার নম্বরগুলো আলাদা জরুরি সেবা পাতায় পাবেন।
         </p>
         <a
-          href={`tel:${PUBLIC_PHONE_TEL}`}
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 text-sm font-bold text-brand-800"
+          href={PUBLIC_WHATSAPP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 text-sm font-bold text-ink-900"
         >
-          <Phone className="h-4 w-4" aria-hidden="true" />
-          {PUBLIC_PHONE}
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          হোয়াটসঅ্যাপে মেসেজ দিন
         </a>
         {!isLoading && (
           <Link
@@ -105,10 +102,10 @@ export default function ContactChannels({
       icon: MessageCircle,
       title: 'WhatsApp',
       description: 'ফোন নম্বর দিয়ে WhatsApp-এ সরাসরি বার্তা পাঠান।',
-      state: whatsappHref ? 'ready' : 'pending',
+      state: 'ready',
       detail: contact.phone ?? SITE_CONTACT.phonePendingBn,
-      actionLabel: whatsappHref ? 'WhatsApp খুলুন' : 'বার্তা লিখুন',
-      href: whatsappHref,
+      actionLabel: 'হোয়াটসঅ্যাপে মেসেজ দিন',
+      href: PUBLIC_WHATSAPP_URL,
       fallbackHref: `#${CONTACT_FORM_ANCHOR}`,
     },
     {

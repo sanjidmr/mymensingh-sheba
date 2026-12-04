@@ -10,9 +10,12 @@ const INVALID_SESSION_CODES = new Set([
 export function isConfirmedInvalidSessionError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
 
-  const candidate = error as { status?: unknown; code?: unknown };
+  const candidate = error as { status?: unknown; code?: unknown; message?: unknown };
   return (
     candidate.status === 401 ||
+    (candidate.status === 400 &&
+      typeof candidate.message === 'string' &&
+      /^auth session missing!?$/i.test(candidate.message.trim())) ||
     (typeof candidate.code === 'string' && INVALID_SESSION_CODES.has(candidate.code))
   );
 }

@@ -3,18 +3,18 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ExternalLink, Loader2, X } from 'lucide-react';
+import { Check, ExternalLink, Loader2, Trash2, X } from 'lucide-react';
 import {
   moderateDirectoryReview,
   moderateSiteReview,
-  moderateToletProfile,
   moderateTutorReview,
+  moderateToletProfile,
 } from '@/app/admin/actions/approvals';
+import { moderateTutorProfile } from '@/app/admin/actions/tutors';
 import { updateDonorProfile } from '@/app/admin/actions/donor-profiles';
 import { setPostStatus } from '@/app/admin/actions/posts';
 import { moderateAdminServiceListing } from '@/app/admin/actions/service-listings';
-import { moderateToletListing } from '@/app/admin/actions/tolet';
-import { moderateTutorProfile } from '@/app/admin/actions/tutors';
+import { deleteAdminToletListing, moderateToletListing } from '@/app/admin/actions/tolet';
 import type { ActionResult } from '@/lib/admin/actions';
 import type { AdminApprovalKind, AdminApprovalRow } from '@/lib/admin/queries';
 import { useToast } from '@/components/admin/ToastProvider';
@@ -22,12 +22,12 @@ import { useToast } from '@/components/admin/ToastProvider';
 const KIND_LABEL: Record<AdminApprovalKind, string> = {
   post: 'কমিউনিটি পোস্ট',
   tolet_listing: 'বাসা ভাড়া বিজ্ঞাপন',
-  tutor_profile: 'গৃহ শিক্ষক প্রোফাইল',
   donor_profile: 'রক্তদাতা প্রোফাইল',
+  tutor_profile: 'গৃহশিক্ষক প্রোফাইল',
+  tutor_review: 'গৃহশিক্ষক রিভিউ',
   service_listing: 'সার্ভিস তালিকা',
   tolet_profile: 'বাসা মালিক প্রোফাইল',
   site_review: 'সাইট রিভিউ',
-  tutor_review: 'টিউটর রিভিউ',
   directory_review: 'সার্ভিস রিভিউ',
 };
 
@@ -43,29 +43,29 @@ const SERVICE_LABEL: Record<string, string> = {
   mess: 'মেস',
   hostel: 'হোস্টেল',
   seat: 'সিট',
-  home_tutor: 'গৃহশিক্ষক',
   blood_donor: 'রক্তদাতা',
   tolet_owner: 'বাসা মালিক',
   wifi: 'WiFi',
   coaching: 'কোচিং',
+  'home-tutor': 'গৃহশিক্ষক',
 };
 
 function detailHref(row: AdminApprovalRow): string {
   switch (row.approval_kind) {
     case 'post': return `/admin/posts/${row.id}`;
     case 'tolet_listing': return `/admin/tolet/${row.id}`;
-    case 'tutor_profile': return `/admin/verifications/${row.id}`;
+      case 'tutor_profile': return `/admin/verifications/${row.id}`;
+      case 'tutor_review': return '/admin/approvals';
     case 'donor_profile': return `/admin/blood/donors/${row.id}`;
     case 'tolet_profile': return row.owner_id ? `/admin/users/${row.owner_id}` : '/admin/users';
     case 'service_listing': return `/admin/directories/${row.service_key}?search=${encodeURIComponent(row.id)}`;
     case 'site_review': return `/admin/site-reviews?reviewId=${encodeURIComponent(row.id)}`;
-    case 'tutor_review': return `/admin/reviews?reviewId=${encodeURIComponent(row.id)}`;
     case 'directory_review': return `/admin/directories/${row.service_key}?reviewId=${encodeURIComponent(row.id)}`;
   }
 }
 
 function needsRejectionReason(kind: AdminApprovalKind): boolean {
-  return !['site_review', 'tutor_review', 'directory_review'].includes(kind);
+  return !['site_review', 'directory_review', 'tutor_review'].includes(kind);
 }
 
 export default function ApprovalManagement({ rows: initialRows }: { rows: AdminApprovalRow[] }) {
@@ -94,14 +94,21 @@ export default function ApprovalManagement({ rows: initialRows }: { rows: AdminA
             decision: decision === 'rejected' ? 'reject' : undefined,
           });
           break;
-        case 'tutor_profile':
-          result = await moderateTutorProfile({ id: row.id, status: decision, reason: rejectionReason });
-          break;
         case 'donor_profile':
           result = await updateDonorProfile(row.id, {
             status: decision,
             rejectionReason: decision === 'rejected' ? rejectionReason : undefined,
           });
+          break;
+        case 'tutor_profile':
+          result = await moderateTutorProfile({
+            id: row.id,
+            status: decision,
+            reason: rejectionReason,
+          });
+          break;
+        case 'tutor_review':
+          result = await moderateTutorReview(row.id, decision);
           break;
         case 'service_listing':
           result = await moderateAdminServiceListing(row.id, decision, rejectionReason);
@@ -111,9 +118,6 @@ export default function ApprovalManagement({ rows: initialRows }: { rows: AdminA
           break;
         case 'site_review':
           result = await moderateSiteReview(row.id, decision);
-          break;
-        case 'tutor_review':
-          result = await moderateTutorReview(row.id, decision);
           break;
         case 'directory_review':
           result = await moderateDirectoryReview(row.id, decision);
@@ -147,6 +151,26 @@ export default function ApprovalManagement({ rows: initialRows }: { rows: AdminA
       return;
     }
     await moderate(rejecting, 'rejected', reason.trim());
+  };
+
+  const deleteToletListing = async (row: AdminApprovalRow) => {
+    if (!window.confirm(`“${row.title}” বাসা ভাড়া বিজ্ঞাপনটি স্থায়ীভাবে মুছবেন?`)) return;
+    setBusyId(row.id);
+    setError('');
+    try {
+      const result = await deleteAdminToletListing(row.id);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setRows((current) => current.filter((item) => item.id !== row.id || item.approval_kind !== row.approval_kind));
+      notify('success', result.message || 'বিজ্ঞাপনটি মুছে ফেলা হয়েছে।');
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'বিজ্ঞাপনটি মুছে ফেলা যায়নি।');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -197,6 +221,16 @@ export default function ApprovalManagement({ rows: initialRows }: { rows: AdminA
                 >
                   <X className="h-4 w-4" aria-hidden="true" /> প্রত্যাখ্যান
                 </button>
+                {row.approval_kind === 'tolet_listing' && (
+                  <button
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() => void deleteToletListing(row)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 text-xs font-semibold text-rose-700 disabled:opacity-60"
+                  >
+                    {busyId === row.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />} মুছুন
+                  </button>
+                )}
               </div>
             </div>
           </li>

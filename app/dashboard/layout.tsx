@@ -6,15 +6,25 @@ import { useAuth } from '@/lib/auth-context';
 import { ADMIN_HOME } from '@/lib/auth-routes';
 import AccountShell from '@/components/account/AccountShell';
 import SplashScreen from '@/components/site/SplashScreen';
+import AuthVerificationRetry from '@/components/auth/AuthVerificationRetry';
+import { isOnboardingComplete } from '@/lib/onboarding';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, authRestoreError } = useAuth();
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || authRestoreError) return;
     if (!user) {
       router.replace(`/login?redirect=${encodeURIComponent('/dashboard')}`);
+      return;
+    }
+    if (
+      user.role !== 'admin' &&
+      user.role !== 'news_editor' &&
+      !isOnboardingComplete(user)
+    ) {
+      router.replace('/onboarding');
       return;
     }
     // A verified admin or news editor belongs in their own area, never in the
@@ -25,9 +35,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (user.role === 'news_editor') {
       router.replace('/news/editor');
     }
-  }, [isLoading, user, router]);
+  }, [authRestoreError, isLoading, user, router]);
 
-  if (isLoading || !user || user.role === 'admin' || user.role === 'news_editor') {
+  if (authRestoreError) {
+    return <AuthVerificationRetry />;
+  }
+  if (
+    isLoading ||
+    !user ||
+    user.role === 'admin' ||
+    user.role === 'news_editor' ||
+    !isOnboardingComplete(user)
+  ) {
     return <SplashScreen />;
   }
 

@@ -43,13 +43,18 @@ export default function AuthCallbackContent() {
           .maybeSingle()
           .abortSignal(controller.signal);
 
-        if (profileError || !profile || (profile.status ?? 'active') !== 'active') {
+        if (profileError) {
           if (isAbortError(profileError)) return;
           if (isTimeoutError(profileError)) {
             if (active) setError(REQUEST_TIMEOUT_MESSAGE);
             return;
           }
           console.error('Auth callback profile verification failed:', profileError ?? 'Profile unavailable');
+          if (active) setError('অ্যাকাউন্ট যাচাই হয়েছে, তবে প্রোফাইল তথ্য এখন লোড করা যাচ্ছে না। সংযোগ ঠিক হলে আবার চেষ্টা করুন।');
+          return;
+        }
+        if (!profile || (profile.status ?? 'active') !== 'active') {
+          console.error('Auth callback profile verification failed: Profile unavailable or inactive');
           const { error: signOutError } = await supabase.auth.signOut();
           if (signOutError) console.error('Auth callback session cleanup failed:', signOutError);
           if (active) setError('আপনার অ্যাকাউন্ট যাচাই করা যায়নি। সহায়তার জন্য যোগাযোগ করুন।');

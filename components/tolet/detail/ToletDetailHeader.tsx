@@ -101,13 +101,17 @@ export function ToletDetailHeader({
             {listing.title}
           </h1>
 
-          <div className="mt-2 flex min-w-0 items-start gap-1.5 text-[12px] leading-relaxed text-ink-600 sm:text-sm">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
-            <p className="min-w-0">
-              <span className="font-semibold text-ink-800">{listing.specificAddress}</span>
-              {area?.nameBn && <span className="text-ink-500"> · {area.nameBn}, ময়মনসিংহ</span>}
+          {(area?.nameBn || listing.areaId) && (
+            <p className="mt-2.5 flex min-w-0 items-start gap-1.5 text-base font-extrabold leading-snug text-brand-800 sm:text-lg">
+              <MapPin className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{area?.nameBn || listing.areaId}</span>
             </p>
-          </div>
+          )}
+          {listing.specificAddress && (
+            <p className="mt-1 pl-6 text-[13px] leading-relaxed text-ink-600 sm:text-sm">
+              {listing.specificAddress}
+            </p>
+          )}
         </div>
 
         {/* Share: hidden on the smallest screens to keep the title block

@@ -1,4 +1,6 @@
 import { fetchVehicleRequests, parseListParams } from '@/lib/admin/queries';
+import Link from 'next/link';
+import { FilePlus2 } from 'lucide-react';
 import { getAllMCCAreas } from '@/lib/locations';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { AdminTable, type AdminColumn } from '@/components/admin/AdminTable';
@@ -119,6 +121,19 @@ const columns: AdminColumn<AdminVehicleRequestRow>[] = [
     header: '',
     headerClassName: 'w-1',
     render: (row) => <VehicleRequestActions request={row} />,
+  },
+  {
+    key: 'receipt',
+    header: 'পেমেন্ট রসিদ',
+    render: (row) => (
+      <Link
+        href={`/admin/receipts/new?sourceType=vehicle_request&sourceId=${encodeURIComponent(row.id)}`}
+        className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-800/20 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+      >
+        <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+        রসিদ তৈরি করুন
+      </Link>
+    ),
   },
 ];
 

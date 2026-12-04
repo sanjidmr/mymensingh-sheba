@@ -1,20 +1,19 @@
 import { createClient } from '@supabase/supabase-js';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
-import { fetchWithTimeout } from './fetch-with-timeout';
+import { fetchWithTimeout, isAbortError } from './fetch-with-timeout';
+
+const HERO_SLIDES_TIMEOUT_MS = 45_000;
 
 /**
  * Public read of the hero carousel.
  *
  * The homepage hero used to be a hardcoded array of four images. It is now
  * backed by the `hero_slides` table so the admin panel can reorder, replace and
- * disable slides — but the hardcoded array remains as the fallback, because a
- * homepage that shows a broken image when the database is unreachable is worse
- * than a homepage that ignores the admin's changes.
+ * disable slides. The hardcoded array remains for an empty table or an
+ * unconfigured preview; a failed configured lookup is surfaced instead.
  *
- * Returns `null` when the table is empty or Supabase is unconfigured. The
- * caller treats that as "use the built-in slides", which is the correct
- * behaviour for a fresh install and for a preview without a database.
+ * Returns `null` when the table is empty or Supabase is unconfigured.
  */
 export interface PublicHeroSlide {
   image: string;
@@ -34,7 +33,9 @@ const readPublicHeroSlides = unstable_cache(async (): Promise<PublicHeroSlide[] 
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
-    global: { fetch: fetchWithTimeout },
+    global: {
+      fetch: (input, init) => fetchWithTimeout(input, init, HERO_SLIDES_TIMEOUT_MS + 5_000),
+    },
   });
 
   try {
@@ -45,7 +46,8 @@ const readPublicHeroSlides = unstable_cache(async (): Promise<PublicHeroSlide[] 
       .order('sort_order', { ascending: true })
       .limit(20);
 
-    if (error || !Array.isArray(data) || data.length === 0) return null;
+    if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) return null;
 
     return data.map((row) => ({
       image: row.image_url,
@@ -54,8 +56,16 @@ const readPublicHeroSlides = unstable_cache(async (): Promise<PublicHeroSlide[] 
       subtitle: row.subtitle_bn ?? '',
       description: row.description_bn ?? '',
     }));
-  } catch {
-    return null;
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'hero_slides.lookup_failed',
+      reason: isAbortError(error)
+        ? 'timeout'
+        : error instanceof Error
+          ? error.message
+          : String(error),
+    }));
+    throw error;
   }
 }, ['public-hero-slides-v1'], { revalidate: 120, tags: ['hero-slides'] });
 

@@ -8,6 +8,9 @@ const ui = CATEGORY_UI.vehicle;
 
 type Params = { params: Promise<{ slug: string }> };
 
+export const dynamicParams = true;
+export const revalidate = 300;
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   return {

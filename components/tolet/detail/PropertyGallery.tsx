@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, Heart, Images, X } from 'lucide-react';
 import type { ToletListing } from '@/lib/tolet-types';
+import { getSupabaseImageUrl } from '@/lib/supabase-image';
 import { cn } from '@/lib/utils';
 
 /**
@@ -35,6 +36,7 @@ export function PropertyGallery({ listing, isFavorite, onToggleFavorite }: Prope
   const photos = useMemoListPhotos(listing.photos);
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState<Record<number, boolean>>({});
+  const [loadedPhotos, setLoadedPhotos] = useState<Record<string, boolean>>({});
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
@@ -94,6 +96,9 @@ export function PropertyGallery({ listing, isFavorite, onToggleFavorite }: Prope
   // and risk a flash of an empty frame.
   const activeIndex = Math.min(index, photos.length - 1);
   const currentFailed = failed[activeIndex];
+  const previousIndex = (activeIndex - 1 + photos.length) % photos.length;
+  const nextIndex = (activeIndex + 1) % photos.length;
+  const neighborIndexes = [...new Set([previousIndex, nextIndex])];
 
   return (
     <>
@@ -117,33 +122,65 @@ export function PropertyGallery({ listing, isFavorite, onToggleFavorite }: Prope
           {currentFailed ? (
             <PhotoFallback label={listing.title} />
           ) : (
-            <Image
-              key={photos[activeIndex]}
-              src={photos[activeIndex]}
-              alt={`${listing.title} — ছবি ${activeIndex + 1}`}
-              fill
-              // The hero is the page's LCP element, and it is the one image that
-              // must not be lazy.
-              //
-              // `priority` is set because it is Next's documented way to say
-              // "this is the LCP image" (and it keeps the dev-mode LCP warning
-              // quiet), but on its own it is not enough here: it emits its
-              // preload <link> during SSR, and this hero does not exist during
-              // SSR — it only appears after hydration plus a client-side fetch,
-              // so no preload can be present in the initial HTML.
-              //
-              // The plain HTML hints are what actually do the work, because the
-              // browser applies them to the element whenever it appears. Every
-              // other photo stays lazy.
-              priority={activeIndex === 0}
-              loading={activeIndex === 0 ? 'eager' : 'lazy'}
-              fetchPriority={activeIndex === 0 ? 'high' : 'auto'}
-              decoding="async"
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 66vw, 620px"
-              className="animate-[mms-fade-in_150ms_ease-out] bg-white object-contain"
-              referrerPolicy="no-referrer"
-              onError={() => setFailed((prev) => ({ ...prev, [activeIndex]: true }))}
-            />
+            <>
+              {!loadedPhotos[photos[activeIndex]] && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 animate-pulse bg-mist-200 motion-reduce:animate-none"
+                />
+              )}
+              <Image
+                key={photos[activeIndex]}
+                src={getSupabaseImageUrl(photos[activeIndex], 1600, 88)}
+                alt={`${listing.title} — ছবি ${activeIndex + 1}`}
+                fill
+                priority={activeIndex === 0}
+                loading={activeIndex === 0 ? 'eager' : 'lazy'}
+                fetchPriority={activeIndex === 0 ? 'high' : 'auto'}
+                decoding="async"
+                quality={85}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 66vw, 620px"
+                className="animate-[mms-fade-in_150ms_ease-out] bg-white object-contain"
+                referrerPolicy="no-referrer"
+                onLoad={() =>
+                  setLoadedPhotos((previous) => ({
+                    ...previous,
+                    [photos[activeIndex]]: true,
+                  }))
+                }
+                onError={() => setFailed((prev) => ({ ...prev, [activeIndex]: true }))}
+              />
+              {photos.length > 1 && (
+                <div className="pointer-events-none absolute inset-0 opacity-0" aria-hidden="true">
+                  {neighborIndexes.map((photoIndex) =>
+                    failed[photoIndex] ? null : (
+                      <Image
+                        key={`${photos[photoIndex]}-prefetch`}
+                        src={getSupabaseImageUrl(photos[photoIndex], 1600, 88)}
+                        alt=""
+                        fill
+                        loading="eager"
+                        fetchPriority="low"
+                        decoding="async"
+                        quality={85}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 66vw, 620px"
+                        className="object-contain"
+                        referrerPolicy="no-referrer"
+                        onLoad={() =>
+                          setLoadedPhotos((previous) => ({
+                            ...previous,
+                            [photos[photoIndex]]: true,
+                          }))
+                        }
+                        onError={() =>
+                          setFailed((previous) => ({ ...previous, [photoIndex]: true }))
+                        }
+                      />
+                    )
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -245,7 +282,7 @@ export function PropertyGallery({ listing, isFavorite, onToggleFavorite }: Prope
                 </span>
               ) : (
                 <Image
-                  src={photo}
+                  src={getSupabaseImageUrl(photo, 160, 80, 'cover')}
                   alt=""
                   fill
                   sizes="80px"
@@ -363,7 +400,7 @@ function GalleryLightbox({
       <div className="relative min-h-0 flex-1">
         <Image
           key={photos[index]}
-          src={photos[index]}
+          src={getSupabaseImageUrl(photos[index], 1920, 90)}
           alt={`${title} — ছবি ${index + 1}`}
           fill
           sizes="100vw"

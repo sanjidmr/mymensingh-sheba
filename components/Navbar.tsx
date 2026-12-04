@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, Plus, UserRound, X, FilePlus2 } from 'lucide-react';
+import { Search, Plus, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import MymensinghLiveBar from '@/components/MymensinghLiveBar';
 import NotificationBell from '@/components/account/NotificationBell';
@@ -12,62 +12,18 @@ import { ListingMedia } from '@/components/catalog/CatalogCards';
 import { SITE_NAV_LINKS } from '@/lib/site-navigation';
 
 function PostMenuButton({ compact = false }: { compact?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const menuId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [open]);
-
   return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-controls={menuId}
-        onClick={() => setOpen((current) => !current)}
-        className={
-          compact
-            ? 'inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-accent-400 px-2.5 text-[11px] font-extrabold text-brand-950 shadow-sm transition-colors hover:bg-accent-500'
-            : 'inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-accent-400 px-2.5 text-xs font-bold text-brand-900 transition-colors hover:bg-accent-500 xl:min-h-10 xl:gap-2 xl:px-4 xl:text-sm'
-        }
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        পোস্ট করুন
-      </button>
-      {open && (
-        <div
-          id={menuId}
-          role="group"
-          aria-label="পোস্ট বা প্রোফাইল তৈরি"
-          className="absolute right-0 top-full z-[70] mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-brand-100 bg-white p-2 shadow-xl"
-        >
-          <p className="px-3 py-2 text-xs font-bold text-ink-500">কী করতে চান?</p>
-          <Link
-            href="/dashboard/new"
-            onClick={() => setOpen(false)}
-            className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-ink-800 transition-colors hover:bg-brand-50"
-          >
-            <FilePlus2 className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
-            পোস্ট করুন
-          </Link>
-          <Link
-            href="/dashboard/profiles"
-            onClick={() => setOpen(false)}
-            className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-ink-800 transition-colors hover:bg-brand-50"
-          >
-            <UserRound className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
-            সেবা প্রোফাইল খুলুন
-          </Link>
-        </div>
-      )}
-    </div>
+    <Link
+      href="/dashboard/new"
+      className={
+        compact
+          ? 'inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-accent-400 px-2.5 text-[11px] font-extrabold text-brand-950 shadow-sm transition-colors hover:bg-accent-500'
+          : 'inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-accent-400 px-2.5 text-xs font-bold text-brand-900 transition-colors hover:bg-accent-500 xl:min-h-10 xl:gap-2 xl:px-4 xl:text-sm'
+      }
+    >
+      <Plus className="h-4 w-4" aria-hidden="true" />
+      পোস্ট করুন
+    </Link>
   );
 }
 
@@ -96,21 +52,12 @@ export default function Navbar({ hideOnScroll = false }: { hideOnScroll?: boolea
     bloodDonorProfile,
     isAdmin,
     isLoading: authLoading,
-    authRestoreError,
   } = useAuth();
 
   // The homepage navbar is transparent at the top and adapts to a soft cream
   // blur after scrolling so content never collides with the links.
   const onHome = pathname === '/';
-  const showInfoBar = new Set([
-    '/',
-    '/services',
-    '/posts',
-    '/how-it-works',
-    '/about',
-    '/mymensingh',
-    '/contact',
-  ]).has(pathname);
+  const showUtilityBar = ['/','/about','/contact','/how-it-works','/mymensingh'].includes(pathname);
   useEffect(() => {
     const onScroll = () => {
       const currentY = window.scrollY;
@@ -162,7 +109,7 @@ export default function Navbar({ hideOnScroll = false }: { hideOnScroll?: boolea
 
   return (
     <>
-      {showInfoBar && <MymensinghLiveBar />}
+      {showUtilityBar && <MymensinghLiveBar />}
       <header
         className={`sticky top-[env(safe-area-inset-top)] z-50 ${
           hideOnScroll
@@ -265,14 +212,6 @@ export default function Navbar({ hideOnScroll = false }: { hideOnScroll?: boolea
                 aria-hidden="true"
                 className="h-10 w-32 animate-pulse rounded-xl bg-brand-100/60 motion-reduce:animate-none xl:h-11 xl:w-[260px]"
               />
-            ) : authRestoreError ? (
-              <Link
-                href="/login"
-                title={authRestoreError}
-                className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900"
-              >
-                সেশন যাচাই
-              </Link>
             ) : (
               <>
                 <Link
@@ -318,14 +257,6 @@ export default function Navbar({ hideOnScroll = false }: { hideOnScroll?: boolea
               </Link>
             ) : authLoading ? (
               <span aria-hidden="true" className="h-10 w-20 animate-pulse rounded-lg bg-brand-100/60" />
-            ) : authRestoreError ? (
-              <Link
-                href="/login"
-                title={authRestoreError}
-                className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900"
-              >
-                সেশন যাচাই
-              </Link>
             ) : (
               <div className="flex items-center gap-1.5">
                 <Link

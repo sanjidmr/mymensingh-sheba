@@ -1,7 +1,7 @@
 'use client';
 import React, { useRef, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { Camera, Home, GraduationCap, Heart, Lock, LogOut, CheckCircle2, ShieldCheck, Bookmark, Bell, MessageCircle, CircleAlert, FileText } from 'lucide-react';
+import { Camera, Home, Heart, Lock, LogOut, CheckCircle2, ShieldCheck, Bookmark, Bell, MessageCircle, CircleAlert, FileText } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { getAreaById } from '@/lib/locations';
 import LocationSelectInput from '@/components/LocationSelectInput';
@@ -12,9 +12,9 @@ const inputCls = 'w-full min-h-[48px] rounded-xl border border-brand-200 bg-whit
 const labelCls = 'mb-1.5 block text-[12px] font-bold text-ink-900';
 
 export default function DashboardProfile() {
-  const { user, toletProfile, homeTutorProfile, bloodDonorProfile } = useAuth();
+  const { user, toletProfile, bloodDonorProfile } = useAuth();
   const completion = useMemo(() => {
-    if (!user) return { completed: 0, total: 10, percent: 0 };
+    if (!user) return { completed: 0,     total: 9, percent: 0 };
     const checks = [
       Boolean(user.fullName),
       Boolean(user.phone),
@@ -24,7 +24,6 @@ export default function DashboardProfile() {
       Boolean(user.emergencyContact),
       Boolean(user.avatarUrl),
       Boolean(toletProfile),
-      Boolean(homeTutorProfile),
       Boolean(bloodDonorProfile),
     ];
     return {
@@ -32,7 +31,7 @@ export default function DashboardProfile() {
       total: checks.length,
       percent: Math.round((checks.filter(Boolean).length / checks.length) * 100),
     };
-  }, [user, toletProfile, homeTutorProfile, bloodDonorProfile]);
+  }, [user, toletProfile, bloodDonorProfile]);
   if (!user) return null;
   const area = getAreaById(user.primaryAreaId);
 
@@ -303,14 +302,13 @@ function AccountLinksCard() {
 }
 
 function SvcCard() {
-  const { user, toletProfile, homeTutorProfile, bloodDonorProfile } = useAuth();
+  const { user, toletProfile, bloodDonorProfile } = useAuth();
   const area = getAreaById(user!.primaryAreaId);
   return (
     <div className="rounded-2xl border border-brand-100 bg-white p-4">
       <h2 className="text-[13px] font-extrabold text-ink-900">আমার সার্ভিস প্রোফাইল</h2>
       <ul className="mt-2.5 space-y-2">
         <SvcRow href="/profile/tolet" icon={Home} label="বাসা ভাড়া" desc={toletProfile ? 'প্রোফাইল আছে' : 'এখনো খোলা হয়নি'} />
-        <SvcRow href="/profile/home-tutor" icon={GraduationCap} label="গৃহশিক্ষক" desc={homeTutorProfile ? 'প্রোফাইল আছে' : 'এখনো খোলা হয়নি'} />
         <SvcRow href="/profile/blood-donor" icon={Heart} label="রক্তদাতা" desc={bloodDonorProfile ? 'প্রোফাইল আছে' : 'এখনো খোলা হয়নি'} />
       </ul>
       <p className="mt-2.5 text-[11.5px] text-ink-400">ফোন: {user!.phone} · এলাকা: {area?.nameBn ?? user!.primaryAreaId}</p>

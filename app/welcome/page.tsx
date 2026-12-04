@@ -8,13 +8,14 @@ import Navbar from '@/components/Navbar';
 import SplashScreen from '@/components/site/SplashScreen';
 import { useAuth } from '@/lib/auth-context';
 import { isOnboardingComplete } from '@/lib/onboarding';
+import AuthVerificationRetry from '@/components/auth/AuthVerificationRetry';
 
 export default function WelcomePage() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, authRestoreError } = useAuth();
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || authRestoreError) return;
     if (!user) {
       router.replace('/login?next=%2Fwelcome');
     } else if (user.role === 'admin') {
@@ -24,8 +25,11 @@ export default function WelcomePage() {
     } else if (!isOnboardingComplete(user)) {
       router.replace('/onboarding');
     }
-  }, [isLoading, router, user]);
+  }, [authRestoreError, isLoading, router, user]);
 
+  if (authRestoreError) {
+    return <AuthVerificationRetry />;
+  }
   if (isLoading || !user || user.role === 'admin' || user.role === 'news_editor' || !isOnboardingComplete(user)) {
     return <SplashScreen />;
   }

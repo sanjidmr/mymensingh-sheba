@@ -25,15 +25,15 @@ import {
   Droplet,
   Siren,
   MousePointerClick,
+  ReceiptText,
 } from 'lucide-react';
 
 /**
  * The admin console's navigation, in one place.
  *
  * Every entry maps to a route that exists and does something real. There is
- * deliberately no "Orders" item: the platform has no order, payment or invoice
- * table anywhere in the schema, so an Orders screen would be a dead end. See
- * `docs/ADMIN_PANEL.md` for where to add one if that workflow ever ships.
+ * a dedicated receipt history for immutable payment receipts; it does not
+ * replace the existing request or financial-ledger workflows.
  *
  * `badgeKey` lets a screen publish a live count into the sidebar. The counts
  * come from `AdminBadgeCounts`, which the layout fills from the database — the
@@ -110,15 +110,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       },
       {
         href: '/admin/verifications',
-        label: 'গৃহ শিক্ষক প্রোফাইল',
+        label: 'গৃহশিক্ষক',
         icon: GraduationCap,
-        description: 'সব গৃহ শিক্ষক প্রোফাইল, তথ্য ও প্রকাশনার অবস্থা',
+        description: 'শিক্ষক প্রোফাইল যাচাই, প্রকাশনা ও ব্যবস্থাপনা',
       },
       {
         href: '/admin/emergency-contacts',
         label: 'জরুরি সেবা ডিরেক্টরি',
         icon: Siren,
-        description: 'চিকিৎসক, পুলিশ, অ্যাম্বুলেন্স ও ফায়ার সার্ভিস',
+        description: 'পুলিশ ও অ্যাম্বুলেন্স যোগাযোগের তথ্য',
       },
       {
         href: '/admin/directories/wifi',
@@ -163,9 +163,9 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       },
       {
         href: '/admin/tutor-requests',
-        label: 'টিউটর আবেদন',
+        label: 'গৃহশিক্ষক অনুরোধ',
         icon: GraduationCap,
-        description: 'নির্দিষ্ট গৃহশিক্ষকের জন্য পাঠানো আবেদন পর্যালোচনা',
+        description: 'শিক্ষার্থী ও অভিভাবকদের গৃহশিক্ষক খোঁজার অনুরোধ',
       },
       {
         href: '/admin/vehicle-bookings/car',
@@ -190,6 +190,12 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         label: 'আর্থিক হিসাব',
         icon: Coins,
         description: 'সার্ভিসভিত্তিক আয়, বকেয়া ও হিসাবের রেকর্ড',
+      },
+      {
+        href: '/admin/receipts',
+        label: 'রসিদের ইতিহাস',
+        icon: ReceiptText,
+        description: 'গ্রাহকের পেমেন্ট রসিদ তৈরি, খোঁজা ও ডাউনলোড',
       },
     ],
   },

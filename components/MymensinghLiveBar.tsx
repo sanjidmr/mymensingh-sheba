@@ -6,6 +6,7 @@ import {
   Droplet,
   Gauge,
   Moon,
+  MessageCircle,
   RefreshCw,
   Sun,
   Thermometer,
@@ -25,9 +26,10 @@ import {
   formatPrayerTime,
   formatBanglaDate,
   LIVE_FRESHNESS_MS,
+  MymensinghWeather,
   PRAYER_METHOD_NAME,
 } from '@/lib/mymensingh-live';
-import { PUBLIC_PHONE, PUBLIC_PHONE_TEL } from '@/lib/site-contact';
+import { PUBLIC_WHATSAPP_URL } from '@/lib/site-contact';
 interface PrayerState {
   status: 'loading' | 'ok' | 'error';
   prayers: PrayerTime[] | null;
@@ -153,10 +155,18 @@ export default function MymensinghLiveBar() {
   const loadPrayers = useCallback(async () => {
     const stamp = Date.now();
     try {
-      const { prayers: list, date } = await fetchPrayers(stamp);
+      let result: { prayers: PrayerTime[]; date: DhakaDateParts };
+      try {
+        const response = await fetch('/api/live?type=prayers', { cache: 'no-store' });
+        if (!response.ok) throw new Error('সার্ভার থেকে নামাজের সময় লোড করা যায়নি।');
+        result = await response.json() as { prayers: PrayerTime[]; date: DhakaDateParts };
+      } catch (error) {
+        console.warn('Cached prayer data unavailable; trying the provider directly.', error);
+        result = await fetchPrayers(stamp);
+      }
       prayerStampRef.current = stamp;
-      prayerDateRef.current = date;
-      setPrayers({ status: 'ok', prayers: list, date });
+      prayerDateRef.current = result.date;
+      setPrayers({ status: 'ok', prayers: result.prayers, date: result.date });
     } catch {
       setPrayers((s) =>
         s.prayers ? s : { status: 'error', prayers: null, date: null }
@@ -167,7 +177,15 @@ export default function MymensinghLiveBar() {
   const loadWeather = useCallback(async () => {
     const stamp = Date.now();
     try {
-      const w = await fetchWeather(stamp);
+      let w: MymensinghWeather;
+      try {
+        const response = await fetch('/api/live?type=weather', { cache: 'no-store' });
+        if (!response.ok) throw new Error('সার্ভার থেকে আবহাওয়ার তথ্য লোড করা যায়নি।');
+        ({ weather: w } = await response.json() as { weather: MymensinghWeather });
+      } catch (error) {
+        console.warn('Cached weather data unavailable; trying the provider directly.', error);
+        w = await fetchWeather(stamp);
+      }
       weatherStampRef.current = stamp;
       setWeather({
         status: 'ok',
@@ -261,36 +279,44 @@ export default function MymensinghLiveBar() {
               {today ? formatBanglaDate(today) : ''}
             </span>
             {/* Weather — current temperature only */}
-            {weather.value && (
-              <>
-                {divider}
-                <span
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
-                  title={`আবহাওয়া: ${weather.value.label}`}
-                >
-                  {weather.value.isDay ? (
-                    <Sun
-                      className="h-3.5 w-3.5 text-accent-300"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Moon
-                      className="h-3.5 w-3.5 text-brand-100/70"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="text-[11px] text-brand-100/70">আবহাওয়া</span>
-                  <span className="text-[11px] font-bold text-white">
-                    {toBn(weather.value.temp)}°C
-                  </span>
-                </span>
-              </>
-            )}
+            {divider}
+            <button
+              type="button"
+              onClick={() => setShowWeather(true)}
+              aria-haspopup="dialog"
+              aria-label="আবহাওয়ার বিস্তারিত দেখুন"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400"
+              title={weather.value ? `আবহাওয়া: ${weather.value.label}` : 'আবহাওয়ার তথ্য লোড হচ্ছে'}
+            >
+              {weather.value?.isDay ? (
+                <Sun
+                  className="h-3.5 w-3.5 text-accent-300"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Moon
+                  className="h-3.5 w-3.5 text-brand-100/70"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="text-[11px] text-brand-100/70">আবহাওয়া</span>
+              <span className="text-[11px] font-bold text-white">
+                {weather.value
+                  ? `${toBn(weather.value.temp)}°C`
+                  : weather.status === 'loading'
+                    ? '…°C'
+                    : '—°C'}
+              </span>
+            </button>
           </div>
 
           {/* Prayers (desktop) */}
-          <div
-            className="hidden shrink-0 items-center gap-1 lg:flex"
+          <button
+            type="button"
+            onClick={() => setShowPrayers(true)}
+            aria-haspopup="dialog"
+            aria-label="নামাজের সময়ের বিস্তারিত দেখুন"
+            className="hidden shrink-0 items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-400 lg:flex"
             title={`নামাজের সময়: ${PRAYER_METHOD_NAME} পদ্ধতি অনুযায়ী`}
           >
             {PRAYER_ORDER.map((meta, i) => {
@@ -323,33 +349,34 @@ export default function MymensinghLiveBar() {
                 {nextIsTomorrow ? ' (কাল)' : ''} · {formatPrayerTime(nextEpoch)}
               </span>
             )}
-          </div>
+          </button>
           <span className="h-4 w-px shrink-0 bg-white/15" aria-hidden="true" />
           <a
-            href={`tel:${PUBLIC_PHONE_TEL}`}
-            aria-label={`ফোন ${PUBLIC_PHONE}`}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-bold text-accent-300 transition-colors hover:text-accent-200"
+            href={PUBLIC_WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="হোয়াটসঅ্যাপে মেসেজ দিন"
+            className="inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-accent-400/40 bg-accent-400/10 px-2 text-[11px] font-bold text-accent-300 transition-colors hover:bg-accent-400/20"
           >
-            {PUBLIC_PHONE}
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            হোয়াটসঅ্যাপে মেসেজ দিন
           </a>
         </div>
-        <div className="flex h-12 items-center gap-2 overflow-x-auto whitespace-nowrap py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden">
-          <span className="hidden shrink-0 text-[10px] text-brand-100/70 min-[390px]:inline">
-            {today ? formatBanglaDate(today) : ''}
-          </span>
+        <div className="grid h-12 grid-cols-3 items-center gap-1 py-1 lg:hidden">
           <button
             type="button"
             onClick={() => setShowWeather(true)}
             aria-haspopup="dialog"
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 text-[10px] font-semibold text-brand-100 transition-colors hover:bg-white/10"
+            aria-label="আবহাওয়ার বিস্তারিত দেখুন"
+            className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/5 px-1 text-[9px] font-semibold text-brand-100 transition-colors hover:bg-white/10"
           >
             {weather.value?.isDay ? (
               <Sun className="h-3.5 w-3.5 text-accent-300" aria-hidden="true" />
             ) : (
               <Moon className="h-3.5 w-3.5 text-brand-100/80" aria-hidden="true" />
             )}
-            <span>আবহাওয়া</span>
-            <span className="font-bold text-white">
+            <span className="truncate max-[360px]:text-[8px]">আবহাওয়া</span>
+            <span className="shrink-0 font-bold text-white max-[360px]:text-[8px]">
               {weather.value ? `${toBn(weather.value.temp)}°C` : weather.status === 'loading' ? '…°C' : '—°C'}
             </span>
           </button>
@@ -357,12 +384,13 @@ export default function MymensinghLiveBar() {
             type="button"
             onClick={() => setShowPrayers(true)}
             aria-haspopup="dialog"
+            aria-label="নামাজের সময়ের বিস্তারিত দেখুন"
             title={`নামাজের সময়: ${PRAYER_METHOD_NAME} পদ্ধতি অনুযায়ী`}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 text-[10px] font-semibold text-brand-100 transition-colors hover:bg-white/10"
+            className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/5 px-1 text-[9px] font-semibold text-brand-100 transition-colors hover:bg-white/10"
           >
-            <span>{nextPrayer ? `পরবর্তী ${nextPrayer.nameBn}` : 'নামাজ'}</span>
+            <span className="truncate">নামাজ</span>
             {nextPrayer ? (
-              <span className="font-bold text-accent-300">
+              <span className="shrink-0 font-bold text-accent-300">
                 {formatPrayerTime(nextEpoch)}
               </span>
             ) : (
@@ -370,11 +398,14 @@ export default function MymensinghLiveBar() {
             )}
           </button>
           <a
-            href={`tel:${PUBLIC_PHONE_TEL}`}
-            aria-label={`ফোন ${PUBLIC_PHONE}`}
-            className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-accent-400/40 bg-accent-400/10 px-2 text-[10px] font-bold text-accent-300"
+            href={PUBLIC_WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="WhatsApp মেসেজ"
+            className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-accent-400/40 bg-accent-400/10 px-1 text-[9px] font-bold text-accent-300"
           >
-            {PUBLIC_PHONE}
+            <MessageCircle className="h-3 w-3" aria-hidden="true" />
+            <span className="truncate">WhatsApp</span>
           </a>
           </div>
       </div>

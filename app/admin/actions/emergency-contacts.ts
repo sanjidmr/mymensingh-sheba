@@ -24,7 +24,7 @@ export async function saveEmergencyContact(
   input: EmergencyContactFormData
 ): Promise<ActionResult> {
   return runAdminAction(async (client) => {
-    const allowedServices: EmergencyService[] = ['doctor', 'police', 'ambulance', 'fire_service'];
+    const allowedServices: EmergencyService[] = ['police', 'ambulance'];
     const nameBn = input.nameBn?.trim() ?? '';
     const organizationBn = input.organizationBn?.trim() ?? '';
     const areaId = input.areaId?.trim() ?? '';
@@ -34,27 +34,22 @@ export async function saveEmergencyContact(
     const digits = phone.replace(/\D/g, '');
     const sortOrder = input.sortOrder === undefined ? 0 : Number(input.sortOrder);
     const serviceLabels: Record<EmergencyService, string> = {
-      doctor: 'চিকিৎসক',
       police: 'পুলিশ',
       ambulance: 'অ্যাম্বুলেন্স',
-      fire_service: 'ফায়ার সার্ভিস',
     };
 
     if (!allowedServices.includes(input.service)) {
       return { ok: false, error: 'জরুরি সেবার ধরন সঠিক নয়।' };
     }
-    if (!contactId && input.service !== 'police' && input.service !== 'ambulance') {
-      return { ok: false, error: 'নতুন যোগাযোগের জন্য পুলিশ বা অ্যাম্বুলেন্স নির্বাচন করুন।' };
-    }
-    if (contactId && (input.service === 'doctor' || input.service === 'fire_service')) {
+    if (contactId) {
       const { data: existing, error: existingError } = await client
         .from('emergency_contacts')
         .select('service')
         .eq('id', contactId)
         .maybeSingle();
       if (existingError) return { ok: false, error: `পুরোনো যোগাযোগ যাচাই ব্যর্থ হয়েছে: ${existingError.message}` };
-      if (!existing || existing.service !== input.service) {
-        return { ok: false, error: 'ডাক্তার ও ফায়ার সার্ভিস নতুন করে যোগ করা যাবে না।' };
+      if (!existing || !allowedServices.includes(existing.service as EmergencyService)) {
+        return { ok: false, error: 'এই জরুরি যোগাযোগের ধরন আর সম্পাদনা করা যায় না।' };
       }
     }
     if (nameBn.length > 120) {
@@ -62,6 +57,9 @@ export async function saveEmergencyContact(
     }
     if (!/^\+?\d{7,15}$/.test(phone) || digits.length < 7 || digits.length > 15) {
       return { ok: false, error: 'সঠিক ফোন নম্বর লিখুন।' };
+    }
+    if (!sourceNote) {
+      return { ok: false, error: 'নম্বর যাচাইয়ের উৎস লিখুন।' };
     }
     if (sourceNote.length > 500) {
       return { ok: false, error: 'তথ্য যাচাইয়ের নোট সর্বোচ্চ ৫০০ অক্ষরের মধ্যে লিখুন।' };
@@ -99,12 +97,8 @@ export async function saveEmergencyContact(
     if (!write.data) return { ok: false, error: 'জরুরি যোগাযোগের রেকর্ডটি পাওয়া যায়নি।' };
 
     revalidatePath('/admin/emergency-contacts');
-    revalidatePath('/doctors');
-    revalidatePath('/doctor');
     revalidatePath('/police');
     revalidatePath('/ambulance');
-    revalidatePath('/fireservice');
-    revalidatePath('/fire-service');
     return {
       ok: true,
       message: contactId ? 'জরুরি যোগাযোগের তথ্য আপডেট ও প্রকাশিত হয়েছে।' : 'জরুরি যোগাযোগ যোগ ও প্রকাশিত হয়েছে।',

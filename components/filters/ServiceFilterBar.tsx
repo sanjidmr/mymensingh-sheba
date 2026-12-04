@@ -11,16 +11,6 @@ import {
   Check,
 } from 'lucide-react';
 import { BLOOD_GROUPS, ServiceType, SortOption } from '@/lib/filter-definitions';
-import {
-  TUTOR_CLASSES,
-  TUTOR_SUBJECTS,
-  TUTOR_TEACHING_MODES,
-  TUTOR_GENDERS,
-  TUTOR_EXPERIENCE_OPTIONS,
-  TUTOR_EDUCATION_OPTIONS,
-  TUTOR_FEE_PRESETS,
-  TUTOR_AVAILABILITY_OPTIONS,
-} from '@/lib/filter-definitions';
 import ServiceFilterDrawer from './ServiceFilterDrawer';
 import LocationSelectInput from '@/components/LocationSelectInput';
 import { getAreaById } from '@/lib/locations';
@@ -34,8 +24,8 @@ interface ServiceFilterBarProps {
   sortOptions?: SortOption[];
   currentSort?: string;
   onSortChange?: (sortId: string) => void;
-  subjectOptions?: { id: string; labelBn: string }[];
   inlineAction?: React.ReactNode;
+  subjectOptions?: { id: string; labelBn: string }[];
 }
 
 export default function ServiceFilterBar({
@@ -47,8 +37,8 @@ export default function ServiceFilterBar({
   sortOptions,
   currentSort = 'newest',
   onSortChange,
-  subjectOptions,
   inlineAction,
+  subjectOptions,
 }: ServiceFilterBarProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isBloodGroupOpen, setIsBloodGroupOpen] = useState(false);
@@ -146,7 +136,7 @@ export default function ServiceFilterBar({
   if (filterValues.availability && filterValues.availability !== 'all') {
     activeChips.push({
       key: 'availability',
-      label: 'তাৎক্ষণিক প্রস্তুত',
+      label: serviceType === 'home-tutor' ? 'প্রাপ্যতা নির্ধারিত' : 'তাৎক্ষণিক প্রস্তুত',
     });
   }
 
@@ -156,6 +146,23 @@ export default function ServiceFilterBar({
       key: 'bloodGroup',
       label: `গ্রুপ: ${filterValues.bloodGroup}`,
     });
+  }
+
+  for (const [key, label] of [
+    ['classLevel', 'শ্রেণি'],
+    ['subject', 'বিষয়'],
+    ['mode', 'পড়ানোর মাধ্যম'],
+    ['gender', 'শিক্ষক'],
+    ['education', 'যোগ্যতা'],
+    ['salaryPreset', 'বেতন'],
+  ]) {
+    const value = filterValues[key];
+    if (typeof value === 'string' && value !== 'all') {
+      activeChips.push({ key, label: `${label} নির্ধারিত` });
+    }
+    if (filterValues.ratedOnly) {
+      activeChips.push({ key: 'ratedOnly', label: 'রিভিউ থাকা শিক্ষক' });
+    }
   }
 
   // 7. Emergency toggle
@@ -174,113 +181,14 @@ export default function ServiceFilterBar({
     });
   }
 
-  // 9. Work Type (Kajer Bua)
-  if (filterValues.workType && filterValues.workType !== 'all') {
-    activeChips.push({
-      key: 'workType',
-      label: 'কাজের ধরন ফিল্টার',
-    });
-  }
-
-  // 9b. Work Mode (Full-time / Part-time / Live-in)
-  if (filterValues.workMode && filterValues.workMode !== 'all') {
-    const modeMap: Record<string, string> = {
-      full_time: 'ফুল-টাইম',
-      part_time: 'পার্ট-টাইম',
-      live_in: 'বাসায় থেকে',
-      day_based: 'দিন ভিত্তিক',
-    };
-    activeChips.push({
-      key: 'workMode',
-      label: modeMap[String(filterValues.workMode)] || 'কাজের সময়সূচি',
-    });
-  }
-
   // 9c. Experience (Staff services)
   if (
-    serviceType !== 'home-tutor' &&
     typeof filterValues.experienceYears === 'string' &&
     filterValues.experienceYears !== 'all'
   ) {
     activeChips.push({
       key: 'experienceYears',
       label: 'অভিজ্ঞতা ফিল্টার',
-    });
-  }
-
-  // 9d. Monthly salary / rate (Kajer Bua + Tutor fee presets)
-  if (
-    typeof filterValues.salaryPreset === 'string' &&
-    filterValues.salaryPreset !== 'all'
-  ) {
-    const feeOption =
-      serviceType === 'home-tutor'
-        ? TUTOR_FEE_PRESETS.find((f) => f.id === filterValues.salaryPreset)
-        : undefined;
-    const salMap: Record<string, string> = {
-      under_3000: '৩,০০০৳ এর নিচে',
-      '3000_5000': '৩,০০০ – ৫,০০০৳',
-      '5000_8000': '৫,০০০ – ৮,০০০৳',
-      above_8000: '৮,০০০৳ এর বেশি',
-    };
-    activeChips.push({
-      key: 'salaryPreset',
-      label: feeOption?.labelBn || salMap[String(filterValues.salaryPreset)] || 'সম্মানী',
-    });
-  }
-
-  // 10. Class / Subject (Home Tutor)
-  if (serviceType === 'home-tutor') {
-    if (filterValues.classLevel && filterValues.classLevel !== 'all') {
-      const cls = TUTOR_CLASSES.find((c) => c.id === filterValues.classLevel);
-      activeChips.push({
-        key: 'classLevel',
-        label: cls?.labelBn || 'শ্রেণি ফিল্টার',
-      });
-    }
-    if (filterValues.subject && filterValues.subject !== 'all') {
-      const sub = (subjectOptions ?? TUTOR_SUBJECTS).find((s) => s.id === filterValues.subject);
-      activeChips.push({
-        key: 'subject',
-        label: sub?.labelBn || 'বিষয় ফিল্টার',
-      });
-    }
-    if (filterValues.mode && filterValues.mode !== 'all') {
-      const mode = TUTOR_TEACHING_MODES.find((m) => m.id === filterValues.mode);
-      activeChips.push({ key: 'mode', label: mode?.labelBn || 'মাধ্যম ফিল্টার' });
-    }
-    if (filterValues.gender && filterValues.gender !== 'all') {
-      const g = TUTOR_GENDERS.find((x) => x.id === filterValues.gender);
-      activeChips.push({ key: 'gender', label: g?.labelBn || 'জেন্ডার ফিল্টার' });
-    }
-    if (
-      typeof filterValues.experienceYears === 'string' &&
-      filterValues.experienceYears !== 'all'
-    ) {
-      const exp = TUTOR_EXPERIENCE_OPTIONS.find((x) => x.id === filterValues.experienceYears);
-      activeChips.push({
-        key: 'experienceYears',
-        label: `অভিজ্ঞতা: ${exp?.labelBn || 'ফিল্টার'}`,
-      });
-    }
-    if (filterValues.education && filterValues.education !== 'all') {
-      const edu = TUTOR_EDUCATION_OPTIONS.find((x) => x.id === filterValues.education);
-      activeChips.push({
-        key: 'education',
-        label: `যোগ্যতা: ${edu?.labelBn || 'ফিল্টার'}`,
-      });
-    }
-    if (filterValues.availability && filterValues.availability !== 'all') {
-      const av = TUTOR_AVAILABILITY_OPTIONS.find((x) => x.id === filterValues.availability);
-      activeChips.push({ key: 'availability', label: av?.labelBn || 'প্রাপ্যতা ফিল্টার' });
-    }
-    if (filterValues.ratedOnly) {
-      activeChips.push({ key: 'ratedOnly', label: 'শুধু বাস্তব রিভিউসহ' });
-    }
-  } else if (filterValues.classLevel && filterValues.classLevel !== 'all') {
-    activeChips.push({
-      key: 'classLevel',
-      label: 'শ্রেণি ফিল্টার',
     });
   }
 
@@ -292,10 +200,6 @@ export default function ServiceFilterBar({
       delete updated.rentPreset;
       delete updated.minRent;
       delete updated.maxRent;
-    } else if (key === 'salaryPreset') {
-      delete updated.salaryPreset;
-      delete updated.salaryMin;
-      delete updated.salaryMax;
     } else {
       delete updated[key];
     }
@@ -448,116 +352,33 @@ export default function ServiceFilterBar({
     );
   }
 
-  if (serviceType === 'home-tutor') {
-    const updateTutorFilter = (key: string, value: string) => {
-      const next = { ...filterValues };
-      if (!value || value === 'all') delete next[key];
-      else next[key] = value;
-      onFilterChange(next);
-    };
-
-    return (
-      <section className="mb-3 rounded-xl border border-mist-200 bg-white p-2 sm:mb-4 sm:rounded-2xl sm:p-3">
-        <div className="grid grid-cols-2 gap-2 sm:max-w-lg sm:grid-cols-2">
-          <button
-            type="button"
-            aria-expanded={isDrawerOpen}
-            onClick={() => setIsDrawerOpen((open) => !open)}
-            className="inline-flex h-12 w-full min-w-0 items-center justify-center gap-1 rounded-xl bg-brand-700 px-2 text-[11px] font-extrabold text-white transition-colors hover:bg-brand-800 min-[375px]:text-xs sm:basis-0 sm:flex-1 sm:gap-1.5 sm:px-4 sm:text-sm"
-          >
-            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="inline-flex items-center gap-1">
-              বাছাই করুন
-              {activeCount > 0 && (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-400 px-1 text-[10px] font-extrabold text-brand-950 sm:h-5 sm:min-w-5 sm:text-[11px]">
-                  {activeCount}
-                </span>
-              )}
-            </span>
-          </button>
-          {inlineAction}
-        </div>
-        {activeCount > 0 && (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            aria-label="সব ফিল্টার মুছুন"
-            className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-ink-500 hover:bg-mist-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            ফিল্টার মুছুন
-          </button>
-        )}
-
-        {isDrawerOpen && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-mist-100 pt-3 sm:grid-cols-3 lg:grid-cols-4">
-            <LocationSelectInput
-              value={typeof filterValues.areaId === 'string' ? filterValues.areaId : null}
-              onChange={(areaName) => updateTutorFilter('areaId', areaName ?? '')}
-              label="এলাকা"
-              placeholder="সব এলাকা"
-              className="col-span-2"
-              size="sm"
-            />
-            <TutorSelect
-              label="শ্রেণি"
-              value={String(filterValues.classLevel ?? 'all')}
-              options={TUTOR_CLASSES}
-              onChange={(value) => updateTutorFilter('classLevel', value)}
-            />
-            <TutorSelect
-              label="বিষয়"
-              value={String(filterValues.subject ?? 'all')}
-              options={subjectOptions ?? TUTOR_SUBJECTS}
-              onChange={(value) => updateTutorFilter('subject', value)}
-            />
-            <TutorSelect
-              label="পড়ানোর মাধ্যম"
-              value={String(filterValues.mode ?? 'all')}
-              options={TUTOR_TEACHING_MODES}
-              onChange={(value) => updateTutorFilter('mode', value)}
-            />
-            <TutorSelect
-              label="শিক্ষকের ধরন"
-              value={String(filterValues.gender ?? 'all')}
-              options={TUTOR_GENDERS}
-              onChange={(value) => updateTutorFilter('gender', value)}
-            />
-            <TutorSelect
-              label="অভিজ্ঞতা"
-              value={String(filterValues.experienceYears ?? 'all')}
-              options={TUTOR_EXPERIENCE_OPTIONS}
-              onChange={(value) => updateTutorFilter('experienceYears', value)}
-            />
-            <TutorSelect
-              label="শিক্ষাগত যোগ্যতা"
-              value={String(filterValues.education ?? 'all')}
-              options={TUTOR_EDUCATION_OPTIONS}
-              onChange={(value) => updateTutorFilter('education', value)}
-            />
-            <TutorSelect
-              label="মাসিক বেতন"
-              value={String(filterValues.salaryPreset ?? 'all')}
-              options={TUTOR_FEE_PRESETS}
-              onChange={(value) => updateTutorFilter('salaryPreset', value)}
-            />
-            <TutorSelect
-              label="প্রাপ্যতা"
-              value={String(filterValues.availability ?? 'all')}
-              options={TUTOR_AVAILABILITY_OPTIONS}
-              onChange={(value) => updateTutorFilter('availability', value)}
-            />
-          </div>
-        )}
-      </section>
-    );
-  }
-
   return (
     <div className="mb-6 space-y-3">
       {/* Top Bar: Controls + Results Counter */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-        {/* Left: Quick Area Picker + Filter Drawer Trigger */}
+      <div className={`bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs ${serviceType === 'home-tutor' ? 'sm:flex-col sm:items-stretch' : ''}`}>
+        {serviceType === 'home-tutor' ? (
+          <div className="grid w-full grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setIsDrawerOpen(true)}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 sm:text-sm"
+              aria-haspopup="dialog"
+              aria-expanded={isDrawerOpen}
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>বাছাই করুন</span>
+              {activeCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] font-extrabold text-slate-950">
+                  {activeCount}
+                </span>
+              )}
+            </button>
+            <div className="min-w-0 [&>a]:!min-h-12 [&>a]:!h-full [&>a]:!w-full">
+              {inlineAction}
+            </div>
+          </div>
+        ) : (
+        /* Left: Quick Area Picker + Filter Drawer Trigger */
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           {/* Main Filter Button (Mobile + Desktop) */}
           <button
@@ -599,9 +420,10 @@ export default function ServiceFilterBar({
             </button>
           )}
         </div>
+        )}
 
         {/* Right: Results Count & Sorting */}
-        <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+        <div className={`flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 ${serviceType === 'home-tutor' ? 'w-full' : ''}`}>
           <span className="text-xs text-slate-500 font-medium">
             মোট <strong>{totalResults}</strong> টি ফলাফল
           </span>
@@ -673,32 +495,5 @@ export default function ServiceFilterBar({
       />
 
     </div>
-  );
-}
-
-function TutorSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { id: string; labelBn: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="min-w-0">
-      <span className="mb-1 block truncate text-[11px] font-semibold text-ink-600">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-h-10 w-full min-w-0 rounded-lg border border-brand-100 bg-white px-2 text-xs text-ink-800 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-500"
-      >
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>{option.labelBn}</option>
-        ))}
-      </select>
-    </label>
   );
 }

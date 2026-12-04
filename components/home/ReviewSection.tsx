@@ -15,12 +15,10 @@ import {
 /** যেসব সেবার রিভিউ দেওয়া যায় — তালিকা থেকে নাম সিঙ্ক রাখতে নির্বাচিত স্লাগ */
 const REVIEWABLE_SLUGS = [
   'tolet',
-  'kajer-bua',
   'electrician',
   'plumber',
   'home-moving',
   'ac-fridge',
-  'home-tutor',
   'gari-auto-cng',
   'buysell',
   'coaching',

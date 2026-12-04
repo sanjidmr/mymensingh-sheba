@@ -45,6 +45,7 @@ import { bnTakaDecimal, toBn } from '@/lib/catalog-types';
 import { getAllMCCAreas } from '@/lib/locations';
 import { normalizeBdPhone } from '@/lib/contact-types';
 import type { ServiceRequestSuccessData } from '@/components/service-request/SubmissionSuccess';
+import CompactTimePicker from '@/components/forms/CompactTimePicker';
 
 type Status = 'idle' | 'sending' | 'error';
 const BANGLA_DIGITS: Record<string, string> = {
@@ -64,14 +65,6 @@ const TRIP_DURATIONS = [
   '২ দিন',
   '৩ দিন বা তার বেশি',
   'প্রতিদিন (মাসিক চাঁদা)',
-];
-
-const TRAVEL_TIME_OPTIONS = [
-  'সকাল (৬টা–দুপুর ১২টা)',
-  'দুপুর (১২টা–বিকেল ৪টা)',
-  'বিকেল (৪টা–রাত ৮টা)',
-  'রাত ৮টার পর',
-  'যেকোনো সময়',
 ];
 
 interface Props {
@@ -334,16 +327,10 @@ export default function VehicleServiceRequest({ listing, defaultKind, onSuccess 
             />
           </Field>
           <Field labelBn="যাওয়ার সময়">
-            <select
+            <CompactTimePicker
               value={time}
-              onChange={(event) => setTime(event.target.value)}
-              className="min-h-11 w-full rounded-xl border border-mist-200 bg-white px-3 py-2 text-[16px] text-ink-900 outline-none transition-colors focus:border-brand-500 sm:text-[14px]"
-            >
-              <option value="">সময় বেছে নিন (ঐচ্ছিক)</option>
-              {TRAVEL_TIME_OPTIONS.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
+              onChange={setTime}
+            />
           </Field>
         </div>
 

@@ -8,49 +8,62 @@ export async function getRecentAdminNotifications() {
   return fetchAdminNotifications({ page: 1, pageSize: 5 }, true);
 }
 
-export async function markAdminNotificationRead(notificationId: string): Promise<ActionResult> {
+const NOTIFICATION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function markNotificationsRead(
+  notificationIds: string[] | null
+): Promise<ActionResult> {
   return runAdminAction(async (client) => {
-    if (!notificationId || notificationId.length > 80) {
+    if (
+      notificationIds !== null &&
+      (notificationIds.length > 100 || notificationIds.some((id) => !NOTIFICATION_ID_PATTERN.test(id)))
+    ) {
       return { ok: false, error: 'নোটিফিকেশন আইডি সঠিক নয়।' };
     }
 
-    const { data, error } = await client
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('id', notificationId)
-      .eq('target_role', 'admin')
-      .select('id');
+    const { data, error } = await client.rpc('fn_admin_mark_notifications_read', {
+      p_ids: notificationIds,
+    });
     if (error) return { ok: false, error: error.message };
-    if (data?.length) {
-      revalidatePath('/admin');
-      revalidatePath('/admin/notifications');
-      return { ok: true };
-    }
-
-    const { data: existing, error: readError } = await client
-      .from('notifications')
-      .select('id, is_read')
-      .eq('id', notificationId)
-      .eq('target_role', 'admin')
-      .maybeSingle();
-    if (readError) return { ok: false, error: readError.message };
-    if (!existing) return { ok: false, error: 'নোটিফিকেশনটি পাওয়া যায়নি।' };
-    if (existing.is_read) return { ok: true };
-    return { ok: false, error: 'নোটিফিকেশনটি আপডেট করা যায়নি।' };
+    if (data !== true) return { ok: false, error: 'নোটিফিকেশনটি পাওয়া যায়নি।' };
+    revalidatePath('/admin');
+    revalidatePath('/admin/notifications');
+    return { ok: true };
   });
 }
 
-export async function markAllAdminNotificationsRead(): Promise<ActionResult> {
-  return runAdminAction(async (client) => {
-    const { error } = await client
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('target_role', 'admin')
-      .eq('is_read', false);
-    if (error) return { ok: false, error: error.message };
+export async function markAdminNotificationRead(notificationId: string): Promise<ActionResult> {
+  if (!NOTIFICATION_ID_PATTERN.test(notificationId)) {
+    return { ok: false, error: 'নোটিফিকেশন আইডি সঠিক নয়।' };
+  }
+  return markNotificationsRead([notificationId]);
+}
 
+export async function markAdminNotificationsRead(notificationIds: string[]): Promise<ActionResult> {
+  return markNotificationsRead(notificationIds);
+}
+
+export async function markAllAdminNotificationsRead(): Promise<ActionResult> {
+  const result = await markNotificationsRead(null);
+  return result.ok
+    ? { ok: true, message: 'সব নোটিফিকেশন পঠিত হিসেবে চিহ্নিত হয়েছে।' }
+    : result;
+}
+
+export async function markAdminQueueBadgeSeen(
+  queue: 'requests' | 'approvals'
+): Promise<ActionResult> {
+  if (queue !== 'requests' && queue !== 'approvals') {
+    return { ok: false, error: 'কিউ ব্যাজের ধরন সঠিক নয়।' };
+  }
+
+  return runAdminAction(async (client) => {
+    const { data, error } = await client.rpc('fn_admin_mark_queue_badge_seen', {
+      p_badge_key: queue,
+    });
+    if (error) return { ok: false, error: error.message };
+    if (data !== true) return { ok: false, error: 'কিউ ব্যাজের দেখা-অবস্থা সংরক্ষণ করা যায়নি।' };
     revalidatePath('/admin');
-    revalidatePath('/admin/notifications');
-    return { ok: true, message: 'সব নোটিফিকেশন পঠিত হিসেবে চিহ্নিত হয়েছে।' };
+    return { ok: true };
   });
 }

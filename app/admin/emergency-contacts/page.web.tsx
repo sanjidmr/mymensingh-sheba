@@ -14,10 +14,8 @@ import EmergencyContactRowActions from '@/components/admin/EmergencyContactRowAc
 export const dynamic = 'force-dynamic';
 
 const SERVICE_LABEL: Record<string, string> = {
-  doctor: 'চিকিৎসক',
   police: 'পুলিশ',
   ambulance: 'অ্যাম্বুলেন্স',
-  fire_service: 'ফায়ার সার্ভিস',
 };
 
 const columns: AdminColumn<AdminEmergencyContactRow>[] = [
@@ -71,7 +69,7 @@ export default async function AdminEmergencyContactsPage({
   if (contacts.unavailable) {
     return (
       <>
-        <PageHeader title="জরুরি সেবা ডিরেক্টরি" description="পুলিশ ও অ্যাম্বুলেন্স যোগাযোগের তথ্য পরিচালনা।" />
+        <PageHeader title="জরুরি সেবা ডিরেক্টরি" description="জরুরি সেবার যোগাযোগের তথ্য পরিচালনা।" />
         <AdminError title="জরুরি যোগাযোগ লোড করা যায়নি" message={contacts.error ?? 'অ্যাডমিন অনুমতি বা Supabase সংযোগ যাচাই করুন।'} />
       </>
     );
@@ -110,7 +108,7 @@ export default async function AdminEmergencyContactsPage({
         getKey={(row) => row.id}
         compact
         caption="জরুরি সেবা ডিরেক্টরি"
-        empty={<AdminEmpty title="কোনো যোগাযোগের তথ্য নেই" description="পুলিশ বা অ্যাম্বুলেন্সের সেবার ধরন ও ফোন নম্বর যোগ করুন।" />}
+        empty={<AdminEmpty title="কোনো যোগাযোগের তথ্য নেই" description="জরুরি সেবার ধরন ও ফোন নম্বর যোগ করুন।" />}
       />
       <TablePager page={contacts.page} pageSize={contacts.pageSize} total={contacts.total} searchParams={resolved} />
 

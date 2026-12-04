@@ -12,7 +12,6 @@ import type { AdminFinancialRecord, AdminFinancialService, AdminFinancialSummary
 
 const SERVICE_OPTIONS: Array<{ value: AdminFinancialService; label: string }> = [
   { value: 'tolet', label: 'বাসা ভাড়া' },
-  { value: 'tutor', label: 'গৃহশিক্ষক' },
   { value: 'blood_donor', label: 'রক্তদাতা' },
   { value: 'wifi', label: 'WiFi' },
   { value: 'coaching', label: 'কোচিং' },

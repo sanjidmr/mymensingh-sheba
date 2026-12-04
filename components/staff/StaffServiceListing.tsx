@@ -8,7 +8,6 @@ import { STAFF_SERVICE_UI } from '@/lib/staff-types';
 import { STAFF_ACCENT_CLASSES } from '@/lib/staff-labels';
 import {
   STAFF_EXPERIENCE_OPTIONS,
-  KAJER_BUA_SALARY_PRESETS,
   type ServiceType,
 } from '@/lib/filter-definitions';
 import ServiceFilterBar from '@/components/filters/ServiceFilterBar';
@@ -48,13 +47,10 @@ export default function StaffServiceListing({ serviceSlug }: { serviceSlug: Staf
       const selectedAreaKey = areaNameKey(filters.areaId);
       result = result.filter((p) => p.areaIds.some((area) => areaNameKey(area) === selectedAreaKey));
     }
-    const workKey = serviceSlug === 'kajer-bua' ? 'workType' : 'serviceType';
+    const workKey = 'serviceType';
     if (typeof filters[workKey] === 'string' && filters[workKey] && filters[workKey] !== 'all') {
       const wt = filters[workKey] as string;
       result = result.filter((p) => p.workTypes.includes(wt));
-    }
-    if (typeof filters.workMode === 'string' && filters.workMode && filters.workMode !== 'all') {
-      result = result.filter((p) => p.workMode === filters.workMode && !!p.workMode);
     }
     if (
       typeof filters.experienceYears === 'string' &&
@@ -75,25 +71,11 @@ export default function StaffServiceListing({ serviceSlug }: { serviceSlug: Staf
     ) {
       result = result.filter((p) => p.availability === filters.availability);
     }
-    if (
-      typeof filters.salaryPreset === 'string' &&
-      filters.salaryPreset &&
-      filters.salaryPreset !== 'all'
-    ) {
-      const pre = KAJER_BUA_SALARY_PRESETS.find((o) => o.id === filters.salaryPreset);
-      if (pre) {
-        const min = pre.min ?? 0;
-        const max = pre.max ?? Infinity;
-        result = result.filter(
-          (p) => (p.salaryMin ?? 0) >= min && (p.salaryMax ?? Infinity) <= max
-        );
-      }
-    }
     if (filters.isEmergency === true) {
       result = result.filter((p) => p.isEmergency);
     }
     return result;
-  }, [profiles, filters, serviceSlug]);
+  }, [profiles, filters]);
 
   const hasActiveFilters = useMemo(
     () =>
@@ -172,7 +154,7 @@ export default function StaffServiceListing({ serviceSlug }: { serviceSlug: Staf
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filtered.map((profile) => (
-              <StaffProfileCard key={profile.id} profile={profile} serviceUi={serviceUi} imageless={serviceSlug === 'kajer-bua'} />
+              <StaffProfileCard key={profile.id} profile={profile} serviceUi={serviceUi} />
             ))}
           </div>
         )}

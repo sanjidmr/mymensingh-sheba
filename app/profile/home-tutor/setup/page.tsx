@@ -337,7 +337,7 @@ export default function HomeTutorSetupPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form onSubmit={handleSubmit} className="tutor-profile-form space-y-2.5 sm:space-y-3">
             <SectionCard title="পরিচিতি ও শিক্ষা" icon={GraduationCap}>
             {/* Profile photo (optional) */}
             <div>

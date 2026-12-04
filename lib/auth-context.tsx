@@ -21,10 +21,12 @@ import { apiFetch } from './api-fetch';
 import { Browser } from '@capacitor/browser';
 import { isNative } from './platform';
 import { removeDeviceToken } from './native-push';
-import { getRecentAuthRefreshFailure, isAbortError } from './fetch-with-timeout';
+import { getRecentAuthRefreshFailure, isAbortError, isTimeoutError } from './fetch-with-timeout';
 import { getTransientSessionRestoreMessage } from './auth/session-restore';
 import { getAuthErrorMessage } from './auth-error-messages';
+import { isConfirmedInvalidSessionError } from './admin/auth-guard-errors';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { getSiteOrigin } from './site-url';
 
 const NOT_CONFIGURED_MESSAGE =
   'ডেটাবেজ সংযোগ নেই। Supabase কনফিগারেশন যাচাই করে আবার চেষ্টা করুন।';
@@ -44,6 +46,17 @@ function describeDataError(error: unknown): string {
     typeof candidate.message === 'string' ? candidate.message : '',
   ].filter(Boolean);
   return details.join(': ') || 'Unknown database error';
+}
+
+function isAmbiguousAuthRequestError(error: unknown): boolean {
+  if (isAbortError(error) || isTimeoutError(error)) return true;
+  const message =
+    error && typeof error === 'object' && 'message' in error
+      ? String(error.message)
+      : error instanceof Error
+        ? error.message
+        : '';
+  return /failed to fetch|fetch failed|networkerror|network request failed/i.test(message);
 }
 
 function logAuthEvent(
@@ -176,6 +189,18 @@ function notificationLink(n: {
   return '/profile/requests';
 }
 
+function getAuthCallbackUrl(next: string): string {
+  if (isNative()) {
+    return `com.mymensinghsheba.app://auth/callback?next=${encodeURIComponent(next)}`;
+  }
+
+  const origin =
+    process.env.NODE_ENV === 'production' ? getSiteOrigin() : window.location.origin;
+  const callbackUrl = new URL('/auth/callback', origin);
+  callbackUrl.searchParams.set('next', next);
+  return callbackUrl.toString();
+}
+
 interface AuthContextType {
   user: UserProfile | null;
   toletProfile: ToletProfile | null;
@@ -208,6 +233,8 @@ interface AuthContextType {
     success: boolean;
     error?: string;
     needsConfirmation?: boolean;
+    profileNeedsRetry?: boolean;
+    outcomeUnknown?: boolean;
   }>;
   resetPassword: (phoneOrEmail: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -490,6 +517,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (activeUserIdRef.current !== userId) return { ok: false, retryable: true };
       if (profileError) {
         if (isAbortError(profileError)) return { ok: false, retryable: true };
+        if (isConfirmedInvalidSessionError(profileError)) {
+          clearSessionState();
+          return { ok: false };
+        }
         console.error('Signed-in profile lookup failed:', profileError);
         return { ok: false, retryable: true, error: describeDataError(profileError) };
       }
@@ -704,12 +735,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signal: AbortSignal
     ): Promise<void> => {
       if (!active || activeUserIdRef.current !== user.id) return;
+      let restoreTimedOut = false;
+      const restoreTimeout = window.setTimeout(() => {
+        pendingTimers.delete(restoreTimeout);
+        if (!active) return;
+        restoreTimedOut = true;
+        setAuthRestoreError(
+          'সাইন-ইন সেশন যাচাই করতে বেশি সময় লাগছে। আবার চেষ্টা করুন।'
+        );
+        setIsLoading(false);
+      }, 12_000);
+      pendingTimers.add(restoreTimeout);
       try {
         const result = await refreshUserData(client, user.id, user, signal);
         if (!active) return;
+        if (restoreTimedOut) return;
         if (result.ok) setAuthRestoreError('');
         if (result.retryable) {
           console.error('Auth session restore could not verify the profile:', result.error);
+          setAuthRestoreError(
+            'সংযোগের সমস্যায় সেশন যাচাই করা যাচ্ছে না। সংযোগ ঠিক হলে আবার চেষ্টা করুন।'
+          );
         }
         if (!result.ok && !result.retryable) {
           await client.auth.signOut();
@@ -720,7 +766,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.error('Auth session restore failed:', error);
         }
       } finally {
-        if (active) setIsLoading(false);
+        window.clearTimeout(restoreTimeout);
+        pendingTimers.delete(restoreTimeout);
+        if (active && !restoreTimedOut) setIsLoading(false);
       }
     };
 
@@ -845,14 +893,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: NOT_CONFIGURED_MESSAGE };
     }
     const target = isSafeInternalPath(next) ? next : '/profile';
-    let callback: string;
-    if (isNative()) {
-      callback = `com.mymensinghsheba.app://auth/callback?next=${encodeURIComponent(target)}`;
-    } else {
-      const callbackUrl = new URL('/auth/callback', window.location.origin);
-      callbackUrl.searchParams.set('next', target);
-      callback = callbackUrl.toString();
-    }
+    const callback = getAuthCallbackUrl(target);
     const { data, error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: callback, ...(isNative() ? { skipBrowserRedirect: true } : {}) },
@@ -982,14 +1023,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: NOT_CONFIGURED_MESSAGE };
       }
       const email = data.email.trim().toLowerCase();
-      const emailRedirectTo = new URL('/auth/callback', window.location.origin);
       const requestedTarget = isSafeInternalPath(data.next) ? data.next : '/profile';
-      const redirectTo = isNative()
-        ? `com.mymensinghsheba.app://auth/callback?next=${encodeURIComponent(requestedTarget)}`
-        : (() => {
-            emailRedirectTo.searchParams.set('next', requestedTarget);
-            return emailRedirectTo.toString();
-          })();
+      const redirectTo = getAuthCallbackUrl(requestedTarget);
       const { data: signUpData, error } = await client.auth.signUp({
         email,
         password: data.password,
@@ -999,6 +1034,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
       if (error) {
+        if (isAmbiguousAuthRequestError(error)) {
+          return {
+            success: false,
+            outcomeUnknown: true,
+            error: 'অনুরোধের ফল নিশ্চিত করা যায়নি। অ্যাকাউন্ট তৈরি হয়ে থাকতে পারে—ইমেইল দেখুন, অথবা আগে থেকেই অ্যাকাউন্ট থাকলে লগইন বা পাসওয়ার্ড পুনরুদ্ধার করুন।',
+          };
+        }
         return { success: false, error: getAuthErrorMessage(error, 'register') };
       }
       if (!signUpData.user) {
@@ -1008,14 +1050,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (signUpData.session) {
         const res = await refreshUserData(client, signUpData.user.id, signUpData.user);
         if (!res.ok) {
-          if (!res.retryable) await client.auth.signOut();
+          if (res.blocked) {
+            await client.auth.signOut();
+            return {
+              success: false,
+              error: 'অ্যাকাউন্ট তৈরি হয়েছে, তবে এই অ্যাকাউন্টে প্রবেশাধিকার বন্ধ। সহায়তার জন্য প্রশাসকের সঙ্গে যোগাযোগ করুন।',
+            };
+          }
+          if (!res.retryable && !res.profileMissing) await client.auth.signOut();
           return {
-            success: false,
-            error: res?.blocked
-              ? 'আপনার অ্যাকাউন্টটি স্থগিত বা বন্ধ। সহায়তার জন্য প্রশাসকের সঙ্গে যোগাযোগ করুন।'
-              : res.retryable
-                ? `অ্যাকাউন্ট যাচাই করতে সাময়িক সমস্যা হয়েছে: ${res.error || 'আবার চেষ্টা করুন।'}`
-                : 'প্রোফাইল তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।',
+            success: true,
+            profileNeedsRetry: true,
+            error: 'অ্যাকাউন্ট তৈরি হয়েছে, তবে প্রোফাইল তথ্য এখন লোড করা যাচ্ছে না। কিছুক্ষণ পর লগইন করে আবার চেষ্টা করুন।',
           };
         }
         return { success: true };
@@ -1033,10 +1079,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         error: 'এই ইমেইল দিয়ে অ্যাকাউন্ট তৈরি করা যায়নি। ইমেইলটি আগে ব্যবহার হয়ে থাকলে পাসওয়ার্ড পুনরুদ্ধার করুন।',
       };
     } catch (err: unknown) {
+      if (isAmbiguousAuthRequestError(err)) {
+        return {
+          success: false,
+          outcomeUnknown: true,
+          error: 'অনুরোধের ফল নিশ্চিত করা যায়নি। অ্যাকাউন্ট তৈরি হয়ে থাকতে পারে—ইমেইল দেখুন, অথবা আগে থেকেই অ্যাকাউন্ট থাকলে লগইন বা পাসওয়ার্ড পুনরুদ্ধার করুন।',
+        };
+      }
       return { success: false, error: getAuthErrorMessage(err, 'register') };
     } finally {
       setIsLoading(false);
     }
+
   };
 
   const resetPassword = async (phoneOrEmail: string) => {

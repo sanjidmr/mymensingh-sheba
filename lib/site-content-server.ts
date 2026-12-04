@@ -24,41 +24,62 @@ const OVERRIDE_KEYS = new Set([
   'seo',
 ]);
 
-const SITE_CONTENT_TIMEOUT_MS = 3500;
+const SITE_CONTENT_TIMEOUT_MS = 45_000;
+const SITE_CONTENT_ATTEMPTS = 3;
 
 async function withSiteContentTimeout<T>(
-  work: (signal: AbortSignal) => Promise<T>,
-  fallback: T
+  work: (signal: AbortSignal) => Promise<T>
 ): Promise<T> {
-  const controller = new AbortController();
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      work(controller.signal),
-      new Promise<T>((resolve) => {
-        timeoutId = setTimeout(() => {
-          controller.abort();
-          resolve(fallback);
-        }, SITE_CONTENT_TIMEOUT_MS);
-      }),
-    ]);
-  } catch (error) {
-    if (!isAbortError(error)) {
-      console.warn(JSON.stringify({
-        event: 'site_content.override_lookup_failed',
-        reason: error instanceof Error ? error.message : String(error),
-      }));
+  for (let attempt = 0; attempt < SITE_CONTENT_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), SITE_CONTENT_TIMEOUT_MS);
+    try {
+      return await work(controller.signal);
+    } catch (error) {
+      if (!isTransientSiteContentFailure(error) || attempt === SITE_CONTENT_ATTEMPTS - 1) {
+        console.error(JSON.stringify({
+          event: 'site_content.override_lookup_failed',
+          attempts: attempt + 1,
+          reason: error instanceof Error ? error.message : String(error),
+        }));
+        throw error;
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
-    return fallback;
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
+    await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
   }
+
+  throw new Error('Public site content lookup exhausted retries.');
+}
+
+function isTransientSiteContentFailure(error: unknown): boolean {
+  const status = error && typeof error === 'object' && 'status' in error
+    ? Number(error.status)
+    : undefined;
+  const code = error && typeof error === 'object' && 'code' in error
+    ? String(error.code)
+    : '';
+  const responseCode = /^\d{3}$/.test(code) ? Number(code) : status;
+  const message = error && typeof error === 'object' && 'message' in error
+    ? String(error.message)
+    : String(error);
+  return isAbortError(error) ||
+    error instanceof TypeError ||
+    (responseCode !== undefined &&
+      (responseCode === 408 || responseCode === 429 || responseCode >= 500)) ||
+    /fetch(?: failed| error)|network|timeout|timed out|enotfound|econn|internal server error|bad gateway|service unavailable|gateway timeout|temporarily unavailable/i.test(message);
 }
 
 const readSiteContentOverrides = unstable_cache(async (): Promise<SiteContentOverrides> => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return {};
+  if (!url || !anonKey) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are required.');
+    }
+    return {};
+  }
 
   const client = createClient(url, anonKey, {
     auth: {
@@ -66,30 +87,20 @@ const readSiteContentOverrides = unstable_cache(async (): Promise<SiteContentOve
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
-    global: { fetch: fetchWithTimeout },
+    global: {
+      fetch: (input, init) => fetchWithTimeout(input, init, SITE_CONTENT_TIMEOUT_MS + 5_000),
+    },
   });
 
-  const fallback: SiteContentOverrides = {};
-  const result = await withSiteContentTimeout(async (signal) => {
+  return withSiteContentTimeout(async (signal) => {
     const { data, error } = await client
       .from('platform_settings')
       .select('key, value')
       .in('key', Array.from(OVERRIDE_KEYS))
       .abortSignal(signal);
 
-    if (error) {
-      if (!isAbortError(error)) {
-        console.warn(JSON.stringify({
-          event: 'site_content.override_lookup_failed',
-          code: error.code,
-          reason: error.message,
-        }));
-      }
-      return fallback;
-    }
-    if (!Array.isArray(data)) {
-      return fallback;
-    }
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error('Supabase returned an invalid site content response.');
 
     const overrides: SiteContentOverrides = {};
     for (const row of data) {
@@ -279,9 +290,7 @@ const readSiteContentOverrides = unstable_cache(async (): Promise<SiteContentOve
     }
 
     return overrides;
-  }, fallback);
-
-  return result;
+  });
 }, ['public-site-content-overrides-v1'], { revalidate: 120, tags: ['site-content'] });
 
 export const getSiteContentOverrides = cache(readSiteContentOverrides);
@@ -293,37 +302,17 @@ export async function getServiceSeoEntry(slug: string) {
 
 export const getSiteContentForViewer = cache(async (): Promise<SiteContentOverrides> => {
   const overrides = await getSiteContentOverrides();
-  const { createServerSideClient } = await import('./supabase/server');
-  const client = await createServerSideClient();
-  const { data, error } = client
-    ? await client.auth.getUser()
-    : { data: { user: null }, error: null };
-
-  if (error) {
-    console.error('Site contact access could not be verified.', error.message);
-  }
-  if (error || !data.user) {
-    const contact = overrides.site_contact;
-    return {
-      ...overrides,
-      site_contact: {
-        ...contact,
-        phone: contact?.phone ?? SITE_CONTACT_PHONE,
-        email: '',
-        socials: contact?.socials?.map((social) => ({ ...social, href: null })) ?? [],
-      },
-    };
-  }
+  const contact = overrides.site_contact;
 
   return {
     ...overrides,
     site_contact: {
-      ...overrides.site_contact,
-      phone: overrides.site_contact?.phone ?? SITE_CONTACT_PHONE,
-      email: overrides.site_contact?.email ?? SITE_CONTACT_EMAIL,
+      ...contact,
+      phone: contact?.phone ?? SITE_CONTACT_PHONE,
+      email: contact?.email ?? SITE_CONTACT_EMAIL,
       socials:
-        overrides.site_contact?.socials && overrides.site_contact.socials.length > 0
-          ? overrides.site_contact.socials
+        contact?.socials && contact.socials.length > 0
+          ? contact.socials
           : SITE_CONTACT_SOCIALS,
     },
   };

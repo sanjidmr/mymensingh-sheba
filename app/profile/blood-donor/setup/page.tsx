@@ -377,7 +377,7 @@ export default function BloodDonorSetupPage() {
                   disabled={loading}
                   className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-brand-200 px-5 py-3 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-50 disabled:opacity-50 sm:w-auto"
                 >
-                  {loading ? 'সংরক্ষণ হচ্ছে...' : 'জমা দেওয়া হয়নি সংরক্ষণ'}
+                  {loading ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ'}
                 </button>
               )}
               <Link

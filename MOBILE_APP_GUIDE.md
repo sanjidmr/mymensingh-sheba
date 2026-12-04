@@ -16,7 +16,8 @@ The Android WebView talks to Supabase directly for supported client operations. 
 
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase publishable/anon key. This is intentionally public and is protected by RLS.
-- `NEXT_PUBLIC_SITE_URL`: canonical website origin, normally `https://mymensinghsheba.com`.
+- `NEXT_PUBLIC_SITE_URL`: canonical website origin, for example `http://localhost:3000` locally or `https://mymensinghsheba.com` in production.
+- `ALLOWED_ORIGINS`: optional comma-separated website origins allowed to submit browser analytics; configure exact origins only, without paths.
 - Server-only on Vercel: `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `ADMIN_TELEGRAM_WORKER_SECRET`. Never add these to `NEXT_PUBLIC_*`.
 
 Set public Supabase values in Vercel for production/preview and in `.env.local` for local builds. `npm run build:app` embeds the public values present at build time into the exported app.

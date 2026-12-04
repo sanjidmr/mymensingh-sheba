@@ -34,7 +34,6 @@ export type AdminReportStatus = 'open' | 'resolved' | 'dismissed';
 export interface AdminDashboardStats {
   users: number;
   pendingVerifications: number;
-  publishedTutors: number;
   publishedDonors: number;
   activeStaff: number;
   openRequests: number;

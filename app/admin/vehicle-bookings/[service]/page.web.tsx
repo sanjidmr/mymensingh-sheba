@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { CalendarClock, MapPin, Phone } from 'lucide-react';
+import { CalendarClock, FilePlus2, MapPin, Phone } from 'lucide-react';
 import { AdminTable, type AdminColumn } from '@/components/admin/AdminTable';
 import { AdminEmpty, AdminError } from '@/components/admin/States';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -83,6 +83,11 @@ export default async function VehicleBookingsAdminPage({
         <span className="font-semibold">{SERVICE_LABELS[row.service_type]?.short ?? row.service_type}</span>
         <span>{row.passenger_count.toLocaleString('bn-BD')} জন যাত্রী</span>
         <span className="block text-admin-muted">{row.vehicle_preference}</span>
+        {row.service_type === 'car' && row.estimated_budget != null && (
+          <span className="block text-admin-muted">
+            আনুমানিক বাজেট: ৳{row.estimated_budget.toLocaleString('bn-BD')}
+          </span>
+        )}
       </span>
     ),
     },
@@ -106,6 +111,19 @@ export default async function VehicleBookingsAdminPage({
       key: 'notes',
       header: 'অতিরিক্ত তথ্য',
       render: (row) => <span className="block max-w-56 whitespace-pre-line text-xs text-admin-muted">{row.additional_info || '—'}</span>,
+    },
+    {
+      key: 'receipt',
+      header: 'পেমেন্ট রসিদ',
+      render: (row) => (
+        <Link
+          href={`/admin/receipts/new?sourceType=vehicle_booking&sourceId=${encodeURIComponent(row.id)}`}
+          className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-800/20 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+        >
+          <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+          রসিদ তৈরি করুন
+        </Link>
+      ),
     },
     {
       key: 'submitted',

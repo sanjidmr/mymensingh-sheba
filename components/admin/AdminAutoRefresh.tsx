@@ -10,7 +10,7 @@ export default function AdminAutoRefresh() {
   const router = useRouter();
 
   useEffect(() => {
-    if (pathname !== '/admin' && pathname !== '/admin/posts') return;
+    if (!pathname.startsWith('/admin')) return;
 
     const refresh = () => {
       if (document.visibilityState === 'visible') router.refresh();

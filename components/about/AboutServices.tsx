@@ -4,7 +4,6 @@ import {
   Droplet,
   GraduationCap,
   Home,
-  Sparkles,
   Truck,
   Zap,
 } from 'lucide-react';
@@ -23,12 +22,6 @@ const LEAD_SERVICE = {
 
 const SERVICES = [
   {
-    icon: Sparkles,
-    name: 'কাজের বুয়া',
-    text: 'রান্না, পরিষ্কার ও ঘরের কাজের জন্য ভরসাযোগ্য গৃহকর্মী।',
-    links: [{ label: 'সেবা দেখুন', href: '/kajer-bua' }],
-  },
-  {
     icon: Zap,
     name: 'ইলেক্ট্রিশিয়ান ও প্লাম্বার',
     text: 'শর্টসার্কিট, ওয়্যারিং, পাইপ লিক ও স্যানিটারি মেরামত।',
@@ -46,8 +39,8 @@ const SERVICES = [
   {
     icon: GraduationCap,
     name: 'গৃহশিক্ষক',
-    text: 'ময়মনসিংহের অভিজ্ঞ টিউটর — ক্লাস, মাধ্যম বা বিষয় অনুযায়ী।',
-    links: [{ label: 'সেবা দেখুন', href: '/home-tutor' }],
+    text: 'শ্রেণি, বিষয় ও এলাকা অনুযায়ী যাচাইকৃত শিক্ষক প্রোফাইল খুঁজুন।',
+    links: [{ label: 'শিক্ষক খুঁজুন', href: '/home-tutor' }],
   },
   {
     icon: Droplet,

@@ -8,7 +8,7 @@ import {
 } from '@/lib/admin/dev-service-role';
 import { STAFF_SERVICE_KEYS, type StaffProfile, type StaffServiceKey } from '@/lib/staff-types';
 import { VEHICLE_KINDS, type VehicleKind } from '@/lib/catalog-types';
-import { HOME_SERVICE_SLUGS, SERVICE_REQUEST_STATUSES } from './service-request-constants';
+import { ACTIVE_HOME_SERVICE_SLUGS, HOME_SERVICE_SLUGS, SERVICE_REQUEST_STATUSES } from './service-request-constants';
 
 /**
  * The admin console's server-side data layer.
@@ -179,21 +179,14 @@ export async function getAdminDataClient(): Promise<AdminClient | null> {
     }
   }
 
-  const { createServerSideClient } = await import('@/lib/supabase/server');
-  const client = await createServerSideClient();
-  if (!client) return null;
+  const [{ getCachedServerAuth }, { getCachedAdminProfile }] = await Promise.all([
+    import('@/lib/supabase/server'),
+    import('@/lib/admin/guard'),
+  ]);
+  const { client, user, error } = await getCachedServerAuth();
+  if (!client || error || !user) return null;
 
-  const {
-    data: { user },
-    error,
-  } = await client.auth.getUser();
-  if (error || !user) return null;
-
-  const { data: profile } = await client
-    .from('profiles')
-    .select('role, status')
-    .eq('id', user.id)
-    .maybeSingle();
+  const { profile } = await getCachedAdminProfile(client, user.id);
 
   if (!profile || profile.role !== 'admin') return null;
   if (profile.status && profile.status !== 'active') return null;
@@ -303,12 +296,16 @@ export interface AdminBadgeCounts {
   error?: string;
 }
 
+function readQueueBadgeCursor(value: unknown, key: 'requests' | 'approvals'): string | null | undefined {
+  if (!isRecord(value) || !(key in value)) return undefined;
+  const cursor = value[key];
+  if (cursor === null) return null;
+  if (typeof cursor !== 'string' || !Number.isFinite(Date.parse(cursor))) return undefined;
+  return cursor;
+}
+
 /**
- * Sidebar badge counts.
- *
- * One round trip for all of them. These are the numbers that tell an owner
- * where to look first, so they are counts of *actionable* items only — a
- * badge that counts completed work is a badge that never goes away.
+ * Counts newly created actionable items after each admin last viewed its queue.
  */
 export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
   const admin = await getAdminDataClient();
@@ -325,13 +322,46 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
   }
   const { client } = admin;
 
+  const cursors = await client.rpc('fn_admin_queue_badge_cursors');
+  if (cursors.error) {
+    return {
+      messages: 0,
+      posts: 0,
+      reports: 0,
+      requests: 0,
+      approvals: 0,
+      notifications: 0,
+      unavailable: true,
+      error: cursors.error.message,
+    };
+  }
+  const requestsSeenAt = readQueueBadgeCursor(cursors.data, 'requests');
+  const approvalsSeenAt = readQueueBadgeCursor(cursors.data, 'approvals');
+  if (requestsSeenAt === undefined || approvalsSeenAt === undefined) {
+    return {
+      messages: 0,
+      posts: 0,
+      reports: 0,
+      requests: 0,
+      approvals: 0,
+      notifications: 0,
+      unavailable: true,
+      error: 'অ্যাডমিন ব্যাজের দেখা-অবস্থা সঠিকভাবে পাওয়া যায়নি।',
+    };
+  }
+  const epoch = new Date(0).toISOString();
+
   const [
     messages,
     posts,
+    approvalPosts,
     reports,
     requests,
-    tutorApprovals,
+    staffReports,
+    tutorReports,
+    donorReports,
     toletApprovals,
+    tutorApprovals,
     donorApprovals,
     ownerApprovals,
     serviceApprovals,
@@ -343,35 +373,44 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
     client.from('contact_messages').select('id', { count: 'exact', head: true }).eq('status', 'new'),
     client.from('community_posts').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     client
+      .from('community_posts')
+      .select('id', { count: 'exact', head: true })
+      .gt('created_at', approvalsSeenAt ?? epoch)
+      .eq('status', 'pending'),
+    client
       .from('listing_reports')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'open'),
     client
       .from('service_requests')
       .select('id', { count: 'exact', head: true })
+      .gt('created_at', requestsSeenAt ?? epoch)
       .not('status', 'in', '("completed","cancelled","rejected")'),
-    client.from('home_tutor_profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending_approval'),
-    client.from('tolet_listings').select('id', { count: 'exact', head: true }).eq('status', 'pending_review'),
-    client.from('blood_donor_profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending_approval'),
-    client.from('tolet_profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending_approval'),
-    client.from('service_listings').select('id', { count: 'exact', head: true }).eq('status', 'pending').not('owner_id', 'is', null),
-    client.from('site_reviews').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    client.from('tutor_reviews').select('id', { count: 'exact', head: true }).eq('moderation_status', 'pending'),
-    client.from('directory_reviews').select('id', { count: 'exact', head: true }).eq('moderation_status', 'pending'),
-    client
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('target_role', 'admin')
-      .eq('is_read', false),
+    client.from('staff_profile_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+    client.from('tutor_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+    client.from('blood_donor_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+    client.from('tolet_listings').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('status', 'pending_review'),
+    client.from('home_tutor_profiles').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('status', 'pending_approval'),
+    client.from('blood_donor_profiles').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('status', 'pending_approval'),
+    client.from('tolet_profiles').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('status', 'pending_approval'),
+    client.from('service_listings').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('status', 'pending').not('owner_id', 'is', null),
+    client.from('site_reviews').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('status', 'pending'),
+    client.from('tutor_reviews').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('moderation_status', 'pending'),
+    client.from('directory_reviews').select('id', { count: 'exact', head: true }).gt('created_at', approvalsSeenAt ?? epoch).eq('moderation_status', 'pending'),
+    client.rpc('fn_admin_unread_notification_count'),
   ]);
 
   const failedQuery = [
     messages,
     posts,
+    approvalPosts,
     reports,
     requests,
-    tutorApprovals,
+    staffReports,
+    tutorReports,
+    donorReports,
     toletApprovals,
+    tutorApprovals,
     donorApprovals,
     ownerApprovals,
     serviceApprovals,
@@ -396,10 +435,10 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
   return {
     messages: messages.count ?? 0,
     posts: posts.count ?? 0,
-    reports: reports.count ?? 0,
+    reports: (reports.count ?? 0) + (staffReports.count ?? 0) + (tutorReports.count ?? 0) + (donorReports.count ?? 0),
     requests: requests.count ?? 0,
     approvals:
-      (posts.count ?? 0) +
+      (approvalPosts.count ?? 0) +
       (toletApprovals.count ?? 0) +
       (tutorApprovals.count ?? 0) +
       (donorApprovals.count ?? 0) +
@@ -408,7 +447,7 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
       (siteReviewApprovals.count ?? 0) +
       (tutorReviewApprovals.count ?? 0) +
       (directoryReviewApprovals.count ?? 0),
-    notifications: notifications.count ?? 0,
+    notifications: Number(notifications.data ?? 0),
     unavailable: false,
   };
 }
@@ -661,12 +700,13 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
       admin.client.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'customer'),
       admin.client.from('service_requests').select('id', { count: 'exact', head: true }).eq('status', 'new'),
       admin.client.from('blood_donor_profiles').select('id', { count: 'exact', head: true }).eq('status', 'approved'),
+      admin.client.rpc('fn_admin_unread_notification_count'),
     ]),
     Promise.all(postKinds.map((kind) =>
       admin.client.rpc('fn_admin_posts', {}, { head: true, count: 'exact' }).eq('kind', kind)
     )),
   ]);
-  const [completed, cancelled, rejected, customers, newRequests, approvedDonors] = otherCounts;
+  const [completed, cancelled, rejected, customers, newRequests, approvedDonors, unreadNotifications] = otherCounts;
   const countError =
     completed.error ??
     cancelled.error ??
@@ -674,6 +714,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     customers.error ??
     newRequests.error ??
     approvedDonors.error ??
+    unreadNotifications.error ??
     postKindCounts.find((result) => result.error)?.error;
   if (countError) return unavailableDashboardStats(dashboardDataIssue(countError));
   const stats = row as DashboardRpcStats;
@@ -696,6 +737,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     total_customers: customers.count ?? 0,
     new_service_requests: newRequests.count ?? 0,
     approved_blood_donors: approvedDonors.count ?? 0,
+    unread_admin_notifications: Number(unreadNotifications.data ?? 0),
     completed_requests: completed.count ?? 0,
     cancelled_requests: cancelled.count ?? 0,
     rejected_requests: rejected.count ?? 0,
@@ -811,7 +853,7 @@ export async function fetchDashboardPendingItems(limit = 10): Promise<{
     submitter: nameByUserId.get(row.user_id) || row.full_name,
     created_at: row.created_at,
     status: row.status,
-    href: `/admin/verifications?focus=${encodeURIComponent(row.id)}`,
+    href: `/admin/verifications/${row.id}`,
   }));
   const donorItems: DashboardPendingItem[] = (donors.data ?? []).map((row) => ({
     id: row.id,
@@ -1741,10 +1783,10 @@ export async function fetchServiceRequests(params: ListParams): Promise<AdminSer
   }
 
   const statusCounts = await Promise.all([
-    client.from('service_requests').select('id', { count: 'exact', head: true }).in('service_slug', [...HOME_SERVICE_SLUGS]),
+    client.from('service_requests').select('id', { count: 'exact', head: true }).in('service_slug', [...ACTIVE_HOME_SERVICE_SLUGS]),
     ...SERVICE_REQUEST_STATUSES.map((status) =>
       client.from('service_requests').select('id', { count: 'exact', head: true })
-        .in('service_slug', [...HOME_SERVICE_SLUGS])
+        .in('service_slug', [...ACTIVE_HOME_SERVICE_SLUGS])
         .eq('status', status)
     ),
   ]);
@@ -1768,7 +1810,7 @@ export async function fetchServiceRequests(params: ListParams): Promise<AdminSer
       'id, reference_code, customer_id, service_slug, service_type, profile_title, profile_id, contact_name, contact_phone, area_id, address_line, details, preferred_date, preferred_time, status, quotation, admin_notes, service_meta, pickup_area_id, destination_area_id, pickup_address, destination_address, pickup_floor, destination_floor, has_lift, parking_info, moving_items, photo_urls, attachment_url, created_at, updated_at',
       { count: 'exact' }
     )
-    .in('service_slug', [...HOME_SERVICE_SLUGS])
+    .in('service_slug', [...ACTIVE_HOME_SERVICE_SLUGS])
     .order('created_at', { ascending: false })
     .range(from, to);
 
@@ -1938,16 +1980,17 @@ export async function fetchAdminStaffPage(params: ListParams): Promise<AdminStaf
   if (!admin) return failed('অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
   const client = admin.client;
   const counts = await Promise.all([
-    client.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('is_active', true),
-    client.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('is_active', false),
-    client.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('is_verified', true),
+    client.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('is_active', true).in('service_slug', STAFF_SERVICE_KEYS),
+    client.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('is_active', false).in('service_slug', STAFF_SERVICE_KEYS),
+    client.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('is_verified', true).in('service_slug', STAFF_SERVICE_KEYS),
   ]);
   const countError = counts.find((result) => result.error);
   if (countError?.error) return failed(countError.error.message);
   let query = client
     .rpc('fn_admin_staff_profiles', {}, { count: 'exact' })
     .order('created_at', { ascending: false })
-    .range((params.page - 1) * params.pageSize, params.page * params.pageSize - 1);
+    .range((params.page - 1) * params.pageSize, params.page * params.pageSize - 1)
+    .in('service_slug', STAFF_SERVICE_KEYS);
   if (params.service && STAFF_SERVICE_KEYS.includes(params.service as StaffServiceKey)) {
     query = query.eq('service_slug', params.service);
   }
@@ -2046,6 +2089,9 @@ export async function fetchAdminStaffProfile(id: string): Promise<{
   if (error) return { profile: null, error: error.message };
   if (!data) return { profile: null };
   const row = data as unknown as Record<string, unknown>;
+  if (!STAFF_SERVICE_KEYS.includes(String(row.service_slug) as StaffServiceKey)) {
+    return { profile: null };
+  }
   return {
     profile: {
       id: String(row.id),
@@ -2426,6 +2472,7 @@ export function notificationTargetLink(relatedType: string | null, relatedId: st
     case 'donor_profile': return id ? `/admin/blood/donors/${id}` : '/admin/blood/donors';
     case 'home_tutor_profile':
     case 'tutor_profile': return id ? `/admin/verifications/${id}` : '/admin/verifications';
+    case 'tutor_review': return '/admin/approvals';
     case 'tolet_profile': return '/admin/approvals';
     case 'blood_request': return '/admin/notifications';
     case 'vehicle_request': return id ? `/admin/vehicle-requests/${id}` : '/admin/vehicle-requests';
@@ -2452,34 +2499,28 @@ export async function fetchAdminNotifications(
   const admin = await getAdminDataClient();
   if (!admin) return { rows: [], total: 0, page: 1, pageSize: params.pageSize, unavailable: true };
 
-  const from = (params.page - 1) * params.pageSize;
-  let query = admin.client
-    .from('notifications')
-    .select('id, title, body, type, related_type, related_id, is_read, created_at', { count: 'exact' })
-    .eq('target_role', 'admin')
-    .order('created_at', { ascending: false });
-
-  if (!preview) query = query.range(from, from + params.pageSize - 1);
-  else query = query.limit(params.pageSize);
-  if (params.status === 'read') query = query.eq('is_read', true);
-  if (params.status === 'unread') query = query.eq('is_read', false);
-  if (params.category) query = query.eq('related_type', params.category);
-  if (params.search) {
-    const escaped = params.search.replace(/[\\%_(),]/g, ' ').trim();
-    if (escaped) query = query.or(`title.ilike.%${escaped}%,body.ilike.%${escaped}%`);
-  }
-
-  const { data, count, error } = await query;
-  if (error || !data) {
+  const search = params.search?.replace(/[\\%_(),]/g, ' ').trim() || null;
+  const { data, error } = await admin.client.rpc('fn_admin_notifications_page', {
+    p_page: preview ? 1 : params.page,
+    p_page_size: preview ? Math.min(params.pageSize, 5) : params.pageSize,
+    p_status: params.status === 'read' || params.status === 'unread' ? params.status : null,
+    p_category: params.category || null,
+    p_search: search,
+  });
+  if (error || !data || typeof data !== 'object') {
     return failedPage(params, error?.message ?? 'নোটিফিকেশন লোড করা যায়নি।');
+  }
+  const result = data as { rows?: unknown; total?: unknown };
+  if (!Array.isArray(result.rows) || typeof result.total !== 'number') {
+    return failedPage(params, 'নোটিফিকেশন ডেটাবেজ থেকে সঠিকভাবে পাওয়া যায়নি।');
   }
 
   return {
-    rows: data.map((row) => ({
+    rows: (result.rows as Omit<AdminNotificationRow, 'link_href'>[]).map((row) => ({
       ...row,
       link_href: notificationTargetLink(row.related_type, row.related_id),
     })) as AdminNotificationRow[],
-    total: count ?? 0,
+    total: result.total,
     page: params.page,
     pageSize: params.pageSize,
     unavailable: false,
@@ -2489,13 +2530,13 @@ export async function fetchAdminNotifications(
 export async function fetchAdminUnreadNotificationCount(): Promise<number | null> {
   const admin = await getAdminDataClient();
   if (!admin) return null;
-  const { count, error } = await admin.client
-    .from('notifications')
-    .select('id', { count: 'exact', head: true })
-    .eq('target_role', 'admin')
-    .eq('is_read', false);
+  const { data, error } = await admin.client.rpc('fn_admin_unread_notification_count');
   if (error) throw new Error(`অপঠিত নোটিফিকেশন গণনা করা যায়নি: ${error.message}`);
-  return count ?? 0;
+  const count = Number(data ?? 0);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new Error('অপঠিত নোটিফিকেশন গণনা ডেটাবেজ থেকে সঠিকভাবে পাওয়া যায়নি।');
+  }
+  return count;
 }
 
 // ---------------------------------------------------------------------------
@@ -2568,7 +2609,7 @@ export async function fetchReports(params: ListParams): Promise<Paged<AdminRepor
   const [listings, staff, tutors, donors, communityPosts] = await Promise.all([
     build('listing_reports', 'listing', () => 'বাসা ভাড়া বিজ্ঞাপন', () => '/admin/tolet'),
     build('staff_profile_reports', 'staff', () => 'কর্মী প্রোফাইল', () => '/admin/services'),
-    build('tutor_reports', 'tutor', () => 'গৃহ শিক্ষক প্রোফাইল', () => '/admin/verifications'),
+    build('tutor_reports', 'tutor', () => 'গৃহশিক্ষক প্রোফাইল', () => '/admin/verifications'),
     build('blood_donor_reports', 'donor', () => 'রক্তদাতা প্রোফাইল', () => '/admin/blood/donors'),
     build('community_post_reports', 'community_post', () => 'কমিউনিটি পোস্ট', () => '/admin/posts'),
   ]);
@@ -2662,7 +2703,7 @@ export async function fetchServiceListings(params: ListParams, category?: string
   const admin = await getAdminDataClient();
   const emptyCounts = { total: 0, active: 0, inactive: 0 };
   if (!admin) return { ...failedPage<AdminServiceListingRow>(params, 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।'), counts: emptyCounts };
-  const validCategories = ['coaching', 'wifi', 'bus'];
+  const validCategories = ['coaching', 'wifi'];
   if (category && !validCategories.includes(category)) {
     return { ...failedPage<AdminServiceListingRow>(params, 'ক্যাটাগরি সঠিক নয়।'), counts: emptyCounts };
   }
@@ -2749,6 +2790,7 @@ export interface AdminVehicleBookingRow {
   passenger_count: number;
   requested_at: string;
   vehicle_preference: string;
+  estimated_budget: number | null;
   additional_info: string | null;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
   created_at: string;
@@ -2763,7 +2805,7 @@ export async function fetchVehicleBookings(
 
   let query = admin.client
     .from('vehicle_bookings')
-    .select('id, reference_code, service_type, passenger_name, mobile_number, current_address, pickup_location, destination, passenger_count, requested_at, vehicle_preference, additional_info, status, created_at', { count: 'exact' })
+    .select('id, reference_code, service_type, passenger_name, mobile_number, current_address, pickup_location, destination, passenger_count, requested_at, vehicle_preference, estimated_budget, additional_info, status, created_at', { count: 'exact' })
     .order('created_at', { ascending: false })
     .range((params.page - 1) * params.pageSize, params.page * params.pageSize - 1);
   if (serviceType) query = query.eq('service_type', serviceType);
@@ -2802,7 +2844,7 @@ export async function fetchAdminServiceListing(id: string): Promise<AdminService
 
 export interface AdminEmergencyContactRow {
   id: string;
-  service: 'doctor' | 'police' | 'ambulance' | 'fire_service';
+  service: 'police' | 'ambulance';
   name_bn: string;
   organization_bn: string | null;
   area_id: string | null;
@@ -2974,6 +3016,7 @@ export async function fetchEmergencyContacts(params: ListParams): Promise<Paged<
       { count: 'exact' }
     )
     .order('sort_order', { ascending: true })
+    .in('service', ['police', 'ambulance'])
     .range(from, to);
 
   const term = searchFilter(params.search, ['name_bn', 'organization_bn', 'phone']);
@@ -3188,7 +3231,27 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
       );
     }
 
-    const first = data[0] as (AdminApprovalRow & { total_count: number }) | undefined;
+    let first = data[0] as (AdminApprovalRow & { total_count: number }) | undefined;
+    if (!first && safePage > 1) {
+      const countResult = await admin.client.rpc('fn_admin_approval_queue', {
+        p_limit: 1,
+        p_offset: 0,
+      });
+      if (countResult.error || !Array.isArray(countResult.data)) {
+        return failedPage(
+          { page: safePage, pageSize: safePageSize },
+          countResult.error?.message ?? 'অনুমোদনের তালিকার মোট সংখ্যা পাওয়া যায়নি।'
+        );
+      }
+      first = countResult.data[0] as (AdminApprovalRow & { total_count: number }) | undefined;
+    }
+    const total = Number(first?.total_count ?? 0);
+    if (!Number.isFinite(total) || total < 0) {
+      return failedPage(
+        { page: safePage, pageSize: safePageSize },
+        'অনুমোদনের তালিকার মোট সংখ্যা সঠিকভাবে পাওয়া যায়নি।'
+      );
+    }
     return {
       rows: data.map((row) => {
         const value = row as AdminApprovalRow & { total_count: number };
@@ -3204,7 +3267,7 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
           created_at: value.created_at,
         };
       }),
-      total: typeof first?.total_count === 'number' ? first.total_count : 0,
+      total,
       page: safePage,
       pageSize: safePageSize,
       unavailable: false,

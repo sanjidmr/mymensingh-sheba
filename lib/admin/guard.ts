@@ -1,10 +1,12 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // ⚠️ DEV AUTH BYPASS — remove together with lib/dev-auth-bypass.ts.
 import { DEV_AUTH_BYPASS } from '@/lib/dev-auth-bypass';
 import { resolveDevAdminIdentity } from '@/lib/admin/dev-service-role';
 import { isConfirmedInvalidSessionError } from '@/lib/admin/auth-guard-errors';
+import { getCachedServerAuth } from '@/lib/supabase/server';
 
 function logGuardFailure(operation: string, error: unknown): void {
   const candidate =
@@ -46,6 +48,18 @@ export interface AdminSession {
   fullName: string;
 }
 
+export const getCachedAdminProfile = cache(async (
+  client: SupabaseClient,
+  userId: string
+) => {
+  const { data: profile, error } = await client
+    .from('profiles')
+    .select('full_name, role, status')
+    .eq('id', userId)
+    .maybeSingle();
+  return { profile, error };
+});
+
 async function hasSupabaseSessionCookie(): Promise<boolean> {
   const cookieStore = await cookies();
   return cookieStore
@@ -56,25 +70,21 @@ async function hasSupabaseSessionCookie(): Promise<boolean> {
 /** The signed-in user id, or null when no valid session exists. */
 export async function getAuthenticatedUserId(): Promise<string | null> {
   if (!(await hasSupabaseSessionCookie())) return null;
-  const { createServerSideClient } = await import('@/lib/supabase/server');
-  const supabase = await createServerSideClient();
-  if (!supabase) return null;
-
-  let result: Awaited<ReturnType<typeof supabase.auth.getUser>>;
+  let result: Awaited<ReturnType<typeof getCachedServerAuth>>;
   try {
-    result = await supabase.auth.getUser();
+    result = await getCachedServerAuth();
   } catch (error) {
     logGuardFailure('get_authenticated_user', error);
     throw new Error('Could not verify the authenticated user with Supabase.', { cause: error });
   }
-  const { data, error } = result;
+  if (!result.client) return null;
+  const { user, error } = result;
   if (error) {
     if (isConfirmedInvalidSessionError(error)) return null;
     logGuardFailure('get_authenticated_user', error);
     throw new Error('Could not verify the authenticated user with Supabase.', { cause: error });
   }
-  if (!data?.user) return null;
-  return data.user.id;
+  return user?.id ?? null;
 }
 
 /**
@@ -103,21 +113,15 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   }
 
   if (!(await hasSupabaseSessionCookie())) return null;
-  const { createServerSideClient } = await import('@/lib/supabase/server');
-  const supabase = await createServerSideClient();
-  if (!supabase) return null;
-
-  let authResult: Awaited<ReturnType<typeof supabase.auth.getUser>>;
+  let authResult: Awaited<ReturnType<typeof getCachedServerAuth>>;
   try {
-    authResult = await supabase.auth.getUser();
+    authResult = await getCachedServerAuth();
   } catch (error) {
     logGuardFailure('get_admin_session', error);
     throw new Error('Could not verify the admin session with Supabase.', { cause: error });
   }
-  const {
-    data: { user },
-    error: authError,
-  } = authResult;
+  const { client: supabase, user, error: authError } = authResult;
+  if (!supabase) return null;
   if (authError) {
     if (isConfirmedInvalidSessionError(authError)) return null;
     logGuardFailure('get_admin_session', authError);
@@ -134,12 +138,8 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   } | null;
   let profileError: { message: string } | null;
   try {
-    const result = await supabase
-      .from('profiles')
-      .select('full_name, role, status')
-      .eq('id', user.id)
-      .maybeSingle();
-    profile = result.data;
+    const result = await getCachedAdminProfile(supabase, user.id);
+    profile = result.profile;
     profileError = result.error;
   } catch (error) {
     logGuardFailure('get_admin_profile', error);

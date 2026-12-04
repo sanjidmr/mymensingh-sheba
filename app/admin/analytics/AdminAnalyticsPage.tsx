@@ -26,7 +26,6 @@ function displayLabel(key: string): string {
     'seat': 'সিট',
     'coaching': 'কোচিং',
     'wifi': 'WiFi',
-    'bus': 'বাস',
     'vehicle': 'যানবাহন',
     'home-tutor': 'গৃহশিক্ষক অনুরোধ',
     'pending': 'অপেক্ষমাণ',

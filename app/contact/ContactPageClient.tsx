@@ -3,7 +3,7 @@
 import type { Metadata } from 'next';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Facebook } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -65,6 +65,22 @@ export default function ContactPageClient() {
         <ContactPostCta />
         <ContactFaq />
         <ContactLocation contact={contact} />
+        <section className="mx-auto w-full max-w-4xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-8">
+          <div className="rounded-xl border border-brand-100 bg-white px-4 py-5 text-center shadow-sm sm:px-6">
+            <h2 className="text-lg font-extrabold leading-snug text-ink-900 sm:text-xl">
+              আমাদের সকল আপডেট পেতে ফেসবুক পেজে যুক্ত হন
+            </h2>
+            <a
+              href="https://www.facebook.com/share/1YTmXUL8FU/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#1877F2] px-5 text-sm font-extrabold text-white transition-colors hover:bg-[#1468d5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+            >
+              <Facebook className="h-5 w-5" aria-hidden="true" />
+              ফেসবুক পেজ খুলুন
+            </a>
+          </div>
+        </section>
         <ContactClosing />
       </main>
       <Footer highlightFacebook />

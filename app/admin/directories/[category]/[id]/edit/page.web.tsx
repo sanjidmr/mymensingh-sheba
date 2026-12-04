@@ -6,7 +6,8 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { fetchAdminServiceListing } from '@/lib/admin/queries';
 import type { ServiceCategory } from '@/lib/catalog-types';
 
-const CATEGORIES: ServiceCategory[] = ['wifi', 'coaching'];
+type FormServiceCategory = Exclude<ServiceCategory, 'bus'>;
+const CATEGORIES: FormServiceCategory[] = ['wifi', 'coaching'];
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export default async function EditServiceListingPage({
   params: Promise<{ category: string; id: string }>;
 }) {
   const { category, id } = await params;
-  if (!CATEGORIES.includes(category as ServiceCategory)) notFound();
+  if (!CATEGORIES.includes(category as FormServiceCategory)) notFound();
   let listing;
   try {
     listing = await fetchAdminServiceListing(id);
@@ -35,7 +36,7 @@ export default async function EditServiceListingPage({
   if (!listing || listing.category !== category) notFound();
   return (
     <div className="space-y-6">
-      <ServiceListingForm category={category as ServiceCategory} listing={listing} />
+      <ServiceListingForm category={category as FormServiceCategory} listing={listing} />
       <ListingSubEntities category={category as ServiceCategory} listingId={listing.id} />
     </div>
   );

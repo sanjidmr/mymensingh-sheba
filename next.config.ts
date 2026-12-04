@@ -7,6 +7,9 @@ const withBundleAnalyzer = bundleAnalyzer({
 });
 
 const imageConfig: NonNullable<NextConfig['images']> = {
+  formats: ['image/avif', 'image/webp'],
+  minimumCacheTTL: 86400,
+  qualities: [75, 85, 90],
   remotePatterns: [
     {
       protocol: 'https',
@@ -32,14 +35,29 @@ const imageConfig: NonNullable<NextConfig['images']> = {
 const nextConfig: NextConfig = {
   distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   productionBrowserSourceMaps: true,
-  images: {
-    unoptimized: true,
-  },
+  images: imageConfig,
   reactStrictMode: true,
+  experimental: {
+    staticGenerationMaxConcurrency: 1,
+    staticGenerationRetryCount: 2,
+  },
+  staticPageGenerationTimeout: 180,
   ...(!isApp
     ? {
         async headers() {
           return [
+            {
+              source: '/api/:path*',
+              headers: [
+                { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+              ],
+            },
+            {
+              source: '/((?!_next/static|_next/image|api/).*)',
+              headers: [
+                { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+              ],
+            },
             {
               source: '/:path*',
               headers: [
@@ -50,13 +68,16 @@ const nextConfig: NextConfig = {
                 { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
               ],
             },
+            {
+              source: '/_next/static/:path*',
+              headers: [
+                { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+              ],
+            },
           ];
         },
       }
     : {}),
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   typescript: {
     ignoreBuildErrors: false,
   },

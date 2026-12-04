@@ -25,13 +25,13 @@
 
 ## Emergency contacts
 
-- Uses the existing `emergency_contacts` table and its supported `doctor`,
-  `police`, `ambulance`, and `fire_service` categories.
+- Uses the existing `emergency_contacts` table without changing its schema or
+  deleting historical records; the current admin and public UI expose police
+  and ambulance contacts.
 - Existing admin-only CRUD, active public reads, source note, sort order, and
   service routes are reused. New contacts start inactive. Activation and
   deletion require confirmation, and server actions re-check admin access and
   RLS.
-- The homepage's doctor tile no longer claims 24/7 availability.
 - The database does not support an official-helpline category or fields for
   descriptions, operating hours, images/logos, or a last-verified date. No
   values or schema changes were invented for them.

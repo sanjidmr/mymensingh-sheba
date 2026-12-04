@@ -4,11 +4,10 @@ import { useContext } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import ServiceCard from '@/components/home/ServiceCard';
-import TutorCard from '@/components/home-tutor/TutorCard';
 import {
   loadToletCards,
-  loadTutorProfiles,
   loadDonorCards,
+  loadTutorCards,
   loadVehicleCards,
   loadMarketCards,
   loadNewsCards,
@@ -18,14 +17,18 @@ import type { HomePreviewCard } from '@/lib/home-preview';
 import { QueryCacheRestoringContext } from '@/lib/query-cache-context';
 import { useNearViewport } from '@/hooks/use-near-viewport';
 import VehicleCategoryCards from '@/components/vehicle-booking/VehicleCategoryCards';
+import DonorCard from '@/components/blood-donor/DonorCard';
+import TutorCard from '@/components/home-tutor/TutorCard';
+import { fetchPublishedDonors } from '@/lib/blood-donor-service';
+import { fetchPublishedTutors } from '@/lib/home-tutor-service';
 
 /** Serialisable loader keys. Resolved HERE (client) rather than passed from
  *  the page, because a Server Component may not hand a function to a Client
  *  Component — passing `load={loadToletCards}` down from HomePage 500'd. */
 export type ServiceRowSource =
   | 'tolet'
-  | 'tutor'
   | 'donor'
+  | 'tutor'
   | 'vehicle'
   | 'market'
   | 'news'
@@ -34,11 +37,12 @@ export type ServiceRowSource =
 const ROW_LOADERS = {
   tolet: loadToletCards,
   donor: loadDonorCards,
+  tutor: loadTutorCards,
   vehicle: loadVehicleCards,
   market: loadMarketCards,
   news: loadNewsCards,
   posts: loadCommunityPostCards,
-} satisfies Record<Exclude<ServiceRowSource, 'tutor'>, () => Promise<HomePreviewCard[]>>;
+} satisfies Record<ServiceRowSource, () => Promise<HomePreviewCard[]>>;
 
 interface ServiceRowSectionProps {
   kicker: string;
@@ -85,27 +89,35 @@ export default function ServiceRowSection({
   const { ref, isNearViewport } = useNearViewport<HTMLElement>();
   const imageMode = withImage && !hideImage;
 
-  const isTutor = source === 'tutor';
-  const load = source && !isTutor ? ROW_LOADERS[source] : undefined;
+  const isVehicleRental = source === 'vehicle';
+  const load = source ? ROW_LOADERS[source] : undefined;
   const query = useQuery({
     queryKey: ['home-preview', source],
     queryFn: () => {
       if (!load) throw new Error('A home preview source is required.');
       return load();
     },
-    enabled: source !== 'vehicle' && !isTutor && Boolean(load) && !isRestoring && isNearViewport,
+    enabled:
+      !isVehicleRental &&
+      source !== 'donor' &&
+      source !== 'tutor' &&
+      Boolean(load) &&
+      !isRestoring &&
+      isNearViewport,
     meta: { persist: true },
+  });
+  const donorQuery = useQuery({
+    queryKey: ['home-directory-donors'],
+    queryFn: () => fetchPublishedDonors(),
+    enabled: source === 'donor' && !isRestoring && isNearViewport,
   });
   const tutorQuery = useQuery({
-    queryKey: ['home-preview', 'tutor-profiles'],
-    queryFn: loadTutorProfiles,
-    enabled: isTutor && !isRestoring && isNearViewport,
-    meta: { persist: true },
+    queryKey: ['home-directory-tutors'],
+    queryFn: () => fetchPublishedTutors({ throwOnError: true }),
+    enabled: source === 'tutor' && !isRestoring && isNearViewport,
   });
-  const isVehicleRental = source === 'vehicle';
-  const items = isVehicleRental || isTutor ? [] : cards ?? query.data ?? null;
-  const tutors = isTutor ? tutorQuery.data ?? null : null;
-  const activeError = isTutor ? tutorQuery.error : query.error;
+  const items = isVehicleRental ? [] : cards ?? query.data ?? null;
+  const activeError = query.error;
   const error = activeError
     ? activeError instanceof Error
       ? activeError.message
@@ -113,7 +125,15 @@ export default function ServiceRowSection({
     : '';
 
   const shown = (items ?? []).slice(0, count);
-  const loading = (isTutor ? tutors === null : items === null) && !error;
+  const loading = items === null && !error;
+  const directoryLoading =
+    source === 'donor' ? donorQuery.isLoading : source === 'tutor' ? tutorQuery.isLoading : false;
+  const directoryError =
+    source === 'donor'
+      ? donorQuery.error
+      : source === 'tutor'
+        ? tutorQuery.error
+        : null;
 
   /**
    * How many of the fetched cards each breakpoint shows.
@@ -152,6 +172,50 @@ export default function ServiceRowSection({
         {/* Cards */}
         {isVehicleRental ? (
           <VehicleCategoryCards className="mt-4" />
+        ) : source === 'donor' ? (
+          directoryLoading ? (
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-44 animate-pulse rounded-xl border border-brand-100 bg-mist-100" />
+              ))}
+            </div>
+          ) : directoryError ? (
+            <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              রক্তদাতাদের তালিকা লোড করা যায়নি।
+            </p>
+          ) : (donorQuery.data?.length ?? 0) > 0 ? (
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+              {donorQuery.data!.slice(0, 6).map((donor) => (
+                <DonorCard key={donor.id} donor={donor} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-dashed border-brand-200 bg-white px-6 py-8 text-center text-sm text-ink-500">
+              এই মুহূর্তে কোনো রক্তদাতা তালিকাভুক্ত নেই।
+            </div>
+          )
+        ) : source === 'tutor' ? (
+          directoryLoading ? (
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="aspect-[4/5] animate-pulse rounded-xl border border-brand-100 bg-mist-100" />
+              ))}
+            </div>
+          ) : directoryError ? (
+            <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              গৃহশিক্ষকদের তালিকা লোড করা যায়নি।
+            </p>
+          ) : (tutorQuery.data?.length ?? 0) > 0 ? (
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+              {tutorQuery.data!.slice(0, 4).map((tutor) => (
+                <TutorCard key={tutor.id} tutor={tutor} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-dashed border-brand-200 bg-white px-6 py-8 text-center text-sm text-ink-500">
+              এই মুহূর্তে কোনো গৃহশিক্ষক তালিকাভুক্ত নেই।
+            </div>
+          )
         ) : error ? (
           <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             {error}
@@ -171,17 +235,9 @@ export default function ServiceRowSection({
               </div>
             ))}
           </div>
-        ) : (isTutor ? (tutors?.length ?? 0) > 0 : shown.length > 0) ? (
+        ) : shown.length > 0 ? (
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5 lg:gap-3">
-            {isTutor
-              ? (tutors ?? []).slice(0, count).map((tutor, index) => (
-                  <TutorCard
-                    key={tutor.id}
-                    tutor={tutor}
-                    className={visibilityAt(index)}
-                  />
-                ))
-              : shown.map((card, index) => (
+            {shown.map((card, index) => (
                   <ServiceCard
                     key={card.id}
                     card={

@@ -17,14 +17,12 @@ const CATEGORIES = [
   { value: 'community_post', label: 'কমিউনিটি পোস্ট' },
   { value: 'service_listing', label: 'WiFi ও অন্যান্য সেবা তালিকা' },
   { value: 'tolet_profile', label: 'বাসাভাড়া মালিক প্রোফাইল' },
-  { value: 'tutor_profile', label: 'গৃহশিক্ষক প্রোফাইল' },
   { value: 'donor_profile', label: 'রক্তদাতা প্রোফাইল' },
   { value: 'community_post_report', label: 'পোস্ট রিপোর্ট' },
   { value: 'community_post_reports', label: 'কমিউনিটি পোস্ট রিপোর্ট' },
   { value: 'tolet_listing_deleted', label: 'বাসাভাড়ার পোস্ট ডিলিট' },
   { value: 'listing_reports', label: 'লিস্টিং রিপোর্ট' },
   { value: 'staff_profile_reports', label: 'কর্মী রিপোর্ট' },
-  { value: 'tutor_reports', label: 'টিউটর রিপোর্ট' },
   { value: 'blood_donor_reports', label: 'রক্তদাতা রিপোর্ট' },
 ];
 
@@ -52,7 +50,9 @@ export default async function AdminNotificationsPage({
         count={result.unavailable ? undefined : `${result.total}টি নোটিফিকেশন · ${unreadCount ?? '—'}টি অপঠিত`}
       />
 
-      <AdminNotificationsSeen hasUnread={(unreadCount ?? 0) > 0} />
+      <AdminNotificationsSeen
+        notificationIds={result.unavailable ? [] : result.rows.filter((row) => !row.is_read).map((row) => row.id)}
+      />
 
       {result.unavailable ? (
         <AdminError

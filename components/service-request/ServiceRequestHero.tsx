@@ -28,7 +28,7 @@ export const REQUEST_FORM_ANCHOR = 'service-request-form';
  * which is what makes these five pages feel like part of the same site.
  */
 export default function ServiceRequestHero({ config }: ServiceRequestHeroProps) {
-  const cleanHero = ['basha-paltano', 'kajer-bua', 'electrician', 'plumber', 'ac-fridge'].includes(config.slug);
+  const cleanHero = ['basha-paltano', 'electrician', 'plumber', 'ac-fridge'].includes(config.slug);
 
   return (
     <section
@@ -89,14 +89,14 @@ export default function ServiceRequestHero({ config }: ServiceRequestHeroProps) 
                   config.compactHero
                     ? ''
                     : 'lg:min-h-[19rem]'
-                } ${config.slug === 'kajer-bua' ? 'object-contain' : 'object-cover'}`}
+                } object-cover`}
                 style={{ objectPosition: config.image.position }}
               />
             </div>
             {config.serviceHighlights && config.serviceHighlights.length > 0 && (
               <figcaption className="mt-2.5 rounded-xl border border-brand-100 bg-white p-3 sm:p-4">
                 <h2 className="text-xs font-bold text-ink-900">যে ধরনের কাজের সেবা পাবেন</h2>
-                {['kajer-bua', 'electrician', 'plumber'].includes(config.slug) && (
+                {['electrician', 'plumber'].includes(config.slug) && (
                   <p className="mt-0.5 text-[11px] font-medium text-ink-500">
                     এছাড়াও আরও প্রয়োজনীয় সেবা পাবেন
                   </p>

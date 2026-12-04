@@ -1168,7 +1168,7 @@ export default function CustomerListingForm({
           জমা দিন
         </button>
         <button type="button" onClick={() => void submit('draft')} disabled={busy} className={ghostBtn}>
-          জমা দেওয়া হয়নি হিসেবে সংরক্ষণ করুন
+          সংরক্ষণ
         </button>
       </div>
       <p className="text-[11.5px] leading-relaxed text-ink-400">

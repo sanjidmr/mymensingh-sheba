@@ -33,9 +33,10 @@ import {
 import { notifyCustomer, notifyAdminHub } from './notification-service';
 import { mockTrackListingMeta } from './tolet-tracking';
 import { DEMO_TOLET_LISTINGS, getDemoListing } from './tolet-demo-data';
-import { searchToletAreas } from './tolet-areas';
+import { getToletAreaById, searchToletAreas } from './tolet-areas';
 import { apiFetch } from './api-fetch';
 import { normalizePhone } from './phone';
+import { getSupabaseImageUrl } from './supabase-image';
 
 export const toletStorageConfigured = isSupabaseConfigured;
 const LISTING_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,6 +60,7 @@ function mapListingRow(row: RawListingRow): ToletListing {
   const c = toCamelObject(row) as Record<string, unknown>;
   const owner = row.owner || null;
   const isDemo = typeof c.id === 'string' && c.id.startsWith('demo-');
+  const rawAreaId = (c.areaId as string) || '';
   return {
     id: c.id as string,
     publicId: (c.serviceCode as string) || (c.publicId as string) || undefined,
@@ -70,7 +72,7 @@ function mapListingRow(row: RawListingRow): ToletListing {
     needsPhone: Boolean(c.needsPhone),
     title: (c.title as string) || '',
     propertyType: (c.propertyType as ToletListing['propertyType']) || 'flat',
-    areaId: (c.areaId as string) || '',
+    areaId: getToletAreaById(rawAreaId)?.id || rawAreaId,
     specificAddress: (c.specificAddress as string) || '',
     rentPrice: Number(c.rentPrice ?? 0),
     bedrooms: Number(c.bedrooms ?? 0),
@@ -148,6 +150,30 @@ async function attachApprovedListingPhones(
   }));
 }
 
+export async function fetchListingContactPhone(listingId: string): Promise<string | null> {
+  if (!LISTING_UUID_PATTERN.test(listingId)) return null;
+  const client = createClient();
+  if (!client) throw new Error('যোগাযোগের তথ্য পাওয়া যাচ্ছে না।');
+
+  const { data: authData, error: authError } = await client.auth.getUser();
+  if (authError) throw new Error('আপনার সেশন যাচাই করা যায়নি। আবার লগইন করে চেষ্টা করুন।');
+  if (!authData.user) throw new Error('যোগাযোগ করতে লগইন করুন।');
+
+  const { data, error } = await client.rpc('fn_public_tolet_listing_contacts', {
+    p_listing_ids: [listingId],
+  });
+  if (error) {
+    console.error('To-Let contact details could not be retrieved.', {
+      listingId,
+      message: error.message,
+    });
+    throw new Error('মালিকের যোগাযোগের তথ্য আনতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+  }
+
+  const phone = (data?.[0] as { phone?: unknown } | undefined)?.phone;
+  return typeof phone === 'string' ? normalizePhone(phone) : null;
+}
+
 function mapReportRow(row: Record<string, unknown>, reporterName = ''): ListingReport {
   const c = toCamelObject(row) as Record<string, unknown>;
   return {
@@ -196,19 +222,35 @@ function withShowcaseFallback(realListings: ToletListing[]): ToletListing[] {
 // Listing queries
 // ---------------------------------------------------------------------------
 
-export async function fetchPublicListings(): Promise<ToletListing[]> {
+export async function fetchPublicListings(
+  options: { throwOnError?: boolean } = {}
+): Promise<ToletListing[]> {
   // The demo showcase exists for local previews only. With Supabase configured
   // the directory shows real approvals alone — an empty table stays an empty
   // directory, never a fabricated one.
   if (!isSupabaseConfigured) return withShowcaseFallback(mockFetchPublicListings());
   const client = createClient();
-  if (!client) return [];
+  if (!client) {
+    const error = new Error('বাসা ভাড়ার বিজ্ঞাপন লোড করা যায়নি।');
+    if (options.throwOnError) throw error;
+    console.error('To-Let directory client could not be created.');
+    return [];
+  }
   const { data, error } = await client
     .from('tolet_listings')
     .select('id, owner_id, title, property_type, area_id, specific_address, rent_price, bedrooms, bathrooms, balconies, has_drawing_room, has_dining_room, total_rooms, floor, available_from, facilities, unavailable_facilities, description, photos, status, rejection_reason, is_verified, created_at, updated_at, published_at, service_code, needs_phone, owner:profiles!tolet_listings_owner_id_fkey(full_name, is_verified)')
     .eq('status', 'approved')
     .order('created_at', { ascending: false });
-  if (error) return [];
+  if (error) {
+    console.error('Public To-Let listings could not be loaded.', {
+      code: error.code,
+      message: error.message,
+    });
+    if (options.throwOnError) {
+      throw new Error('বাসা ভাড়ার বিজ্ঞাপন লোড করা যায়নি। আবার চেষ্টা করুন।');
+    }
+    return [];
+  }
   const real = (data || []).map((row: RawListingRow) => mapListingRow(row));
   real.forEach(rememberListingMeta);
   return real;
@@ -216,7 +258,7 @@ export async function fetchPublicListings(): Promise<ToletListing[]> {
 
 export async function fetchListingById(
   id: string,
-  options: { includeContact?: boolean } = {}
+  options: { includeContact?: boolean; throwOnError?: boolean } = {}
 ): Promise<ToletListing | null> {
   if (!isSupabaseConfigured) {
     const demo = getDemoListing(id);
@@ -227,13 +269,23 @@ export async function fetchListingById(
     return mockFetchListingById(id) || null;
   }
   const client = createClient();
-  if (!client) return null;
+  if (!client) {
+    if (options.throwOnError) throw new Error('বিজ্ঞাপনের তথ্য লোড করা যায়নি।');
+    return null;
+  }
   const { data, error } = await client
     .from('tolet_listings')
     .select('id, owner_id, title, property_type, area_id, specific_address, rent_price, bedrooms, bathrooms, balconies, has_drawing_room, has_dining_room, total_rooms, floor, available_from, facilities, unavailable_facilities, description, photos, status, rejection_reason, is_verified, created_at, updated_at, published_at, service_code, needs_phone, owner:profiles!tolet_listings_owner_id_fkey(full_name, is_verified)')
     .eq('id', id)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) {
+    console.error('To-Let listing could not be loaded.', { listingId: id, message: error.message });
+    if (options.throwOnError) {
+      throw new Error('বিজ্ঞাপনের তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।');
+    }
+    return null;
+  }
+  if (!data) return null;
   let listing = mapListingRow(data as RawListingRow);
   if (options.includeContact && LISTING_UUID_PATTERN.test(listing.id)) {
     [listing] = await attachApprovedListingPhones(client, [listing]);
@@ -924,8 +976,9 @@ export async function uploadListingPhotos(
 }
 
 /** Resolves a photo raw value (full URL / blob / data URI / storage path) to a displayable src. */
-export function resolveListingPhotoUrl(src: string): string {
+export function resolveListingPhotoUrl(src: string, width = 720, quality = 85): string {
   if (!src) return '';
-  if (/^(https?:|blob:|data:)/.test(src)) return src;
+  if (/^https?:/.test(src)) return getSupabaseImageUrl(src, width, quality);
+  if (/^(blob:|data:)/.test(src)) return src;
   return src;
 }

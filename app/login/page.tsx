@@ -18,6 +18,8 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 const AUTH_CALLBACK_ERROR =
   'লগইন যাচাই করা যায়নি। লিংকটি মেয়াদোত্তীর্ণ হতে পারে—আবার চেষ্টা করুন।';
+const PROFILE_CALLBACK_ERROR =
+  'অ্যাকাউন্ট যাচাই হয়েছে, তবে প্রোফাইল তথ্য এখন লোড করা যাচ্ছে না। সংযোগ ঠিক হলে আবার চেষ্টা করুন।';
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -37,7 +39,11 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState(() =>
-    searchParams.get('error') === 'auth' ? AUTH_CALLBACK_ERROR : ''
+    searchParams.get('error') === 'auth'
+      ? AUTH_CALLBACK_ERROR
+      : searchParams.get('error') === 'profile'
+        ? PROFILE_CALLBACK_ERROR
+        : ''
   );
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -157,17 +163,23 @@ function LoginForm() {
         </div>
       }
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-1">
-        {displayedError && (
-          <p
-            role="alert"
-            className="mb-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] leading-relaxed text-rose-900"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
-            {displayedError}
-          </p>
-        )}
+      <GoogleSignInButton onClick={handleGoogleSignIn} loading={googleLoading || loading} />
+      <div className="my-3 flex items-center gap-3 text-[11px] font-semibold text-ink-400">
+        <span className="h-px flex-1 bg-brand-100" />
+        অথবা
+        <span className="h-px flex-1 bg-brand-100" />
+      </div>
+      {displayedError && (
+        <p
+          role="alert"
+          className="mb-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] leading-relaxed text-rose-900"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+          {displayedError}
+        </p>
+      )}
 
+      <form onSubmit={handleSubmit} noValidate className="space-y-1">
         <AuthField
           label="ইমেইল"
           type="email"
@@ -207,12 +219,6 @@ function LoginForm() {
           />
         </div>
       </form>
-      <div className="my-3 flex items-center gap-3 text-[11px] font-semibold text-ink-400">
-        <span className="h-px flex-1 bg-brand-100" />
-        অথবা
-        <span className="h-px flex-1 bg-brand-100" />
-      </div>
-      <GoogleSignInButton onClick={handleGoogleSignIn} loading={googleLoading || loading} />
     </AuthShell>
   );
 }

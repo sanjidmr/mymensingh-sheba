@@ -179,6 +179,29 @@ const TOLET_ONLY_BY_ID: Map<string, MCCArea> = new Map(
   TOLET_ONLY_AREAS.map((area) => [area.id, area])
 );
 
+function areaLookupKey(value: string): string {
+  return value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+}
+
+const TOLET_AREA_BY_LOOKUP_KEY = new Map<string, MCCArea>();
+for (const area of [...TOLET_ONLY_AREAS, ...TOLET_ALL_AREAS]) {
+  for (const value of [area.id, area.nameBn, area.nameEn, ...area.aliases]) {
+    const key = areaLookupKey(value);
+    if (key && !TOLET_AREA_BY_LOOKUP_KEY.has(key)) {
+      TOLET_AREA_BY_LOOKUP_KEY.set(key, area);
+    }
+  }
+}
+const maskanda = getAreaById('maskanda');
+if (maskanda) TOLET_AREA_BY_LOOKUP_KEY.set('mashkanda', maskanda);
+const sankipara = getAreaById('sankipara');
+if (sankipara) {
+  TOLET_AREA_BY_LOOKUP_KEY.set('shankiparademo', sankipara);
+  TOLET_AREA_BY_LOOKUP_KEY.set('shankhiparademo', sankipara);
+  TOLET_AREA_BY_LOOKUP_KEY.set('shankiparardemo', sankipara);
+  TOLET_AREA_BY_LOOKUP_KEY.set('shankipara', sankipara);
+}
+
 /** Every selectable area in the To-Let system (existing + the 9 additions). */
 export function getToletAreas(): MCCArea[] {
   return TOLET_ALL_AREAS;
@@ -201,7 +224,12 @@ export function searchToletAreas(query: string): MCCArea[] {
  */
 export function getToletAreaById(id: string | null | undefined): MCCArea | undefined {
   if (!id) return undefined;
-  return TOLET_ONLY_BY_ID.get(id) ?? getAreaById(id);
+  const lookupKey = areaLookupKey(id);
+  return (
+    TOLET_ONLY_BY_ID.get(id) ??
+    TOLET_AREA_BY_LOOKUP_KEY.get(lookupKey) ??
+    getAreaById(id)
+  );
 }
 
 /**

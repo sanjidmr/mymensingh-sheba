@@ -46,25 +46,35 @@ import type { HomeTutorProfile } from '@/lib/supabase/types';
 function TutorProfileContent({ tutorId }: { tutorId: string }) {
   const { user } = useAuth();
   const [tutor, setTutor] = useState<HomeTutorProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
+  const [loadedTutorId, setLoadedTutorId] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [submission, setSubmission] = useState<ServiceRequestSuccessData | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetchPublishedTutorById(tutorId).then((data) => {
-      if (cancelled) return;
-      setTutor(data);
-      setLoading(false);
-    }).catch(() => {
-      if (!cancelled) setLoading(false);
-    });
+    fetchPublishedTutorById(tutorId, { throwOnError: true })
+      .then((data) => {
+        if (cancelled) return;
+        setLoadError('');
+        setTutor(data);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setTutor(null);
+          setLoadError(error instanceof Error ? error.message : 'প্রোফাইলটি লোড করা যায়নি।');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedTutorId(tutorId);
+      });
     return () => {
       cancelled = true;
     };
-  }, [tutorId]);
+  }, [tutorId, retryCount]);
 
-  if (loading) {
+  if (loadedTutorId !== tutorId) {
     return (
       <div className="min-h-screen bg-mist-50">
         <Navbar />
@@ -81,6 +91,23 @@ function TutorProfileContent({ tutorId }: { tutorId: string }) {
       <div className="min-h-screen bg-mist-50">
         <Navbar />
         <div className="mx-auto max-w-5xl px-4 py-20 text-center">
+          {loadError ? (
+            <>
+              <p role="alert" className="text-sm font-semibold text-rose-800">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoadError('');
+                  setLoadedTutorId(null);
+                  setRetryCount((count) => count + 1);
+                }}
+                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800"
+              >
+                আবার চেষ্টা করুন
+              </button>
+            </>
+          ) : (
+            <>
           <GraduationCap className="mx-auto mb-4 h-12 w-12 text-ink-300" aria-hidden="true" />
           <h1 className="text-lg font-bold text-ink-900">প্রোফাইলটি পাওয়া যায়নি</h1>
           <p className="mt-2 text-sm text-ink-500">
@@ -93,6 +120,8 @@ function TutorProfileContent({ tutorId }: { tutorId: string }) {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             গৃহশিক্ষক তালিকায় ফিরে যান
           </Link>
+            </>
+          )}
         </div>
       </div>
     );

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { runAdminAction, type ActionResult } from '@/lib/admin/actions';
 
 /**
- * Report moderation across all five report tables.
+ * Report moderation across the active report tables.
  *
  * The tables are addressed by name because they have different columns and no
  * shared key. Resolving a report is a single status write; the interesting

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import { MapPin, Phone, Mail, ShieldCheck, Facebook, MessageCircle } from 'lucide-react';
 import { LAUNCH_SERVICES } from '@/lib/services-data';
 import { CONTACT_FORM_ANCHOR, FACEBOOK_PAGE_URL, SITE_CONTACT } from '@/lib/site-contact';
@@ -14,7 +15,7 @@ import {
 } from '@/lib/site-content';
 import { useAuth } from '@/lib/auth-context';
 import { fetchSiteContentOverrides } from '@/lib/site-content-client';
-import { PUBLIC_PHONE_TEL } from '@/lib/site-contact';
+import { PUBLIC_PHONE, PUBLIC_WHATSAPP_URL } from '@/lib/site-contact';
 
 /**
  * The public footer.
@@ -23,11 +24,23 @@ import { PUBLIC_PHONE_TEL } from '@/lib/site-contact';
  * public site-content endpoint. The hotline is fixed in the site contact config.
  */
 export default function Footer({ highlightFacebook = false }: { highlightFacebook?: boolean } = {}) {
+  const pathname = usePathname();
   const { user, isLoading } = useAuth();
   const currentYear = 2026;
   const [overrides, setOverrides] = useState<SiteContentOverrides>();
+  const isPostingForm =
+    pathname === '/dashboard/new' ||
+    /^\/dashboard\/(coaching|wifi)\/new\/?$/.test(pathname) ||
+    /^\/dashboard\/(coaching|wifi)\/[^/]+\/edit\/?$/.test(pathname) ||
+    /^\/profile\/tolet\/(new|setup)\/?$/.test(pathname) ||
+    /^\/profile\/tolet\/[^/]+\/edit\/?$/.test(pathname) ||
+    /^\/profile\/(home-tutor|blood-donor)\/(setup|edit)\/?$/.test(pathname) ||
+    /^\/profile\/posts\/[^/]+\/[^/]+\/edit\/?$/.test(pathname) ||
+    /^\/(buy-sell|jobs|news)\/create\/?$/.test(pathname) ||
+    /^\/news\/editor\/(?:create|[^/]+\/edit)\/?$/.test(pathname);
 
   useEffect(() => {
+    if (isPostingForm) return;
     let active = true;
     fetchSiteContentOverrides()
       .then((payload) => {
@@ -38,7 +51,7 @@ export default function Footer({ highlightFacebook = false }: { highlightFaceboo
     return () => {
       active = false;
     };
-  }, []);
+  }, [isPostingForm]);
 
   const contact = mergeSiteContact(overrides);
   const services = mergeLaunchServices(LAUNCH_SERVICES, overrides?.launch_services);
@@ -47,27 +60,25 @@ export default function Footer({ highlightFacebook = false }: { highlightFaceboo
     (s) =>
       [
         'tolet',
-        'kajer-bua',
         'electrician',
         'plumber',
         'home-moving',
         'home-tutor',
         'blood-donor',
-        'doctor',
         'police',
         'ambulance',
-        'fire-service',
       ].includes(s.slug)
   );
   const serviceHref: Record<string, string> = {
-    doctor: '/doctors',
+    'home-tutor': '/home-tutor',
     police: '/police',
     ambulance: '/ambulance',
-    'fire-service': '/fireservice',
   };
 
   const footerContent = overrides?.footer_content ?? DEFAULT_FOOTER_CONTENT;
   const companyLinks = footerContent.companyLinks;
+
+  if (isPostingForm) return null;
 
   return (
     <footer className="border-t border-brand-900 bg-brand-950 text-brand-100/80">
@@ -105,11 +116,13 @@ export default function Footer({ highlightFacebook = false }: { highlightFaceboo
             <div className="mt-2 space-y-1 text-[13px]">
               {contact.phone ? (
                 <a
-                  href={`tel:${PUBLIC_PHONE_TEL}`}
+                  href={PUBLIC_WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-2.5 text-brand-100/70 transition-colors hover:text-white"
                 >
                   <Phone className="h-4 w-4 text-brand-300" />
-                  {contact.phone}
+                  {PUBLIC_PHONE}
                 </a>
               ) : (
                 <a href={`/#${CONTACT_FORM_ANCHOR}`} className="flex items-center gap-2.5 text-brand-100/70">

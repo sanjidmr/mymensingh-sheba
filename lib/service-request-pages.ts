@@ -1,7 +1,7 @@
 /**
  * ============================================================================
- * Service Request Pages — content + form schema for the five "book a service"
- * pages: কাজের বুয়া · ইলেকট্রিশিয়ান · প্লাম্বার · বাসা পাল্টানো · এসি ও ফ্রিজ
+ * Service Request Pages — content + form schema for the four active "book a service"
+ * pages: ইলেকট্রিশিয়ান · প্লাম্বার · বাসা পাল্টানো · এসি ও ফ্রিজ
  * ============================================================================
  *
  * WHY THIS FILE EXISTS
@@ -22,7 +22,6 @@
  */
 
 export type RequestServiceSlug =
-  | 'kajer-bua'
   | 'electrician'
   | 'plumber'
   | 'basha-paltano'
@@ -198,98 +197,6 @@ const REQUEST_INBOX_TRUST: ServiceTrustPoint = {
   icon: 'inbox',
   title: 'সরাসরি অনুরোধ তালিকায়',
   body: 'পাঠানো অনুরোধ সরাসরি আমাদের অনুরোধ বোর্ডে জমা হয়, তাই আলাদা করে ফোন বা ইমেইল করার দরকার নেই।',
-};
-
-const CUSTOM_REQUEST_TRUST: ServiceTrustPoint = {
-  icon: 'clipboard',
-  title: 'প্রয়োজন অনুযায়ী অনুরোধ',
-  body: 'কাজের ধরন, সমস্যা ও সময় জিজ্ঞেস করে এমন একটি অনুরোধ পাঠান, যা সংশ্লিষ্ট কাজের লোকের সাথে মেলানোর জন্য ব্যবহৃত হয়।',
-};
-
-/* -------------------------------------------------------------------------- */
-/* ১. কাজের বুয়া                                                             */
-/* -------------------------------------------------------------------------- */
-
-const KAJER_BUA: ServiceRequestPageConfig = {
-  slug: 'kajer-bua',
-  eyebrow: 'গৃহকর্মী সেবা',
-  title: 'কাজের বুয়া',
-  description:
-    'ঘরের কাজের ধরন ও সময় জানিয়ে সেবা অনুরোধ পাঠান।',
-  metaTitle: 'কাজের বুয়া সেবা অনুরোধ পাঠান | Mymensingh Sheba',
-  metaDescription:
-    'ময়মনসিংহ সিটি কর্পোরেশন এলাকায় কাজের বুয়ার অনুরোধ পাঠান — কাজের ধরন, শিফট ও সময় জিজ্ঞেস করে এমন ছক। মোবাইল নম্বর ও ঠিকানা দিয়ে অনুরোধ জমা দিন।',
-  image: {
-    src: '/kajerbua.jpg',
-    alt: 'রান্নাঘরে কাজ করছেন একজন গৃহকর্মী',
-    position: 'center',
-  },
-  benefits: [
-    { title: 'কাজের ধরন জানান', body: 'রান্না, পরিষ্কার বা অন্য কাজ লিখুন।' },
-    { title: 'সময় ও ঠিকানা দিন', body: 'কখন থেকে দরকার এবং কোথায়—তা জানান।' },
-  ],
-  trustHeading: 'কেন Mymensingh Sheba থেকে সেবা নেবেন?',
-  trustIntro:
-    'কাজের বুয়া খোঁজা মানে কারো সঙ্গে নিজের ঠিকানা ও পরিবারের তথ্য ভাগ করা। তাই আমরা যা করতে পারি তা-ই বলি, আর যা পারি না তা বলি না।',
-  trustPoints: [
-    CUSTOM_REQUEST_TRUST,
-    {
-      icon: 'map',
-      title: 'শুধু ময়মনসিংহ সিটি কর্পোরেশনের ভেতরে',
-      body: 'ময়মনসিংহ সিটি কর্পোরেশন এলাকার তালিকা থেকে ঠিকানা বেছে নিতে হয়। শহরের বাইরের ঠিকানা এখানে গ্রহণ করা হয় না।',
-    },
-    CORE_TRUST[1],
-    {
-      icon: 'lock',
-      title: 'ঠিকানা শুধু কাজের জন্য',
-      body: 'আপনার দেওয়া ঠিকানা কোনো পাবলিক তালিকায় দেখানো হয় না — শুধু আপনার অনুরোধটি সংশ্লিষ্ট কাজের লোকের সাথে মেলানোর জন্য ব্যবহার হয়।',
-    },
-    {
-      icon: 'verify',
-      title: 'যতটা সম্ভব তথ্য যাচাই',
-      body: 'যে নম্বর ও ঠিকানা দেওয়া হয়, বাস্তব কিনা তা যাচাই করার চেষ্টা করা হয়। তবে প্রতিটি অনুরোধকে “যাচাইকৃত” বলে দাবি করা হয় না।',
-    },
-    REQUEST_INBOX_TRUST,
-  ],
-  serviceTypesLabel: 'কাজের বিবরণ',
-  serviceTypes: [
-    { id: 'part_time', labelBn: 'ছুটা বুয়া' },
-    { id: 'full_time', labelBn: 'বাধা বুয়া' },
-    { id: 'baby_care', labelBn: 'বেবি কেয়ার' },
-    { id: 'patient_care', labelBn: 'পেশেন্ট কেয়ার' },
-    { id: 'cooking', labelBn: 'রান্নার কাজ' },
-    { id: 'bachelor_cooking', labelBn: 'ব্যাচেলর রান্নার বুয়া' },
-    { id: 'cleaning', labelBn: 'বাসা পরিষ্কার' },
-    { id: 'laundry', labelBn: 'কাপড় ধোয়া ও ঘর গোছানো' },
-  ],
-  serviceHighlights: [
-    'ছুটা বুয়া',
-    'বাধা বুয়া',
-    'বেবি কেয়ার',
-    'পেশেন্ট কেয়ার',
-    'রান্নার কাজ',
-    'ব্যাচেলর রান্নার বুয়া',
-    'বাসা পরিষ্কার',
-    'কাপড় ধোয়া ও ঘর গোছানো',
-  ],
-  locations: [
-    {
-      key: 'work',
-      label: 'যে বাসায় কাজ দরকার',
-      helper: 'কাজের বুয়া যে বাসায় আসবেন, সেই বাসার ঠিকানা।',
-      required: true,
-    },
-  ],
-  fields: [],
-  showTimeField: true,
-  dateLabel: 'কখন থেকে প্রয়োজন?',
-  minimalForm: true,
-  compactHero: true,
-  requireDetails: true,
-  detailsLabel: 'আপনার কাজ সম্পর্কে বিস্তারিত লিখুন',
-  detailsPlaceholder: 'কী কাজ দরকার এবং আপনার বিশেষ কোনো নির্দেশনা থাকলে নিজের ভাষায় লিখুন।',
-  detailsHint: 'আপনার প্রয়োজনীয় কাজটি নিজের ভাষায় লিখুন।',
-  photoHint: 'কাজের বাসার ছবি দিলে জায়গা ও পরিবেশ বুঝতে সাহায্য হয়',
 };
 
 /* -------------------------------------------------------------------------- */
@@ -755,7 +662,6 @@ const AC_FRIDGE: ServiceRequestPageConfig = {
 /* -------------------------------------------------------------------------- */
 
 export const SERVICE_REQUEST_PAGES: Record<RequestServiceSlug, ServiceRequestPageConfig> = {
-  'kajer-bua': KAJER_BUA,
   electrician: ELECTRICIAN,
   plumber: PLUMBER,
   'basha-paltano': BASHA_PALTANO,

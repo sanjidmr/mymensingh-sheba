@@ -5,14 +5,13 @@ import {
   Wrench,
   Car,
   Wind,
-  GraduationCap,
-  Sparkles,
   Move,
   Briefcase,
   Newspaper,
   ShoppingBag,
   Wifi,
   BookOpen,
+  GraduationCap,
   ShieldCheck,
   Ambulance,
   HeartHandshake,
@@ -81,12 +80,9 @@ export const DAILY_CATEGORY: HomepageCategory = {
   id: 'daily',
   title: 'জনপ্রিয় সেবা',
   description:
-    'বাসা, মেরামত, যাতায়াত, পড়াশোনা, গৃহকর্মী — জীবন চলার কাজগুলো এখন এক পরিচিত জায়গায়।',
+    'বাসা, মেরামত, যাতায়াত ও পড়াশোনা — জীবন চলার কাজগুলো এখন এক পরিচিত জায়গায়।',
   tone: 'white',
-  // Phones show FOUR compact tiles per row (all four must sit inside one row
-  // with no sideways overflow). From `lg` upwards every card in this category
-  // sits in ONE row — the desktop layout must never wrap the last card.
-  grid: 'grid-cols-4 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8',
+  grid: 'grid-cols-8 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8',
   compact: true,
   viewAll: { href: '/services', label: 'সব সেবা দেখুন' },
   items: [
@@ -124,17 +120,6 @@ export const DAILY_CATEGORY: HomepageCategory = {
       cta: 'সেবা দেখুন',
       pill: '৩টি সেবা',
       icon: Car,
-    },
-    {
-      id: 'maid',
-      name: 'কাজের বুয়া',
-      en: 'গৃহকর্মী',
-      text: 'বিশ্বস্ত, যাচাইকৃত গৃহকর্মী — গোপনীয়তা রক্ষা করে নিরাপদ বাছাই।',
-      href: '/kajer-bua',
-      image: '/kajerbua.jpg',
-      chips: ['গৃহকর্মী'],
-      cta: 'সেবা দেখুন',
-      icon: Sparkles,
     },
     {
       id: 'electrician',

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Lock, Mail, UserPlus } from 'lucide-react';
@@ -29,7 +29,10 @@ function RegisterForm() {
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [welcomeState, setWelcomeState] = useState<'setup' | null>(null);
+  const [welcomeState, setWelcomeState] = useState<
+    'confirmation' | 'profile-retry' | 'outcome-unknown' | null
+  >(null);
+  const submittingRef = useRef(false);
 
   // New customers complete their profile before entering the rest of the site.
   useEffect(() => {
@@ -43,6 +46,7 @@ function RegisterForm() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     setFormError('');
     const normalizedEmail = email.trim();
     let valid = true;
@@ -60,6 +64,7 @@ function RegisterForm() {
     }
     if (!valid) return;
 
+    submittingRef.current = true;
     setLoading(true);
     try {
       const result = await register({
@@ -67,19 +72,26 @@ function RegisterForm() {
         password,
         next: requestedTarget,
       });
-      if (!result.success) {
+      if (result.outcomeUnknown) {
+        setWelcomeState('outcome-unknown');
+      } else if (result.profileNeedsRetry) {
+        setWelcomeState('profile-retry');
+      } else if (!result.success) {
         setFormError(getAuthErrorMessage(result.error, 'register'));
       } else if (result.needsConfirmation) {
-        setWelcomeState('setup');
+        setWelcomeState('confirmation');
       }
     } catch (error) {
       setFormError(getAuthErrorMessage(error, 'register'));
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setFormError('');
     setGoogleLoading(true);
     try {
@@ -88,6 +100,7 @@ function RegisterForm() {
     } catch (error) {
       setFormError(getAuthErrorMessage(error, 'google'));
     } finally {
+      submittingRef.current = false;
       setGoogleLoading(false);
     }
   };
@@ -106,10 +119,18 @@ function RegisterForm() {
               <CheckCircle2 className="h-7 w-7" strokeWidth={1.8} aria-hidden="true" />
             </div>
             <h1 className="mt-5 text-2xl font-extrabold leading-tight text-ink-900 sm:text-3xl">
-              ইমেইল যাচাই করুন
+              {welcomeState === 'confirmation'
+                ? 'ইমেইল যাচাই করুন'
+                : welcomeState === 'profile-retry'
+                  ? 'অ্যাকাউন্ট তৈরি হয়েছে'
+                  : 'অনুরোধের ফল যাচাই করুন'}
             </h1>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-ink-600 sm:text-base">
-              অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলে পাঠানো যাচাইকরণ লিংকে প্রবেশ করে লগইন করুন; এরপর আপনার প্রোফাইল সেটআপ সম্পন্ন করতে পারবেন।
+              {welcomeState === 'confirmation'
+                ? 'অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলে পাঠানো যাচাইকরণ লিংকে প্রবেশ করে লগইন করুন; এরপর আপনার প্রোফাইল সেটআপ সম্পন্ন করতে পারবেন।'
+                : welcomeState === 'profile-retry'
+                  ? 'অ্যাকাউন্ট তৈরি হয়েছে, তবে প্রোফাইল তথ্য এখন লোড করা যাচ্ছে না। কিছুক্ষণ পর লগইন করে আবার চেষ্টা করুন।'
+                  : 'সংযোগ বিচ্ছিন্ন হওয়ায় অনুরোধটি সম্পন্ন হয়েছে কি না নিশ্চিত করা যায়নি। ইমেইল দেখুন; অ্যাকাউন্ট তৈরি হয়ে থাকলে লগইন বা পাসওয়ার্ড পুনরুদ্ধার করুন।'}
             </p>
             <Link
               href="/login"
@@ -117,6 +138,14 @@ function RegisterForm() {
             >
               লগইন করুন
             </Link>
+            {welcomeState === 'outcome-unknown' && (
+              <Link
+                href="/forgot-password"
+                className={`mt-4 inline-flex min-h-11 items-center justify-center px-5 text-sm font-bold text-brand-700 hover:text-brand-800 ${LIGHT_FOCUS}`}
+              >
+                পাসওয়ার্ড পুনরুদ্ধার
+              </Link>
+            )}
           </section>
         </main>
       </div>
@@ -139,6 +168,12 @@ function RegisterForm() {
           />
         }
       >
+        <GoogleSignInButton onClick={handleGoogleSignIn} loading={googleLoading || loading} />
+        <div className="my-3 flex items-center gap-3 text-[11px] font-semibold text-ink-400">
+          <span className="h-px flex-1 bg-brand-100" />
+          অথবা
+          <span className="h-px flex-1 bg-brand-100" />
+        </div>
         {formError && (
           <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] leading-relaxed text-rose-900">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
@@ -178,19 +213,13 @@ function RegisterForm() {
           />
           <div className="pt-2">
             <AuthSubmit
-              loading={loading || authLoading}
-              loadingLabel="অ্যাকাউন্ট তৈরি হচ্ছে…"
+              loading={loading || googleLoading || authLoading}
+              loadingLabel={googleLoading ? 'Google-এ সংযোগ হচ্ছে…' : 'অ্যাকাউন্ট তৈরি হচ্ছে…'}
               label="অ্যাকাউন্ট তৈরি করুন"
               icon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
             />
           </div>
         </form>
-        <div className="my-3 flex items-center gap-3 text-[11px] font-semibold text-ink-400">
-          <span className="h-px flex-1 bg-brand-100" />
-          অথবা
-          <span className="h-px flex-1 bg-brand-100" />
-        </div>
-        <GoogleSignInButton onClick={handleGoogleSignIn} loading={googleLoading} />
       </AuthShell>
     </div>
   );

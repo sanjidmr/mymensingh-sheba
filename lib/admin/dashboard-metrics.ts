@@ -27,7 +27,7 @@ export const DASHBOARD_RANGES: DashboardRangeOption[] = [
   { key: '90d', label: '৯০ দিন', days: 90 },
 ];
 
-export const DEFAULT_DASHBOARD_RANGE: DashboardRangeKey = '30d';
+export const DEFAULT_DASHBOARD_RANGE: DashboardRangeKey = 'today';
 
 /** Max span the analytics RPC accepts (it rejects anything larger). */
 const MAX_RANGE_DAYS = 366;

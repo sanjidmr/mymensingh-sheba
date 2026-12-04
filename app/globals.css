@@ -735,3 +735,405 @@
     .mms-splash-exit { animation-duration: 0.001s; }
   }
 }
+
+.receipt-print-page {
+  font-family: "Noto Sans Bengali", sans-serif;
+  page: receipt;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.receipt-top-rule {
+  display: flex;
+  height: 4px;
+}
+
+.receipt-top-rule span:first-child {
+  width: 68%;
+  background: #174e3c;
+}
+
+.receipt-top-rule span:nth-child(2) {
+  width: 22%;
+  background: #cf6257;
+}
+
+.receipt-top-rule span:last-child {
+  flex: 1;
+  background: #d7e5dc;
+}
+
+.receipt-header {
+  background: #153f33;
+}
+
+.receipt-header,
+.receipt-header :where(p, span, strong, time, h1, h2, h3) {
+  color: #ffffff;
+}
+
+.receipt-header .receipt-status {
+  border-color: rgb(255 255 255 / 55%);
+  background: rgb(255 255 255 / 12%);
+  color: #ffffff;
+}
+
+.receipt-export-compact > header {
+  padding: 18px 30px !important;
+}
+
+.receipt-export-compact > header > div:last-child {
+  margin-top: 16px;
+  padding-top: 12px;
+}
+
+.receipt-export-compact .receipt-body {
+  padding: 18px 30px !important;
+}
+
+.receipt-export-compact .receipt-type-panel {
+  margin-bottom: 14px;
+  padding: 9px 14px;
+}
+
+.receipt-export-compact .receipt-amount-row {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.receipt-export-compact .receipt-amount-row > strong {
+  font-size: 14px;
+}
+
+.receipt-export-compact .receipt-total-paid > strong,
+.receipt-export-compact .receipt-due > strong {
+  font-size: 16px;
+}
+
+.receipt-export-compact footer {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+
+.receipt-header-geometry {
+  position: absolute;
+  top: -105px;
+  right: -40px;
+  width: 285px;
+  height: 285px;
+  border: 1px solid rgb(255 255 255 / 11%);
+  transform: rotate(38deg);
+}
+
+.receipt-header-geometry::before,
+.receipt-header-geometry::after {
+  position: absolute;
+  content: "";
+  border: 1px solid rgb(255 255 255 / 11%);
+  transform: rotate(45deg);
+}
+
+.receipt-header-geometry::before {
+  inset: 28px;
+}
+
+.receipt-header-geometry::after {
+  inset: 62px;
+}
+
+.receipt-watermark {
+  position: absolute;
+  z-index: 0;
+  top: 46%;
+  left: 50%;
+  color: #174e3c;
+  font-family: "Noto Serif Bengali", serif;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  font-weight: 700;
+  opacity: 0.035;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-24deg);
+  white-space: nowrap;
+}
+
+.receipt-type-panel {
+  border-left: 4px solid #c65a50;
+  background: #f3f7f3;
+  padding: 14px 18px;
+}
+
+.receipt-eyebrow {
+  color: #60766a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.receipt-status {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 38px;
+  border: 1px solid rgb(255 255 255 / 34%);
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.receipt-status-paid {
+  background: #e2f5e8;
+  color: #174d31;
+}
+
+.receipt-status-partial {
+  background: #fff1d2;
+  color: #63430b;
+}
+
+.receipt-status-unpaid {
+  background: #fbe7e4;
+  color: #702d27;
+}
+
+.receipt-amount-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #e5ece7;
+  padding: 14px 16px;
+  color: #40594d;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.receipt-amount-row:last-child {
+  border-bottom: 0;
+}
+
+.receipt-amount-row > strong {
+  flex: 0 0 auto;
+  color: #183e31;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.receipt-total-paid {
+  background: #153f33;
+  color: white;
+  font-weight: 700;
+}
+
+.receipt-total-paid > strong {
+  color: white;
+  font-size: 19px;
+}
+
+.receipt-due {
+  background: #fbf3f1;
+  color: #773c34;
+  font-weight: 700;
+}
+
+.receipt-due > strong {
+  color: #773c34;
+  font-size: 18px;
+}
+
+.receipt-due-paid {
+  background: #eaf5ed;
+  color: #20563a;
+}
+
+.receipt-due-paid > strong {
+  color: #20563a;
+}
+
+.receipt-verification {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #e1e9e3;
+  background: #fbfcfb;
+  padding: 9px 11px;
+}
+
+.receipt-verification-mark {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e7f2eb;
+  color: #1a684c;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@page receipt {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    overflow: hidden !important;
+  }
+
+  body.receipt-print-mode {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    margin: 0 !important;
+    overflow: hidden !important;
+    background: white !important;
+  }
+
+  body.receipt-print-mode * {
+    visibility: hidden !important;
+  }
+
+  body.receipt-print-mode .receipt-print-page,
+  body.receipt-print-mode .receipt-print-page * {
+    visibility: visible !important;
+  }
+
+  body.receipt-print-mode .receipt-print-page {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 210mm !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    transform: scale(var(--receipt-print-scale, 1)) !important;
+    transform-origin: top left !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  body.receipt-print-mode .receipt-print-page > header {
+    padding: 18px 30px !important;
+  }
+
+  body.receipt-print-mode .receipt-body {
+    padding: 18px 30px !important;
+  }
+
+  body.receipt-print-mode .receipt-type-panel {
+    margin-bottom: 14px !important;
+    padding: 9px 14px !important;
+  }
+
+  body.receipt-print-mode .receipt-amount-row {
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
+
+  body.receipt-print-mode .receipt-amount-row > strong {
+    font-size: 14px !important;
+  }
+
+  body.receipt-print-mode .receipt-total-paid > strong,
+  body.receipt-print-mode .receipt-due > strong {
+    font-size: 16px !important;
+  }
+
+  body.receipt-print-mode .receipt-screen-actions {
+    display: none !important;
+  }
+
+  body.receipt-print-mode .receipt-header,
+  body.receipt-print-mode .receipt-status,
+  body.receipt-print-mode .receipt-top-rule span,
+  body.receipt-print-mode .receipt-verification-mark,
+  body.receipt-print-mode .receipt-total-paid,
+  body.receipt-print-mode .receipt-due {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  body.receipt-print-mode .receipt-watermark {
+    font-size: 46pt;
+  }
+}
+
+@media (max-width: 639px) {
+  .tolet-listing-form {
+    min-width: 0;
+  }
+
+  .tolet-listing-form .form-section-card,
+  .tutor-profile-setup .form-section-card {
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: none;
+  }
+
+  .tolet-listing-form .form-section-heading,
+  .tutor-profile-setup .form-section-heading {
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  .tolet-listing-form .form-section-icon,
+  .tutor-profile-setup .form-section-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .tolet-listing-form .form-section-title,
+  .tutor-profile-setup .form-section-title {
+    font-size: 14px;
+  }
+
+  .tolet-listing-form .form-section-content,
+  .tutor-profile-setup .form-section-content {
+    gap: 10px;
+    padding-top: 10px;
+  }
+
+  .tolet-listing-form input:not([type="checkbox"]):not([type="radio"]),
+  .tolet-listing-form select,
+  .tolet-listing-form textarea,
+  .tutor-profile-setup input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .tutor-profile-setup select,
+  .tutor-profile-setup textarea {
+    min-height: 44px;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .tutor-profile-setup label[class~="text-xs"],
+  .tutor-profile-setup legend[class~="text-xs"] {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .tutor-profile-setup form button[type="button"] {
+    min-height: 44px;
+  }
+
+  .tutor-profile-setup .form-section-content > div > .flex.items-center.gap-4 {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+@media (min-width: 390px) and (max-width: 639px) {
+  .tutor-profile-setup .form-section-content > .grid.grid-cols-1 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

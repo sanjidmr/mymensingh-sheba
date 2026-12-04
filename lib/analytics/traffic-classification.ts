@@ -18,8 +18,8 @@ export function classifyAnalyticsTraffic(input: {
   userAgent: string;
   stableVisitorId: boolean;
 }): AnalyticsTrafficClass {
-  if (input.role === 'admin' || input.role === 'news_editor') return 'internal';
+  if (input.role && input.role !== 'customer') return 'internal';
   if (isKnownAutomationUserAgent(input.userAgent)) return 'bot';
-  if (input.userId) return 'authenticated';
+  if (input.userId && input.role === 'customer') return 'authenticated';
   return input.stableVisitorId ? 'guest' : 'unidentified';
 }

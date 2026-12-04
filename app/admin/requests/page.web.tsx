@@ -8,21 +8,21 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { StatCard } from '@/components/admin/StatCard';
 import { TablePager } from '@/components/admin/TablePager';
 import RequestStatusDropdown from '@/components/admin/RequestStatusDropdown';
+import AdminQueueBadgeSeen from '@/components/admin/AdminQueueBadgeSeen';
+import { FilePlus2 } from 'lucide-react';
 import { fetchServiceRequests, fetchStaffAssignmentFilterOptions, parseListParams, type AdminRequestRow } from '@/lib/admin/queries';
 import { formatDateTime, STATUS_OPTIONS } from '@/lib/admin/format';
-import { SERVICE_REQUEST_STATUSES } from '@/lib/admin/service-request-constants';
+import { ACTIVE_HOME_SERVICE_SLUGS, SERVICE_REQUEST_STATUSES } from '@/lib/admin/service-request-constants';
 import { getAllMCCAreas } from '@/lib/locations';
 
 export const dynamic = 'force-dynamic';
 
 const SERVICE_LABEL: Record<string, string> = {
-  'kajer-bua': 'কাজের বুয়া',
   electrician: 'ইলেকট্রিশিয়ান',
   plumber: 'প্লাম্বার',
   'basha-paltano': 'বাসা বদলানো',
   'home-moving': 'বাসা বদলানো (পুরোনো রেকর্ড)',
   'ac-fridge': 'AC ও ফ্রিজ মেরামত',
-  'home-tutor': 'গৃহশিক্ষক',
 };
 
 const columns: AdminColumn<AdminRequestRow>[] = [
@@ -33,7 +33,7 @@ const columns: AdminColumn<AdminRequestRow>[] = [
     render: (row) => (
       <span className="block min-w-0">
         <span className="block font-mono text-xs font-bold text-admin-primary">{row.reference_code || row.id}</span>
-        <span className="mt-1 block break-words font-semibold">{SERVICE_LABEL[row.service_slug] ?? row.service_slug}</span>
+        <span className="mt-1 block break-words font-semibold">{SERVICE_LABEL[row.service_slug] ?? 'সেবা অনুরোধ'}</span>
         {row.service_type && <span className="block break-words text-xs text-admin-muted">{row.service_type}</span>}
       </span>
     ),
@@ -46,6 +46,19 @@ const columns: AdminColumn<AdminRequestRow>[] = [
         <span className="block break-words">{row.contact_name || row.customer_full_name || 'নাম উল্লেখ নেই'}</span>
         <span className="block text-xs text-admin-muted">{row.contact_phone || 'নম্বর উল্লেখ নেই'}</span>
       </span>
+    ),
+  },
+  {
+    key: 'receipt',
+    header: 'পেমেন্ট রসিদ',
+    render: (row) => (
+      <Link
+        href={`/admin/receipts/new?sourceType=service_request&sourceId=${encodeURIComponent(row.id)}`}
+        className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-800/20 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+      >
+        <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+        রসিদ তৈরি করুন
+      </Link>
     ),
   },
   {
@@ -94,7 +107,7 @@ export default async function AdminRequestsPage({
     const workers = await fetchStaffAssignmentFilterOptions();
     workerOptions = workers.map((worker) => ({
       value: worker.id,
-      label: `${worker.name_bn} · ${SERVICE_LABEL[worker.service_slug] ?? worker.service_slug}`,
+      label: `${worker.name_bn} · ${SERVICE_LABEL[worker.service_slug] ?? 'সেবা'}`,
     }));
   } catch (error) {
     workerLoadError = error instanceof Error ? error.message : 'কর্মী তালিকা লোড করা যায়নি।';
@@ -105,9 +118,10 @@ export default async function AdminRequestsPage({
 
   return (
     <>
+      <AdminQueueBadgeSeen queue="requests" />
       <PageHeader
         title="হোম সার্ভিস রিকোয়েস্ট"
-        description="বাসাবাড়ির সেবা অনুরোধ পর্যালোচনা, উপযুক্ত কর্মী নির্ধারণ এবং অগ্রগতি ট্র্যাক করুন। গ্রাহকের স্ট্যাটাস কেবল সংরক্ষিত ডেটা থেকেই দেখানো হয়।"
+        description="চালু সেবার অনুরোধ পর্যালোচনা, উপযুক্ত কর্মী নির্ধারণ এবং অগ্রগতি ট্র্যাক করুন।"
         count={`মোট ${result.counts.total} টি রিকোয়েস্ট`}
       />
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -124,7 +138,7 @@ export default async function AdminRequestsPage({
       <div className="mb-4 grid grid-cols-1 gap-2 rounded-admin-card border border-admin-border bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
         <AdminSearch placeholder="রিকোয়েস্ট আইডি, গ্রাহক বা ফোন খুঁজুন…" />
         <FilterNav id="request-status" label="স্ট্যাটাস" value={params.status ?? ''} placeholder="সব স্ট্যাটাস" options={STATUS_OPTIONS.service_requests.filter(({ value }) => SERVICE_REQUEST_STATUSES.some((status) => status === value))} param="status" searchParams={resolvedSearchParams} />
-        <FilterNav id="request-service" label="সেবা" value={params.service ?? ''} placeholder="সব সেবা" options={Object.entries(SERVICE_LABEL).map(([value, label]) => ({ value, label }))} param="service" searchParams={resolvedSearchParams} />
+        <FilterNav id="request-service" label="সেবা" value={params.service ?? ''} placeholder="সব সেবা" options={ACTIVE_HOME_SERVICE_SLUGS.flatMap((value) => SERVICE_LABEL[value] ? [{ value, label: SERVICE_LABEL[value] }] : [])} param="service" searchParams={resolvedSearchParams} />
         <FilterNav id="request-area" label="এলাকা" value={params.area ?? ''} placeholder="সব এলাকা" options={areaOptions} param="area" searchParams={resolvedSearchParams} />
         <FilterNav
           id="request-worker"
@@ -149,7 +163,7 @@ export default async function AdminRequestsPage({
       />
       <TablePager page={result.page} pageSize={result.pageSize} total={result.total} searchParams={resolvedSearchParams} />
       <p className="mt-3 text-xs text-admin-muted">
-        Worker assignment is currently supported only for housemaid, electrician, and plumber categories.{' '}
+        Worker assignment is available for supported home-service categories.{' '}
         <Link href="/admin/services" className="font-semibold text-admin-navy underline">কর্মী ব্যবস্থাপনা</Link>
       </p>
     </>

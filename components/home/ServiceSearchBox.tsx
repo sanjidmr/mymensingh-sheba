@@ -7,7 +7,6 @@ import { Search } from 'lucide-react';
 const QUICK_SUGGESTIONS = [
   'বাসা ভাড়া',
   'ইলেকট্রিশিয়ান',
-  'ডাক্তার',
   'চাকরি',
   'গাড়ি ভাড়া',
 ];
@@ -42,7 +41,7 @@ export default function ServiceSearchBox() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="যেমন: বাসা ভাড়া, ইলেকট্রিশিয়ান, ডাক্তার, চাকরি…"
+              placeholder="যেমন: বাসা ভাড়া, ইলেকট্রিশিয়ান, চাকরি…"
               aria-label="আপনার কী সেবা প্রয়োজন?"
               className="h-11 w-full min-w-0 bg-transparent text-sm font-medium text-ink-900 outline-none placeholder:font-normal placeholder:text-ink-400 sm:h-13 sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
             />

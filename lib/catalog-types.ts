@@ -468,7 +468,7 @@ export type CommunityPostInput = Omit<
 // Emergency directory
 // ---------------------------------------------------------------------------
 
-export type EmergencyService = 'doctor' | 'police' | 'ambulance' | 'fire_service';
+export type EmergencyService = 'police' | 'ambulance';
 
 export interface EmergencyContact {
   id: string;
@@ -828,7 +828,7 @@ export interface CategoryUiConfig {
   customerOwned: boolean;
 }
 
-export const CATEGORY_UI: Record<ServiceCategory, CategoryUiConfig> = {
+export const CATEGORY_UI: Record<Exclude<ServiceCategory, 'bus'>, CategoryUiConfig> = {
   coaching: {
     category: 'coaching',
     route: '/coaching',
@@ -860,23 +860,6 @@ export const CATEGORY_UI: Record<ServiceCategory, CategoryUiConfig> = {
     desktopCols: 2,
     adminOwned: true,
     customerOwned: true,
-  },
-  bus: {
-    category: 'bus',
-    route: '/bus-ticket',
-    title: 'বাস টিকিট',
-    subtitle:
-      'ময়মনসিংহ থেকে বাইরে যাওয়ার বাসের তালিকা — গন্তব্য, ধরন ও ভাড়া অনুযায়ী খুঁজুন।',
-    placeholder: 'গন্তব্য বা বাসের নাম লিখে খুঁজুন...',
-    seoDescription:
-      'ময়মনসিংহ থেকে বাইরে যাওয়ার বাসের তালিকা। গন্তব্য, বাসের ধরন ও এক-ওয়ে ভাড়া অনুযায়ী খুঁজুন।',
-    noun: 'বাস',
-    searchNoun: 'বাস',
-    highlights: ['অ্যাডমিন তালিকাভুক্ত', 'ভাড়া স্পষ্ট', 'গন্তব্য অনুযায়ী খোঁজা'],
-    mobileCols: 2,
-    desktopCols: 4,
-    adminOwned: true,
-    customerOwned: false,
   },
   vehicle: {
     category: 'vehicle',
@@ -937,18 +920,6 @@ export interface EmergencyUiConfig {
 }
 
 export const EMERGENCY_UI: Record<EmergencyService, EmergencyUiConfig> = {
-  doctor: {
-    service: 'doctor',
-    route: '/doctors',
-    title: 'ডাক্তার',
-    subtitle:
-      'ময়মনসিংহে চিকিৎসা সেবা দেওয়া প্রতিষ্ঠান ও চিকিৎসকদের তালিকা — যোগাযোগের তথ্য সরাসরি।',
-    noun: 'চিকিৎসক',
-    placeholder: 'ডাক্তার, প্রতিষ্ঠান বা এলাকা লিখে খুঁজুন...',
-    highlights: ['অ্যাডমিন যাচাইকৃত তথ্য', 'সরাসরি যোগাযোগ', 'এলাকাভিত্তিক তালিকা'],
-    disclaimer:
-      'জরুরি অবস্থায় প্রথমে নিকটস্থ হাসপাতালের জরুরি বিভাগে যোগাযোগ করুন। এখানে কেবল অ্যাডমিন-যাচাইকৃত স্থানীয় যোগাযোগের তথ্য দেখানো হয়।',
-  },
   police: {
     service: 'police',
     route: '/police',
@@ -970,17 +941,6 @@ export const EMERGENCY_UI: Record<EmergencyService, EmergencyUiConfig> = {
     highlights: ['অ্যাডমিন যাচাইকৃত তথ্য', 'সরাসরি যোগাযোগ', 'এলাকাভিত্তিক তালিকা'],
     disclaimer:
       'রোগী পরিবহনের জন্য প্রথমে স্থানীয় সেবা প্রদানকারীকে কল করুন। সেবা না পেলে জাতীয় জরুরি সেবা নম্বরে কল করুন।',
-  },
-  fire_service: {
-    service: 'fire_service',
-    route: '/fireservice',
-    title: 'ফায়ার সার্ভিস',
-    subtitle: 'ময়মনসিংহে অগ্নিনির্বাপণ ও উদ্ধার সেবার তালিকা।',
-    noun: 'ফায়ার ইউনিট',
-    placeholder: 'ফায়ার ইউনিট বা এলাকা লিখে খুঁজুন...',
-    highlights: ['অ্যাডমিন যাচাইকৃত তথ্য', 'সরাসরি যোগাযোগ', 'এলাকাভিত্তিক তালিকা'],
-    disclaimer:
-      'অগ্নিকাণ্ড বা উদ্ধারের প্রয়োজনে প্রথমে নিকটস্থ ফায়ার ইউনিটে কল করুন, সঙ্গে সঙ্গে নিকটস্থ থানায়ও জানান।',
   },
 };
 

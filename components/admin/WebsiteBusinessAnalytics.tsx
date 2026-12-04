@@ -33,7 +33,6 @@ const LABELS: Record<string, string> = {
   blood: 'রক্ত',
   staff: 'কর্মী',
   service_listing: 'সার্ভিস তালিকা',
-  home_tutor: 'গৃহশিক্ষক',
   blood_donor: 'রক্তদাতা',
   tolet: 'বাসা ভাড়া',
   buy_sell: 'কেনাবেচা',

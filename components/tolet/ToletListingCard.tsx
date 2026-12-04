@@ -3,13 +3,13 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { MapPin, Bed, Bath, Calendar, Heart, Phone, ShieldCheck } from 'lucide-react';
+import { MapPin, Bed, Bath, Calendar, Heart, ShieldCheck } from 'lucide-react';
 import type { ToletListing } from '@/lib/tolet-types';
 import { TOLET_PROPERTY_TYPE_INFO } from '@/lib/tolet-types';
 import { getToletAreaById } from '@/lib/tolet-areas';
 import { ListingStatusBadge } from '@/components/tolet/ListingStatusBadge';
-import { useListingContact } from '@/components/tolet/detail/ContactActions';
 import { cn } from '@/lib/utils';
+import { getSupabaseImageUrl } from '@/lib/supabase-image';
 
 interface ToletListingCardProps {
   listing: ToletListing;
@@ -32,8 +32,6 @@ export function ToletListingCard({
   const typeInfo = TOLET_PROPERTY_TYPE_INFO[listing.propertyType];
   const coverPhoto = listing.photos[0] || '';
   const isMessLike = typeInfo?.isMessLike ?? false;
-  const contact = useListingContact({ listing, source: 'card' });
-
   const handleHeartClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -53,7 +51,7 @@ export function ToletListingCard({
       <div className="relative aspect-16/10 w-full bg-slate-100 overflow-hidden">
         {coverPhoto ? (
           <Image
-            src={coverPhoto}
+            src={getSupabaseImageUrl(coverPhoto, 720, 85, 'cover')}
             alt={listing.title}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -96,9 +94,9 @@ export function ToletListingCard({
               </span>
             )}
           </div>
-          <div className="mb-1 hidden items-center gap-1.5 text-xs text-slate-500 sm:flex">
+          <div className="mb-2 flex items-center gap-1.5 text-[13px] text-slate-700">
             <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            <span className="font-semibold text-slate-700">{area?.nameBn || listing.areaId}</span>
+            <span className="font-extrabold text-slate-800">{area?.nameBn || listing.areaId}</span>
           </div>
 
           <Link
@@ -115,7 +113,6 @@ export function ToletListingCard({
             </p>
           )}
 
-          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{listing.specificAddress}</p>
           {listing.availableFrom && (
             <p className="mt-1 hidden text-[11px] font-medium text-slate-500 sm:block">
               উপলব্ধ: {listing.availableFrom}
@@ -167,17 +164,6 @@ export function ToletListingCard({
             </div>
 
             <div className="flex items-center gap-2">
-              {listing.status === 'approved' && contact.telHref && (
-                <a
-                  href={contact.telHref}
-                  onClick={contact.onCall}
-                  aria-label={`${contact.callLabelBn}: ${listing.title}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-800 px-3 py-2 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-50"
-                >
-                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                  {contact.callLabelBn}
-                </a>
-              )}
               <Link
                 href={`/tolet/${listing.id}`}
                 className="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold shadow-2xs transition-colors"
