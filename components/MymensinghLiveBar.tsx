@@ -5,9 +5,9 @@ import { createPortal } from 'react-dom';
 import {
   CalendarDays,
   Droplet,
+  Facebook,
   Gauge,
   Moon,
-  MessageCircle,
   RefreshCw,
   Sun,
   Thermometer,
@@ -30,7 +30,7 @@ import {
   MymensinghWeather,
   PRAYER_METHOD_NAME,
 } from '@/lib/mymensingh-live';
-import { PUBLIC_WHATSAPP_URL } from '@/lib/site-contact';
+import { FACEBOOK_PAGE_URL } from '@/lib/site-contact';
 interface PrayerState {
   status: 'loading' | 'ok' | 'error';
   prayers: PrayerTime[] | null;
@@ -353,14 +353,14 @@ export default function MymensinghLiveBar() {
           </button>
           <span className="h-4 w-px shrink-0 bg-white/15" aria-hidden="true" />
           <a
-            href={PUBLIC_WHATSAPP_URL}
+            href={FACEBOOK_PAGE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="হোয়াটসঅ্যাপে মেসেজ দিন"
+            aria-label="ময়মনসিংহ শেবা ফেসবুক পেজ দেখুন"
             className="inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-accent-400/40 bg-accent-400/10 px-2 text-[11px] font-bold text-accent-300 transition-colors hover:bg-accent-400/20"
           >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            হোয়াটসঅ্যাপে মেসেজ দিন
+            <Facebook className="h-3.5 w-3.5" aria-hidden="true" />
+            ফেসবুক পেজ
           </a>
         </div>
         <div className="grid h-12 grid-cols-3 items-center gap-1 py-1 lg:hidden">

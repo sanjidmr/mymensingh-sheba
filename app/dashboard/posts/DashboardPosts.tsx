@@ -115,6 +115,11 @@ export default function DashboardPosts() {
     callClicks: number;
     whatsappClicks: number;
   }>>({});
+  const [serviceEngagement, setServiceEngagement] = useState<Record<string, {
+    views: number;
+    callClicks: number;
+    whatsappClicks: number;
+  }>>({});
   const [analyticsError, setAnalyticsError] = useState('');
   const [draftRows, setDraftRows] = useState<DashboardRow[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
@@ -158,6 +163,7 @@ export default function DashboardPosts() {
           Object.entries(engagement.posts).map(([slug, stats]) => [slug, stats.views])
         ));
         setPostEngagement(engagement.posts);
+        setServiceEngagement(engagement.profiles);
         setDraftRows(drafts);
         setLoadError('');
         try {
@@ -179,6 +185,8 @@ export default function DashboardPosts() {
           setPosts([]);
           setListings([]);
           setServiceListings([]);
+          setPostEngagement({});
+          setServiceEngagement({});
           setDraftRows([]);
           setLoadError(cause instanceof Error ? cause.message : 'পোস্ট লোড করা যায়নি।');
         }
@@ -477,6 +485,13 @@ export default function DashboardPosts() {
                       <span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" aria-hidden="true" />{row.analytics.views.toLocaleString('bn-BD')} ভিউ</span>
                       <span className="inline-flex items-center gap-1"><PhoneCall className="h-3 w-3" aria-hidden="true" />{row.analytics.callClicks.toLocaleString('bn-BD')} কল</span>
                       <span className="inline-flex items-center gap-1"><MessageCircle className="h-3 w-3" aria-hidden="true" />{row.analytics.whatsappClicks.toLocaleString('bn-BD')} WhatsApp</span>
+                    </div>
+                  )}
+                  {row.serviceListing && serviceEngagement[row.serviceListing.slug] && (
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-500">
+                      <span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" aria-hidden="true" />{serviceEngagement[row.serviceListing.slug].views.toLocaleString('bn-BD')} ভিউ</span>
+                      <span className="inline-flex items-center gap-1"><PhoneCall className="h-3 w-3" aria-hidden="true" />{serviceEngagement[row.serviceListing.slug].callClicks.toLocaleString('bn-BD')} কল</span>
+                      <span className="inline-flex items-center gap-1"><MessageCircle className="h-3 w-3" aria-hidden="true" />{serviceEngagement[row.serviceListing.slug].whatsappClicks.toLocaleString('bn-BD')} WhatsApp</span>
                     </div>
                   )}
                   {row.rejectionReason && (

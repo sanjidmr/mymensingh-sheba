@@ -75,7 +75,9 @@ export default function CustomerServicePostForm({
   const savedCategory = initialListing
     ? customerServiceCategoryForListing(initialListing.category, initialListing.tags)
     : null;
-  const [category, setCategory] = useState<CustomerListingCategory | null>(savedCategory ?? initialCategory ?? null);
+  const [category, setCategory] = useState<CustomerListingCategory | null>(
+    savedCategory ?? initialCategory ?? (initialGroup === 'vehicle' ? 'gari' : null)
+  );
   const [fields, setFields] = useState(() => initialFields(initialListing));
   const [areas, setAreas] = useState<string[]>(initialListing?.areaIds ?? []);
   const [selectedArea, setSelectedArea] = useState('');

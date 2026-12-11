@@ -772,7 +772,10 @@ export default function DashboardHome() {
               <ul className="divide-y divide-ink-900/[0.05]">
                 {visiblePosts.map((row) => {
                   const postStats = row.post ? postEngagement[row.post.slug] : undefined;
-                  const views = row.postViews ?? row.analytics?.views ?? postStats?.views;
+                  const serviceStats = row.serviceListing
+                    ? profileEngagement[row.serviceListing.slug]
+                    : undefined;
+                  const views = row.postViews ?? row.analytics?.views ?? postStats?.views ?? serviceStats?.views;
                   return (
                     <li key={`${row.source}-${row.id}`}>
                       <div className="flex min-w-0 items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-mist-50/70 sm:px-3">
@@ -826,6 +829,18 @@ export default function DashboardHome() {
                                 <MessageCircle className="h-3 w-3" aria-hidden="true" />
                                 {toBn(row.analytics.whatsappClicks)} WhatsApp
                               </span>
+                            )}
+                            {row.serviceListing && serviceStats && (
+                              <>
+                                <span className="inline-flex items-center gap-1">
+                                  <PhoneCall className="h-3 w-3" aria-hidden="true" />
+                                  {toBn(serviceStats.callClicks)} কল
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                                  {toBn(serviceStats.whatsappClicks)} WhatsApp
+                                </span>
+                              </>
                             )}
                           </span>
                         </span>

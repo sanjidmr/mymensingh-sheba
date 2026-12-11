@@ -119,9 +119,9 @@ export default function ServiceListingDirectory({
             <h1 className="mt-1 text-2xl font-black text-ink-900">{config.label} সেবা তালিকা</h1>
             <p className="mt-1 text-sm text-ink-500">প্রকাশিত গ্রাহক ও অ্যাডমিন তালিকা দেখুন।</p>
           </div>
-          <Link href={`/dashboard/service-listings/new/${categoryKey}`} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-700 px-4 text-sm font-bold text-white">নিজের সেবা পোস্ট করুন</Link>
+          <Link href={`/dashboard/service-listings/new/${categoryKey}`} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-700 px-4 text-sm font-bold text-white">আপনার সেবা পোস্ট করুন</Link>
         </header>
-        <DirectorySearchBar
+        {isVehicle && <DirectorySearchBar
           value={query}
           onChange={setQuery}
           placeholder={`${config.label}, বিবরণ বা এলাকা দিয়ে খুঁজুন`}
@@ -131,14 +131,14 @@ export default function ServiceListingDirectory({
           resultCount={visibleRows.length}
           resultNoun="টি তালিকা"
           tone="narrow"
-        />
+        />}
         {error && <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
         {loading ? <p className="py-12 text-center text-sm text-ink-500">তালিকা লোড হচ্ছে…</p> : visibleRows.length === 0 ? (
           <p className="mt-4 rounded-xl border border-brand-100 bg-white p-8 text-center text-sm text-ink-500">
             {rows.length ? 'এই অনুসন্ধান বা বাছাইয়ে কোনো তালিকা পাওয়া যায়নি।' : 'এখনো কোনো প্রকাশিত তালিকা নেই।'}
           </p>
         ) : (
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+          <div className={`mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 ${isVehicle ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {visibleRows.map((row) => {
               const image = row.imageUrl || row.photos?.[0];
               const area = areaNames(row.areaIds);
@@ -153,7 +153,7 @@ export default function ServiceListingDirectory({
                       <img src={image} alt={row.titleBn} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
                     </div>
                   ) : null}
-                  <div className="p-3 sm:p-4">
+                  <div className="p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate rounded-full bg-brand-50 px-2 py-1 text-[10px] font-bold text-brand-800 sm:text-[11px]">{config.label}</span>
                       {!image && (
@@ -162,12 +162,12 @@ export default function ServiceListingDirectory({
                         </span>
                       )}
                     </div>
-                    <h2 className="mt-2 line-clamp-2 text-sm font-extrabold leading-snug text-ink-900 sm:text-base">{row.titleBn}</h2>
-                    {row.modelNameBn && <p className="mt-1 line-clamp-1 text-xs font-semibold text-ink-700">মডেল: {row.modelNameBn}</p>}
-                    {row.driverNameBn && row.driverNameBn !== row.titleBn && <p className="mt-1 line-clamp-1 text-xs text-ink-600">চালক: {row.driverNameBn}</p>}
-                    {details && <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-600">{details}</p>}
+                    <h2 className="mt-2 line-clamp-2 text-base font-extrabold leading-snug text-ink-900 sm:text-lg">{row.titleBn}</h2>
+                    {row.modelNameBn && <p className="mt-1 line-clamp-1 text-sm font-semibold text-ink-700">মডেল: {row.modelNameBn}</p>}
+                    {row.driverNameBn && row.driverNameBn !== row.titleBn && <p className="mt-1 line-clamp-1 text-sm text-ink-600">চালক: {row.driverNameBn}</p>}
+                    {details && <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-ink-600">{details}</p>}
                     {(area || row.addressBn) && (
-                      <p className="mt-2 flex flex-wrap gap-x-2 text-[10px] font-medium text-ink-500 sm:text-xs">
+                      <p className="mt-2 flex flex-wrap gap-x-2 text-xs font-medium text-ink-500">
                         {area && <span>{area}</span>}
                         {row.addressBn && <span>{row.addressBn}</span>}
                       </p>

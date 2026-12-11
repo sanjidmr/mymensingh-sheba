@@ -11,12 +11,10 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { MapPin, Plus } from 'lucide-react';
+import { MapPin, Plus, Search } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { ListingMedia } from '@/components/catalog/CatalogCards';
-import DirectorySearchBar from '@/components/directory/DirectorySearchBar';
 import { fetchApprovedPosts, fetchServiceListings } from '@/lib/catalog-service';
-import { areaFilterGroupMulti, applyFilters, type FilterGroup, type FilterState } from '@/lib/directory-filters';
 import { POST_ROUTE } from '@/lib/dashboard';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
@@ -267,7 +265,6 @@ export default function PostsFeed() {
   const [loadError, setLoadError] = useState('');
   const [active, setActive] = useState<FeedChip | null>(null);
   const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState<FilterState>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -321,23 +318,9 @@ export default function PostsFeed() {
     () => active === null ? items : items.filter((item) => item.category === active),
     [active, items]
   );
-  const filterGroups = useMemo<FilterGroup[]>(() => {
-    const facetOptions = new Map<string, string>();
-    for (const item of scopedItems) {
-      if (item.facetId && item.facetLabel) facetOptions.set(item.facetId, item.facetLabel);
-    }
-    const facets = [...facetOptions].map(([id, labelBn]) => ({ id, labelBn }));
-    const areaIds = [...new Set(scopedItems.flatMap((item) => item.areaIds))];
-    return [
-      ...(facets.length > 1
-        ? [{ id: 'facet', labelBn: 'বিভাগ / ধরন', type: 'single' as const, options: facets }]
-        : []),
-      ...(areaIds.length > 0 ? [areaFilterGroupMulti(areaIds)] : []),
-    ];
-  }, [scopedItems]);
   const visible = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    const searched = scopedItems.filter((item) => {
+    return scopedItems.filter((item) => {
       if (!needle) return true;
       return [
         item.title,
@@ -349,15 +332,7 @@ export default function PostsFeed() {
         ...item.tags,
       ].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle);
     });
-    return applyFilters(
-      searched,
-      filterGroups,
-      filters,
-      (item) => ({ areaIds: item.areaIds, values: { facet: item.facetId } }),
-      (_item, record, selectedAreas) =>
-        selectedAreas.some((area) => record.areaIds?.includes(area))
-    );
-  }, [filterGroups, filters, query, scopedItems]);
+  }, [query, scopedItems]);
 
   return (
     <>
@@ -400,7 +375,6 @@ export default function PostsFeed() {
                   type="button"
                   onClick={() => {
                     setActive(chip.id);
-                    setFilters({});
                   }}
                   aria-pressed={isActive}
                   className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
@@ -427,18 +401,21 @@ export default function PostsFeed() {
       </div>
 
       <main className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
-        <div className="mb-4">
-          <DirectorySearchBar
-            value={query}
-            onChange={setQuery}
-            placeholder="পোস্টের নাম, বিবরণ বা এলাকা দিয়ে খুঁজুন"
-            filterGroups={filterGroups}
-            filterState={filters}
-            onFilterStateChange={setFilters}
-            resultCount={visible.length}
-            resultNoun="টি পোস্ট"
-            tone="narrow"
-          />
+        <div className="mb-4 rounded-xl border border-brand-100 bg-white p-2.5 shadow-xs sm:p-3">
+          <label className="relative block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-500" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="পোস্টের নাম, বিবরণ বা এলাকা দিয়ে খুঁজুন"
+              aria-label="পোস্টের নাম, বিবরণ বা এলাকা দিয়ে খুঁজুন"
+              className="min-h-11 w-full rounded-lg border border-brand-100 bg-mist-50 pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+            />
+          </label>
+          <p className="mt-2 border-t border-brand-100/80 pt-2 text-xs text-ink-500">
+            মোট <strong className="text-ink-800">{visible.length}</strong> টি পোস্ট
+          </p>
         </div>
         {loading ? (
           <div className="flex flex-col gap-3">
@@ -453,8 +430,8 @@ export default function PostsFeed() {
         ) : visible.length === 0 ? (
           <div className="rounded-xl border border-dashed border-brand-200 bg-white px-4 py-10 text-center">
             <p className="text-sm font-bold text-ink-900">
-              {query || Object.values(filters).some(Boolean)
-                ? 'এই অনুসন্ধান বা বাছাইয়ে কোনো পোস্ট পাওয়া যায়নি।'
+              {query
+                ? 'এই অনুসন্ধানে কোনো পোস্ট পাওয়া যায়নি।'
                 : active === null
                 ? 'এখনো কোনো পোস্ট প্রকাশিত হয়নি।'
                 : 'এই ক্যাটাগরিতে এখনো কোনো পোস্ট নেই।'}

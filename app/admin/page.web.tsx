@@ -195,6 +195,135 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
         </AdminNotice>
       )}
 
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-2">
+        <section aria-labelledby="website-performance-title" className="min-w-0">
+          <SectionHeading
+            id="website-performance-title"
+            title={`ওয়েবসাইট পারফরম্যান্স · ${range.label}`}
+            description="নির্বাচিত সময়ের প্রকৃত কাউন্ট; পাশের চিহ্নটি আগের সমপরিমাণ সময়ের সাথে তুলনা।"
+          />
+          {current ? (
+            <>
+              <StatGrid>
+                <MetricCard
+                  label="মোট ভিজিট (সেশন)"
+                  value={current.totals.sessions}
+                  hint="এক ট্যাব-সেশনে একবার"
+                  icon={TrendingUp}
+                  href="/admin/analytics/website"
+                  trend={trendOf(current.totals.sessions, previous?.totals.sessions ?? 0)}
+                />
+                <MetricCard
+                  label="অনন্য ভিজিটর"
+                  value={current.totals.uniqueVisitors}
+                  hint={`নতুন ${formatBnNumber(current.totals.newVisitors)} · ফিরে আসা ${formatBnNumber(current.totals.returningVisitors)}`}
+                  icon={Users}
+                  href="/admin/analytics/website"
+                  trend={trendOf(current.totals.uniqueVisitors, previous?.totals.uniqueVisitors ?? 0)}
+                />
+                <MetricCard
+                  label="পেজ ভিউ"
+                  value={current.totals.pageViews}
+                  hint={`আজ ${formatBnNumber(current.totals.todayPageViews)}`}
+                  icon={Eye}
+                  href="/admin/analytics/website"
+                  trend={trendOf(current.totals.pageViews, previous?.totals.pageViews ?? 0)}
+                />
+                <MetricCard
+                  label="To-Let “কল করুন” ক্লিক"
+                  value={current.tolet.callClicks}
+                  hint={`তালিকা দেখা ${formatBnNumber(current.tolet.views)}`}
+                  icon={Phone}
+                  href="/admin/analytics/website"
+                  trend={trendOf(current.tolet.callClicks, previous?.tolet.callClicks ?? 0)}
+                />
+                <MetricCard
+                  label="WhatsApp ক্লিক"
+                  value={current.tolet.whatsappClicks}
+                  hint={`বাসা ভাড়ার তালিকা থেকে ${formatBnNumber(current.tolet.favorites)} পছন্দ`}
+                  icon={MessageCircle}
+                  href="/admin/analytics/website"
+                  trend={trendOf(current.tolet.whatsappClicks, previous?.tolet.whatsappClicks ?? 0)}
+                />
+              </StatGrid>
+              <p className="mt-3 text-[11px] leading-relaxed text-admin-muted">
+                সংজ্ঞা: সেশন = একটি ট্যাব-সেশনে একবার · অনন্য ভিজিটর = বেনামী আইডি অনুযায়ী · যোগাযোগের
+                ক্লিক বাটন চাপা বোঝায়, সম্পন্ন ফোনকল বা WhatsApp বার্তা নয়।
+              </p>
+            </>
+          ) : (
+            <AdminNotice tone="warning" title="ওয়েবসাইট পারফরম্যান্স অনুপলভ্য">
+              {currentResult.error ?? 'ওয়েবসাইট অ্যানালিটিক্স ডেটা লোড করা যায়নি।'}
+            </AdminNotice>
+          )}
+        </section>
+
+        <section aria-labelledby="moderation-snapshot-title" className="min-w-0">
+          <SectionHeading
+            id="moderation-snapshot-title"
+            title="মডারেশন ও প্রশাসনিক সারাংশ"
+            description="সক্রিয় ভিজিটর গত ৫ মিনিটের; বাকি কাউন্ট বর্তমান রেকর্ডের।"
+          />
+          <StatGrid>
+            <StatCard
+              label="এখন সক্রিয় ভিজিটর"
+              value={stats.active_users}
+              hint="গত ৫ মিনিটের অনন্য ব্রাউজার"
+              icon={Users}
+              tone="good"
+            />
+            <StatCard
+              label="অপেক্ষমাণ পোস্ট"
+              value={stats.pending_posts}
+              hint="অ্যাডমিন পর্যালোচনা প্রয়োজন"
+              icon={ShieldCheck}
+              href="/admin/posts?status=pending"
+              tone="attention"
+            />
+            <StatCard
+              label="প্রত্যাখ্যাত পোস্ট"
+              value={stats.rejected_posts}
+              hint="চাকরি ও কেনাবেচা"
+              icon={FileText}
+              href="/admin/posts?status=rejected"
+              tone="attention"
+            />
+            <StatCard
+              label="পর্যালোচনার অপেক্ষায়"
+              value={pendingContent}
+              hint="পোস্ট, বাসা ভাড়া ও শিক্ষক"
+              icon={ShieldCheck}
+              href="#pending-approvals"
+              tone={pendingContent > 0 ? 'attention' : 'neutral'}
+            />
+            <StatCard
+              label="সক্রিয় কর্মী"
+              value={stats.active_staff}
+              hint="সেবা প্রদানকারী প্রোফাইল"
+              icon={Wrench}
+              href="/admin/services"
+              tone="good"
+            />
+            <StatCard
+              label="অমীমাংসিত অভিযোগ"
+              value={stats.open_reports}
+              hint="সব রিপোর্টের ধরন"
+              icon={Flag}
+              href="/admin/reports?status=open"
+              tone={stats.open_reports > 0 ? 'alert' : 'neutral'}
+            />
+            <StatCard
+              label="প্রকাশিত রক্তদাতা"
+              value={stats.approved_blood_donors}
+              hint="অনুমোদিত donor profile"
+              icon={Heart}
+              href="/admin/blood/donors"
+              tone="good"
+            />
+          </StatGrid>
+        </section>
+      </div>
+
       {overview && (
         <section aria-labelledby="platform-snapshot-title">
           <SectionHeading
@@ -350,62 +479,6 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
       )}
 
       {current && (
-        <section aria-labelledby="website-performance-title">
-          <SectionHeading
-            id="website-performance-title"
-            title={`ওয়েবসাইট পারফরম্যান্স · ${range.label}`}
-            description="নির্বাচিত সময়ের প্রকৃত কাউন্ট; পাশের চিহ্নটি আগের সমপরিমাণ সময়ের সাথে তুলনা।"
-          />
-          <StatGrid>
-            <MetricCard
-              label="মোট ভিজিট (সেশন)"
-              value={current.totals.sessions}
-              hint="এক ট্যাব-সেশনে একবার"
-              icon={TrendingUp}
-              href="/admin/analytics/website"
-              trend={trendOf(current.totals.sessions, previous?.totals.sessions ?? 0)}
-            />
-            <MetricCard
-              label="অনন্য ভিজিটর"
-              value={current.totals.uniqueVisitors}
-              hint={`নতুন ${formatBnNumber(current.totals.newVisitors)} · ফিরে আসা ${formatBnNumber(current.totals.returningVisitors)}`}
-              icon={Users}
-              href="/admin/analytics/website"
-              trend={trendOf(current.totals.uniqueVisitors, previous?.totals.uniqueVisitors ?? 0)}
-            />
-            <MetricCard
-              label="পেজ ভিউ"
-              value={current.totals.pageViews}
-              hint={`আজ ${formatBnNumber(current.totals.todayPageViews)}`}
-              icon={Eye}
-              href="/admin/analytics/website"
-              trend={trendOf(current.totals.pageViews, previous?.totals.pageViews ?? 0)}
-            />
-            <MetricCard
-              label="To-Let “কল করুন” ক্লিক"
-              value={current.tolet.callClicks}
-              hint={`তালিকা দেখা ${formatBnNumber(current.tolet.views)}`}
-              icon={Phone}
-              href="/admin/analytics/website"
-              trend={trendOf(current.tolet.callClicks, previous?.tolet.callClicks ?? 0)}
-            />
-            <MetricCard
-              label="WhatsApp ক্লিক"
-              value={current.tolet.whatsappClicks}
-              hint={`বাসা ভাড়ার তালিকা থেকে ${formatBnNumber(current.tolet.favorites)} পছন্দ`}
-              icon={MessageCircle}
-              href="/admin/analytics/website"
-              trend={trendOf(current.tolet.whatsappClicks, previous?.tolet.whatsappClicks ?? 0)}
-            />
-          </StatGrid>
-          <p className="mt-3 text-[11px] leading-relaxed text-admin-muted">
-            সংজ্ঞা: সেশন = একটি ট্যাব-সেশনে একবার · অনন্য ভিজিটর = বেনামী আইডি অনুযায়ী · যোগাযোগের
-            ক্লিক বাটন চাপা বোঝায়, সম্পন্ন ফোনকল বা WhatsApp বার্তা নয়।
-          </p>
-        </section>
-      )}
-
-      {current && (
         <Panel
           title="দৈনিক ভিজিটর ও পেজ ভিউ"
           description={`${range.label} · শূন্য দিনসহ প্রতিদিনের প্রকৃত কাউন্ট${
@@ -495,71 +568,6 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
           </Panel>
         </div>
       )}
-
-      <section aria-labelledby="moderation-snapshot-title">
-        <SectionHeading
-          id="moderation-snapshot-title"
-          title="মডারেশন ও প্রশাসনিক সারাংশ"
-          description="সক্রিয় ভিজিটর গত ৫ মিনিটের; বাকি কাউন্ট বর্তমান রেকর্ডের।"
-        />
-        <StatGrid>
-          <StatCard
-            label="এখন সক্রিয় ভিজিটর"
-            value={stats.active_users}
-            hint="গত ৫ মিনিটের অনন্য ব্রাউজার"
-            icon={Users}
-            tone="good"
-          />
-          <StatCard
-            label="অপেক্ষমাণ পোস্ট"
-            value={stats.pending_posts}
-            hint="অ্যাডমিন পর্যালোচনা প্রয়োজন"
-            icon={ShieldCheck}
-            href="/admin/posts?status=pending"
-            tone="attention"
-          />
-          <StatCard
-            label="প্রত্যাখ্যাত পোস্ট"
-            value={stats.rejected_posts}
-            hint="চাকরি ও কেনাবেচা"
-            icon={FileText}
-            href="/admin/posts?status=rejected"
-            tone="attention"
-          />
-          <StatCard
-            label="পর্যালোচনার অপেক্ষায়"
-            value={pendingContent}
-            hint="পোস্ট, বাসা ভাড়া ও শিক্ষক"
-            icon={ShieldCheck}
-            href="#pending-approvals"
-            tone={pendingContent > 0 ? 'attention' : 'neutral'}
-          />
-          <StatCard
-            label="সক্রিয় কর্মী"
-            value={stats.active_staff}
-            hint="সেবা প্রদানকারী প্রোফাইল"
-            icon={Wrench}
-            href="/admin/services"
-            tone="good"
-          />
-          <StatCard
-            label="অমীমাংসিত অভিযোগ"
-            value={stats.open_reports}
-            hint="সব রিপোর্টের ধরন"
-            icon={Flag}
-            href="/admin/reports?status=open"
-            tone={stats.open_reports > 0 ? 'alert' : 'neutral'}
-          />
-          <StatCard
-            label="প্রকাশিত রক্তদাতা"
-            value={stats.approved_blood_donors}
-            hint="অনুমোদিত donor profile"
-            icon={Heart}
-            href="/admin/blood/donors"
-            tone="good"
-          />
-        </StatGrid>
-      </section>
 
       <section id="pending-approvals" aria-labelledby="pending-title" className="scroll-mt-24">
         <SectionHeading

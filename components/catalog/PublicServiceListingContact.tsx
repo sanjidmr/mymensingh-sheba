@@ -72,11 +72,11 @@ export default function PublicServiceListingContact({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={() => void openContact('call')} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-brand-700 px-3 text-sm font-bold text-white disabled:opacity-60">
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={busy} onClick={() => void openContact('call')} className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-2 text-sm font-bold text-white disabled:opacity-60">
           <Phone className="h-4 w-4" />Call করুন
         </button>
-        <button type="button" disabled={busy} onClick={() => void openContact('whatsapp')} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 text-sm font-bold text-brand-800 disabled:opacity-60">
+        <button type="button" disabled={busy} onClick={() => void openContact('whatsapp')} className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-[#d9eadc] bg-[#f1f8f2] px-2 text-sm font-bold text-ink-800 hover:bg-[#eaf4ec] disabled:opacity-60">
           <MessageCircle className="h-4 w-4" />WhatsApp-এ মেসেজ দিন
         </button>
       </div>
