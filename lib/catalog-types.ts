@@ -3,10 +3,10 @@
  *
  * Two families live here:
  *
- *  1. `ServiceListing` — the ADMIN-curated directories (coaching, wifi, bus,
- *     vehicle). One table, one CRUD path, four category configs. Only admins
- *     write these; everyone else reads and filters.
- *  2. `CommunityPost` — the USER-authored content (news, jobs, buy-sell).
+ *  1. `ServiceListing` — the shared admin/customer directories (coaching,
+ *     wifi, bus, vehicle and local services). One table and CRUD path; customer
+ *     rows retain ownership and moderation state while admins manage all rows.
+ *  2. `CommunityPost` — the USER-authored content (jobs and buy-sell).
  *     Authors manage their own rows; they land in `pending` and an admin
  *     approves them.
  *
@@ -17,8 +17,8 @@
  * HONESTY RULE (applies to every category below): the taxonomy here is
  * vocabulary (class names, subject names, area names, job types) — NOT
  * businesses, prices or phone numbers. Any real provider, price or local
- * number only ever comes from the database, entered by an admin. Nothing in
- * this file is seeded into the UI as content.
+ * number only ever comes from the database, entered by an admin or provider.
+ * Nothing in this file is seeded into the UI as content.
  */
 import { getAllMCCAreas, getAreaById } from './locations';
 import { uniqueAreaNames } from './area-names';
@@ -27,12 +27,48 @@ import { uniqueAreaNames } from './area-names';
 // Admin-curated listings
 // ---------------------------------------------------------------------------
 
-export type ServiceCategory = 'coaching' | 'wifi' | 'bus' | 'vehicle';
+export type ServiceCategory =
+  | 'coaching'
+  | 'wifi'
+  | 'bus'
+  | 'vehicle'
+  | 'electrician'
+  | 'plumber'
+  | 'ac_repair'
+  | 'fridge_repair'
+  | 'home_moving';
 
-/** The two categories a signed-in customer may create and manage. */
+/** The original, category-specific customer directory forms. */
 export type CustomerServiceCategory = 'coaching' | 'wifi';
 
-export const CUSTOMER_SERVICE_CATEGORIES: CustomerServiceCategory[] = ['coaching', 'wifi'];
+/** All customer listing categories; vehicle kinds share the vehicle table category. */
+export type CustomerListingCategory =
+  | CustomerServiceCategory
+  | 'gari'
+  | 'auto'
+  | 'cng'
+  | 'electrician'
+  | 'plumber'
+  | 'ac_repair'
+  | 'fridge_repair'
+  | 'home_moving';
+
+export const CUSTOMER_SERVICE_CATEGORIES: CustomerListingCategory[] = [
+  'coaching', 'wifi', 'gari', 'auto', 'cng', 'electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving',
+];
+
+export function customerServiceCategoryForListing(
+  category: ServiceCategory,
+  tags: string[],
+): CustomerListingCategory | null {
+  if (category === 'vehicle') {
+    if (tags.includes('গাড়ি')) return 'gari';
+    if (tags.includes('অটো')) return 'auto';
+    if (tags.includes('CNG')) return 'cng';
+    return null;
+  }
+  return CUSTOMER_SERVICE_CATEGORIES.find((candidate) => candidate === category) ?? null;
+}
 
 export type CoachingCategory = 'class_1_8' | 'ssc' | 'hsc' | 'bba' | 'admission';
 
@@ -162,6 +198,7 @@ export interface ServiceListing {
    * from `contactPhonePrivate`, which stays admin-only.
    */
   contactPhonePublic?: string;
+  experienceYears?: number;
   /** কোচিং: ভর্তি ও ফি সংক্রান্ত তথ্য. WiFi: —. */
   admissionInfoBn?: string;
   /** কোচিং: এককালীন ভর্তি ফি. */
@@ -170,12 +207,6 @@ export interface ServiceListing {
   connectionFee?: number;
   /** WiFi: সংযোগের শর্ত / শর্তাবলি. Coaching: —. */
   termsBn?: string;
-  /**
-   * Only set on `lib/vehicle-demo-data.ts` rows. The directory's "showing demo
-   * data" state is per-category, so this has to ride on the row: one demo
-   * listing in a category of real ones is still a demo listing.
-   */
-  isDemo?: boolean;
 }
 
 /** The write-side shape an admin form produces. */
@@ -329,7 +360,8 @@ export type WifiPackageInput = Omit<WifiPackage, 'id' | 'createdAt' | 'updatedAt
  * by the database guard trigger.
  */
 export interface CustomerServiceListingInput {
-  category: CustomerServiceCategory;
+  category: CustomerListingCategory;
+  vehicleKind?: VehicleKind;
   coachingCategory?: CoachingCategory;
   titleBn: string;
   subtitleBn?: string;
@@ -343,6 +375,16 @@ export interface CustomerServiceListingInput {
   tags: string[];
   addressBn?: string;
   contactPhonePublic: string;
+  contactName?: string;
+  modelNameBn?: string;
+  modelYear?: number;
+  seatCount?: number;
+  hasAc?: boolean;
+  driverIncluded?: boolean;
+  driverNameBn?: string;
+  availableInfo?: string;
+  coverageArea?: string;
+  experienceYears?: number;
   // coaching
   monthlyFeeMin?: number;
   monthlyFeeMax?: number;
@@ -385,7 +427,7 @@ export interface DirectoryReviewInput {
 // User-authored posts
 // ---------------------------------------------------------------------------
 
-export type PostKind = 'news' | 'job' | 'buy_sell';
+export type PostKind = 'job' | 'buy_sell';
 export type PostStatus = 'pending' | 'approved' | 'rejected';
 export type MarketplaceStatus = 'available' | 'sold' | 'closed';
 
@@ -399,7 +441,7 @@ export interface CommunityPost {
    * The author's contact number.
    *
    * Not a free-for-all: it is returned only for approved jobs and available
-   * marketplace items by `fetchMarketContact`; news-author numbers stay private.
+   * marketplace items by `fetchMarketContact`.
    */
   phone?: string;
   /** Separate WhatsApp number when it differs from the call number. */
@@ -486,66 +528,6 @@ export interface EmergencyContact {
 }
 
 export type EmergencyContactInput = Omit<EmergencyContact, 'id' | 'createdAt' | 'updatedAt'>;
-
-// ---------------------------------------------------------------------------
-// Vehicle rental requests
-// ---------------------------------------------------------------------------
-
-export type VehicleRequestStatus = 'new' | 'reviewing' | 'contacted' | 'approved' | 'rejected' | 'closed';
-
-export interface VehicleRequest {
-  id: string;
-  referenceCode?: string;
-  vehicleListingId?: string;
-  vehicleKind: VehicleKind;
-  vehicleName?: string;
-  customerId?: string;
-  contactName: string;
-  contactPhone: string;
-  pickupAreaId?: string;
-  destinationAreaId?: string;
-  travelDate?: string;
-  travelTime?: string;
-  /** যাত্রী সংখ্যা — decides which vehicle is right, so it is asked up front. */
-  passengerCount?: number;
-  /** "এক ঘণ্টা", "সারাদিন", "দুই দিন" — the hire term, not a timestamp. */
-  tripDuration?: string;
-  /** Optional ceiling the rider has in mind, in taka. */
-  budget?: number;
-  notes?: string;
-  estimatedDistanceKm?: number;
-  distanceSource?: 'road_route' | 'manual_estimate';
-  status: VehicleRequestStatus;
-  assignedVehicleListingId?: string;
-  assignedDriverName?: string;
-  assignedDriverPhone?: string;
-  adminNotes?: string;
-  ratePerKm?: number;
-  minimumFare?: number;
-  estimatedFare?: number;
-  additionalFee?: number;
-  additionalFeeNoteBn?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface VehicleRequestInput {
-  vehicleListingId?: string;
-  vehicleKind: VehicleKind;
-  vehicleName?: string;
-  contactName: string;
-  contactPhone: string;
-  pickupAreaId?: string;
-  destinationAreaId?: string;
-  travelDate?: string;
-  travelTime?: string;
-  passengerCount?: number;
-  tripDuration?: string;
-  budget?: number;
-  notes?: string;
-  estimatedDistanceKm: number;
-  distanceSource: 'road_route' | 'manual_estimate';
-}
 
 // ---------------------------------------------------------------------------
 // Taxonomy — vocabulary only, never content
@@ -642,20 +624,6 @@ export const BUS_TYPES: { id: string; labelBn: string }[] = [
   { id: 'non-ac', labelBn: 'নন-এসি' },
   { id: 'luxury', labelBn: 'লাক্সারি' },
   { id: 'double-decker', labelBn: 'ডাবল ডেকার' },
-];
-
-/** News desk categories. */
-export const NEWS_CATEGORIES: { id: string; labelBn: string }[] = [
-  { id: 'mymensingh', labelBn: 'ময়মনসিংহ' },
-  { id: 'national', labelBn: 'জাতীয়' },
-  { id: 'politics', labelBn: 'রাজনীতি' },
-  { id: 'education', labelBn: 'শিক্ষা' },
-  { id: 'jobs', labelBn: 'চাকরি' },
-  { id: 'economy', labelBn: 'অর্থনীতি' },
-  { id: 'sports', labelBn: 'খেলাধুলা' },
-  { id: 'entertainment', labelBn: 'বিনোদন' },
-  { id: 'technology', labelBn: 'প্রযুক্তি' },
-  { id: 'others', labelBn: 'অন্যান্য' },
 ];
 
 /** Job portal types. */
@@ -828,7 +796,7 @@ export interface CategoryUiConfig {
   customerOwned: boolean;
 }
 
-export const CATEGORY_UI: Record<Exclude<ServiceCategory, 'bus'>, CategoryUiConfig> = {
+export const CATEGORY_UI: Record<'coaching' | 'wifi' | 'vehicle', CategoryUiConfig> = {
   coaching: {
     category: 'coaching',
     route: '/coaching',
@@ -1029,7 +997,7 @@ export function bnDate(value?: string | null): string | undefined {
  * question a posted date answers is "is this thing still available", and that is
  * a question about recency, not about a calendar. A listing from eleven months
  * ago needs no more explanation than "১১ মাস আগে"; a listing from this morning
- * should not read "১৫ অক্টোবর ২০২৬" the same way it would in a news archive.
+ * should not read "১৫ অক্টোবর ২০২৬" the same way it would in an archive.
  *
  * `now` is injectable so the caller can pin it. Client-rendered callers should
  * supply a clock after hydration; without one, no relative label is rendered.

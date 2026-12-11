@@ -14,9 +14,7 @@ export default function ContactFormSubject({
   const subject =
     initialSubject !== undefined
       ? initialSubject
-      : querySubject === 'news_submission'
-        ? querySubject
-        : '';
+      : '';
 
   return <ContactForm key={subject} initialSubject={subject} />;
 }

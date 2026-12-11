@@ -186,18 +186,6 @@ export default function ProfileHomeTutorDashboardPage() {
 
         {/* Actions */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Link
-            href="/profile/requests"
-            className="bg-white rounded-2xl border border-brand-100 p-4 hover:border-brand-300 transition-colors flex items-center justify-between gap-3"
-          >
-            <div>
-              <span className="block text-xs font-bold text-ink-900">আমার রিকোয়েস্ট</span>
-              <span className="block text-[11px] text-ink-400 mt-1">
-                অভিভাবকদের পাঠানো টিউশন রিকোয়েস্ট দেখুন
-              </span>
-            </div>
-          </Link>
-
           {homeTutorProfile.status === 'approved' ? (
             <Link
               href={`/home-tutor/${homeTutorProfile.id}`}

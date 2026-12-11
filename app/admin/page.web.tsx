@@ -5,9 +5,7 @@ import { Suspense } from 'react';
 import {
   ArrowUpRight,
   Bell,
-  Building2,
   CalendarDays,
-  ClipboardList,
   Eye,
   FileText,
   Flag,
@@ -36,6 +34,7 @@ import type { LineChartSeries } from '@/components/admin/charts/LineChart';
 import { TrendBadge } from '@/components/admin/charts/TrendBadge';
 import { CHART_COLORS } from '@/components/admin/charts/colors';
 import {
+  fetchAdminPlatformOverview,
   fetchAdminNotifications,
   fetchDashboardPendingItems,
   fetchDashboardStats,
@@ -51,9 +50,7 @@ import { formatDateTime, formatRelative, lookupStatus } from '@/lib/admin/format
 import {
   formatBnNumber,
   metricTrend,
-  percentOf,
   resolveDashboardRange,
-  sumRows,
 } from '@/lib/admin/dashboard-metrics';
 import type { MetricTrend, ResolvedDashboardRange } from '@/lib/admin/dashboard-metrics';
 import { cn } from '@/lib/utils';
@@ -71,7 +68,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
     <>
       <PageHeader
         title="অ্যাডমিন ড্যাশবোর্ড"
-        description="ওয়েবসাইট ট্রাফিক, নিবন্ধন, অনুরোধ ও মডারেশনের প্রকৃত ডেটা এক নজরে। প্রতিটি সংখ্যা ডেটাবেজ থেকে সরাসরি গণনা করা — কোনো নকল বা অনুমান করা মান নেই।"
+        description="ওয়েবসাইট ট্রাফিক, সেবা-তালিকা, অনুরোধ ও যোগাযোগের প্রকৃত ডেটা এক নজরে। প্রতিটি সংখ্যা ডেটাবেজ থেকে গণনা করা হয়।"
         actions={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <DashboardRangeTabs
@@ -117,8 +114,9 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
 }
 
 async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
-  const [stats, currentResult, previousResult, activity, pending, notifications] = await Promise.all([
+  const [stats, platformResult, currentResult, previousResult, activity, pending, notifications] = await Promise.all([
     fetchDashboardStats(),
+    fetchAdminPlatformOverview(range.from, range.to),
     fetchWebsiteAnalytics({ from: range.from, to: range.to }),
     fetchWebsiteAnalytics({ from: range.previousFrom, to: range.previousTo }),
     fetchRecentActivity(10),
@@ -137,8 +135,34 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
 
   const current = currentResult.data;
   const previous = previousResult.data;
+  const overview = platformResult.data;
   const pendingContent =
     stats.pending_posts + stats.pending_tolet_listings + stats.pending_verifications;
+  const listedServices = overview?.services.reduce((total, service) => total + service.total, 0) ?? 0;
+  const activeServices = overview?.services.reduce((total, service) => total + service.active, 0) ?? 0;
+  const serviceLabels: Record<string, string> = {
+    tolet: 'To-Let',
+    home_tutor: 'গৃহশিক্ষক',
+    gari: 'গাড়ি',
+    auto: 'অটো',
+    cng: 'CNG',
+    vehicle: 'গাড়ি / অটো / CNG',
+    electrician: 'ইলেকট্রিশিয়ান',
+    plumber: 'প্লাম্বার',
+    ac_repair: 'AC মেরামত',
+    fridge_repair: 'ফ্রিজ মেরামত',
+    home_moving: 'বাসা পাল্টানো',
+    coaching: 'কোচিং',
+    wifi: 'WiFi',
+    bus: 'বাস',
+    'home-tutor': 'গৃহশিক্ষক',
+    'blood-donor': 'রক্তদাতা',
+  };
+  const requestLabels: Record<string, string> = {
+    tolet: 'To-Let',
+    vehicle: 'গাড়ি / অটো / CNG',
+    blood: 'রক্ত',
+  };
 
   // Comparisons are only produced when the previous window was actually read.
   // A missing denominator is shown as "no comparison", never as 0%.
@@ -148,17 +172,6 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
     options?: { higherIsBetter?: boolean }
   ): MetricTrend | undefined =>
     previous ? metricTrend(currentValue, previousValue, options) : undefined;
-
-  const getServiceClicks = current
-    ? current.ctaClicks.find((row) => row.key === 'get_service')?.count ?? 0
-    : 0;
-  const prevServiceClicks = previous
-    ? previous.ctaClicks.find((row) => row.key === 'get_service')?.count ?? 0
-    : 0;
-  const confirmedRequests = current ? sumRows(current.requests.serviceRequests) : 0;
-  const prevConfirmedRequests = previous ? sumRows(previous.requests.serviceRequests) : 0;
-  const conversionRate = current ? percentOf(confirmedRequests, getServiceClicks) : null;
-  const prevConversionRate = previous ? percentOf(prevConfirmedRequests, prevServiceClicks) : null;
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -174,6 +187,166 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
             previousResult.error ??
             'ওয়েবসাইট অ্যানালিটিক্স মাইগ্রেশন এখনো চালানো হয়নি, অথবা RLS অনুমতি দিচ্ছে না। মাইগ্রেশন চালানোর পর এখানে ভিজিট, পেজ ভিউ ও ক্লিকের প্রকৃত পরিসংখ্যান দেখা যাবে।'}
         </AdminNotice>
+      )}
+
+      {!overview && (
+        <AdminNotice tone="warning" title="প্ল্যাটফর্মের সারাংশ অনুপলভ্য">
+          {platformResult.error ?? 'ডেটাবেজের সারাংশ লোড করা যায়নি। মাইগ্রেশন চালানোর পর প্রকৃত পরিসংখ্যান দেখা যাবে।'}
+        </AdminNotice>
+      )}
+
+      {overview && (
+        <section aria-labelledby="platform-snapshot-title">
+          <SectionHeading
+            id="platform-snapshot-title"
+            title="প্ল্যাটফর্ম স্ন্যাপশট"
+            description={`বর্তমান রেকর্ড ও ${range.label}-এর যোগাযোগ ক্লিক। সব কাউন্ট Supabase থেকে গণনা করা।`}
+          />
+          <StatGrid>
+            <StatCard
+              label="মোট পোস্ট"
+              value={overview.posts.total}
+              hint={`সক্রিয় ${formatBnNumber(overview.posts.active)} · নিষ্ক্রিয় ${formatBnNumber(overview.posts.inactive)}`}
+              icon={FileText}
+              href="/admin/posts"
+            />
+            <StatCard
+              label="নিবন্ধিত কাস্টমার"
+              value={overview.customers.total}
+              hint={`সক্রিয় ${formatBnNumber(overview.customers.active)}`}
+              icon={Users}
+              href="/admin/users"
+            />
+            <StatCard
+              label="গ্রাহক অনুরোধ"
+              value={overview.requests.total}
+              hint={`${overview.requests.statuses.length}টি স্ট্যাটাসে বিভক্ত`}
+              icon={MessageCircle}
+              href="/admin/requests"
+            />
+            <StatCard
+              label="মোট সেবা-তালিকা"
+              value={listedServices}
+              hint={`প্রকাশিত ${formatBnNumber(activeServices)} · অপ্রকাশিত ${formatBnNumber(listedServices - activeServices)}`}
+              icon={Wrench}
+              href="/admin/directories/coaching"
+            />
+            <StatCard
+              label="Call ক্লিক"
+              value={overview.contacts.calls}
+              hint={range.label}
+              icon={Phone}
+              tone="good"
+            />
+            <StatCard
+              label="WhatsApp ক্লিক"
+              value={overview.contacts.whatsapp}
+              hint={range.label}
+              icon={MessageCircle}
+            />
+          </StatGrid>
+
+          <div className="mt-4 grid min-w-0 gap-4 xl:grid-cols-2">
+            <Panel title="সেবা অনুযায়ী তালিকা" description="প্রতিটি সেবার মোট ও প্রকাশিত রেকর্ড।">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {overview.services.map((service) => (
+                  <div key={service.key} className="rounded-admin-control border border-admin-border bg-admin-page px-3 py-2">
+                    <p className="text-xs font-semibold text-admin-text">{serviceLabels[service.key] ?? service.key}</p>
+                    <p className="mt-1 text-sm font-bold tabular-nums text-admin-navy">
+                      {formatBnNumber(service.total)}
+                      <span className="ml-1 text-[10px] font-medium text-admin-muted">
+                        · প্রকাশিত {formatBnNumber(service.active)}
+                      </span>
+                    </p>
+                  </div>
+                ))}
+                <div className="rounded-admin-control border border-admin-border bg-admin-page px-3 py-2">
+                  <p className="text-xs font-semibold text-admin-text">চাকরি</p>
+                  <p className="mt-1 text-sm font-bold tabular-nums text-admin-navy">{formatBnNumber(overview.posts.jobs)}</p>
+                </div>
+                <div className="rounded-admin-control border border-admin-border bg-admin-page px-3 py-2">
+                  <p className="text-xs font-semibold text-admin-text">কেনাবেচা</p>
+                  <p className="mt-1 text-sm font-bold tabular-nums text-admin-navy">{formatBnNumber(overview.posts.buySell)}</p>
+                </div>
+              </div>
+            </Panel>
+
+            <Panel title="অনুরোধের অবস্থা" description="সব সেবা ও অনুরোধ ব্যবস্থার রেকর্ড।">
+              {overview.requests.statuses.length === 0 ? (
+                <p className="text-sm text-admin-muted">এখনো কোনো অনুরোধ নেই।</p>
+              ) : (
+                <ul className="divide-y divide-admin-border">
+                  {overview.requests.statuses.map((status) => (
+                    <li key={status.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <span className="break-all font-medium text-admin-text">{status.key}</span>
+                      <span className="font-bold tabular-nums text-admin-navy">{formatBnNumber(status.count)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {overview.requests.services.length > 0 && (
+                <div className="mt-4 border-t border-admin-border pt-3">
+                  <h3 className="mb-1 text-xs font-bold text-admin-text">সেবা অনুযায়ী অনুরোধ</h3>
+                  <ul className="divide-y divide-admin-border">
+                    {overview.requests.services.map((request) => {
+                      const serviceKey = request.key.startsWith('service:')
+                        ? request.key.slice('service:'.length)
+                        : request.key;
+                      return (
+                        <li key={request.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                          <span className="font-medium text-admin-text">
+                            {requestLabels[serviceKey] ?? serviceLabels[serviceKey] ?? serviceKey}
+                          </span>
+                          <span className="font-bold tabular-nums text-admin-navy">{formatBnNumber(request.count)}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </Panel>
+          </div>
+
+          <div className="mt-4 grid min-w-0 gap-4 xl:grid-cols-2">
+            <Panel title="সেবাভিত্তিক কল ও WhatsApp" description={`${range.label} · বাটন চাপার গণনা, সম্পন্ন কল/বার্তা নয়।`}>
+              {overview.contacts.categories.length === 0 ? (
+                <p className="text-sm text-admin-muted">এই সময়ে কোনো যোগাযোগ ক্লিক নেই।</p>
+              ) : (
+                <ul className="divide-y divide-admin-border">
+                  {overview.contacts.categories.map((category) => (
+                    <li key={category.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <span className="font-medium text-admin-text">{serviceLabels[category.key] ?? category.key}</span>
+                      <span className="whitespace-nowrap text-xs tabular-nums text-admin-muted">
+                        কল {formatBnNumber(category.calls)} · WhatsApp {formatBnNumber(category.whatsapp)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="সর্বাধিক সাড়া পাওয়া তালিকা" description="নির্বাচিত সময়ে কল ও WhatsApp ক্লিকের যোগফল অনুযায়ী।">
+              {overview.contacts.listings.length === 0 ? (
+                <p className="text-sm text-admin-muted">এই সময়ে কোনো তালিকায় যোগাযোগ ক্লিক নেই।</p>
+              ) : (
+                <ol className="divide-y divide-admin-border">
+                  {overview.contacts.listings.slice(0, 8).map((listing, index) => (
+                    <li key={`${listing.category}:${listing.contentId}`} className="flex items-center gap-3 py-2 text-sm">
+                      <span className="w-5 shrink-0 text-right text-xs font-bold tabular-nums text-admin-muted">{index + 1}.</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-admin-text">{listing.title}</span>
+                        <span className="text-[11px] text-admin-muted">{serviceLabels[listing.category] ?? listing.category}</span>
+                      </span>
+                      <span className="whitespace-nowrap text-xs tabular-nums text-admin-muted">
+                        কল {formatBnNumber(listing.calls)} · WA {formatBnNumber(listing.whatsapp)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Panel>
+          </div>
+        </section>
       )}
 
       {current && (
@@ -209,38 +382,6 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
               trend={trendOf(current.totals.pageViews, previous?.totals.pageViews ?? 0)}
             />
             <MetricCard
-              label="“সেবা নিন” ক্লিক"
-              value={getServiceClicks}
-              hint="বাটন চাপা, সম্পন্ন অনুরোধ নয়"
-              icon={MousePointerClick}
-              href="/admin/analytics/website"
-              trend={trendOf(getServiceClicks, prevServiceClicks)}
-            />
-            <MetricCard
-              label="সেবা অনুরোধ (নিশ্চিত)"
-              value={confirmedRequests}
-              hint="ডেটাবেজে জমা হওয়া প্রকৃত অনুরোধ"
-              icon={ClipboardList}
-              href="/admin/requests"
-              trend={trendOf(confirmedRequests, prevConfirmedRequests)}
-            />
-            <MetricCard
-              label="কনভার্সন হার"
-              value={conversionRate === null ? '—' : `${formatBnNumber(conversionRate, 1)}%`}
-              hint={
-                prevConversionRate === null
-                  ? '“সেবা নিন” ক্লিক ÷ নিশ্চিত অনুরোধ'
-                  : `আগের সময়: ${formatBnNumber(prevConversionRate, 1)}%`
-              }
-              icon={TrendingUp}
-              href="/admin/requests"
-              trend={
-                conversionRate !== null && prevConversionRate !== null
-                  ? metricTrend(conversionRate, prevConversionRate)
-                  : undefined
-              }
-            />
-            <MetricCard
               label="To-Let “কল করুন” ক্লিক"
               value={current.tolet.callClicks}
               hint={`তালিকা দেখা ${formatBnNumber(current.tolet.views)}`}
@@ -258,8 +399,8 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
             />
           </StatGrid>
           <p className="mt-3 text-[11px] leading-relaxed text-admin-muted">
-            সংজ্ঞা: সেশন = একটি ট্যাব-সেশনে একবার · অনন্য ভিজিটর = বেনামী আইডি অনুযায়ী · কনভার্সন
-            হার = নিশ্চিত সেবা অনুরোধ ÷ “সেবা নিন” ক্লিক · “কল করুন” মানে বাটন চাপা, সম্পন্ন ফোনকল নয়।
+            সংজ্ঞা: সেশন = একটি ট্যাব-সেশনে একবার · অনন্য ভিজিটর = বেনামী আইডি অনুযায়ী · যোগাযোগের
+            ক্লিক বাটন চাপা বোঝায়, সম্পন্ন ফোনকল বা WhatsApp বার্তা নয়।
           </p>
         </section>
       )}
@@ -277,23 +418,6 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
             ariaLabel={`${range.label}: দৈনিক অনন্য ভিজিটর ও পেজ ভিউ`}
             labels={current.daily.map((point) => shortDate(point.key))}
             series={buildDailySeries(current, previous)}
-          />
-        </Panel>
-      )}
-
-      {current && (
-        <Panel
-          title="সেবা অনুযায়ী ক্লিক ও অনুরোধ"
-          description="“সেবা নিন” বাটন চাপা এবং ডেটাবেজে নিশ্চিত হওয়া সেবা অনুরোধ। বাটন চাপা মানেই সম্পন্ন অনুরোধ নয়।"
-        >
-          <BarChart
-            ariaLabel="সেবা ক্যাটাগরি অনুযায়ী “সেবা নিন” ক্লিক ও নিশ্চিত অনুরোধ"
-            rows={servicePerformanceRows(current)}
-            primaryLabel="“সেবা নিন” ক্লিক"
-            secondaryLabel="নিশ্চিত অনুরোধ"
-            primaryColor={CHART_COLORS.navy}
-            secondaryColor={CHART_COLORS.accent}
-            emptyText="এই সময়ে কোনো সেবা ক্লিক বা অনুরোধ নেই।"
           />
         </Panel>
       )}
@@ -372,11 +496,11 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
         </div>
       )}
 
-      <section aria-labelledby="platform-snapshot-title">
+      <section aria-labelledby="moderation-snapshot-title">
         <SectionHeading
-          id="platform-snapshot-title"
-          title="প্ল্যাটফর্ম স্ন্যাপশট (বর্তমান)"
-          description="এগুলো সর্বমোট গণনা; সক্রিয় ভিজিটর গত ৫ মিনিটে ওয়েবসাইট ব্যবহার করেছেন। তথ্য প্রতি ৩০ সেকেন্ডে আপডেট হয়।"
+          id="moderation-snapshot-title"
+          title="মডারেশন ও প্রশাসনিক সারাংশ"
+          description="সক্রিয় ভিজিটর গত ৫ মিনিটের; বাকি কাউন্ট বর্তমান রেকর্ডের।"
         />
         <StatGrid>
           <StatCard
@@ -387,20 +511,6 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
             tone="good"
           />
           <StatCard
-            label="নিবন্ধিত কাস্টমার"
-            value={stats.total_customers}
-            hint="কাস্টমার অ্যাকাউন্ট"
-            icon={Users}
-            href="/admin/users"
-          />
-          <StatCard
-            label="মোট পোস্ট"
-            value={stats.total_posts}
-            hint="সব ধরন ও স্ট্যাটাস"
-            icon={FileText}
-            href="/admin/posts"
-          />
-          <StatCard
             label="অপেক্ষমাণ পোস্ট"
             value={stats.pending_posts}
             hint="অ্যাডমিন পর্যালোচনা প্রয়োজন"
@@ -409,41 +519,12 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
             tone="attention"
           />
           <StatCard
-            label="প্রকাশিত পোস্ট"
-            value={stats.approved_posts}
-            hint="খবর, চাকরি ও কেনাবেচা"
-            icon={FileText}
-            href="/admin/posts?status=approved"
-            tone="good"
-          />
-          <StatCard
             label="প্রত্যাখ্যাত পোস্ট"
             value={stats.rejected_posts}
-            hint="সব পোস্টের ধরন"
+            hint="চাকরি ও কেনাবেচা"
             icon={FileText}
             href="/admin/posts?status=rejected"
             tone="attention"
-          />
-          <StatCard
-            label="খবর পোস্ট"
-            value={stats.post_kind_counts.news}
-            hint="সব স্ট্যাটাস"
-            icon={FileText}
-            href="/admin/posts?kind=news"
-          />
-          <StatCard
-            label="চাকরি পোস্ট"
-            value={stats.post_kind_counts.job}
-            hint="সব স্ট্যাটাস"
-            icon={FileText}
-            href="/admin/posts?kind=job"
-          />
-          <StatCard
-            label="কেনাবেচা পোস্ট"
-            value={stats.post_kind_counts.buy_sell}
-            hint="সব স্ট্যাটাস"
-            icon={FileText}
-            href="/admin/posts?kind=buy_sell"
           />
           <StatCard
             label="পর্যালোচনার অপেক্ষায়"
@@ -454,28 +535,12 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
             tone={pendingContent > 0 ? 'attention' : 'neutral'}
           />
           <StatCard
-            label="প্রকাশিত To-Let"
-            value={stats.active_tolet_listings}
-            hint="অনুমোদিত বাসা ভাড়া"
-            icon={Building2}
-            href="/admin/tolet?status=approved"
-            tone="good"
-          />
-          <StatCard
             label="সক্রিয় কর্মী"
             value={stats.active_staff}
             hint="সেবা প্রদানকারী প্রোফাইল"
             icon={Wrench}
             href="/admin/services"
             tone="good"
-          />
-          <StatCard
-            label="নতুন সেবা অনুরোধ"
-            value={stats.new_service_requests}
-            hint="স্ট্যাটাস: নতুন"
-            icon={ClipboardList}
-            href="/admin/requests?status=new"
-            tone={stats.new_service_requests > 0 ? 'attention' : 'neutral'}
           />
           <StatCard
             label="অমীমাংসিত অভিযোগ"
@@ -688,29 +753,18 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
       <section aria-labelledby="moderation-title">
         <SectionHeading
           id="moderation-title"
-          title="মডারেশন ও অনুরোধ অবস্থা"
-          description="কমিউনিটি পোস্ট ও সেবা অনুরোধের বর্তমান স্ট্যাটাস (সর্বমোট গণনা)।"
+          title="পোস্ট মডারেশন"
+          description="কমিউনিটি পোস্টের বর্তমান মডারেশন অবস্থা।"
         />
         <Panel className="min-w-0">
-          <div className="grid gap-6 sm:grid-cols-2">
-            <StatusBars
-              title="পোস্ট মডারেশন"
-              items={[
-                { label: 'অনুমোদিত', value: stats.approved_posts, color: 'bg-status-success' },
-                { label: 'অপেক্ষমাণ', value: stats.pending_posts, color: 'bg-status-warning' },
-                { label: 'প্রত্যাখ্যাত', value: stats.rejected_posts, color: 'bg-status-danger' },
-              ]}
-            />
-            <StatusBars
-              title="সেবা অনুরোধ"
-              items={[
-                { label: 'চলমান', value: stats.open_requests, color: 'bg-status-info' },
-                { label: 'সম্পন্ন', value: stats.completed_requests, color: 'bg-status-success' },
-                { label: 'বাতিল', value: stats.cancelled_requests, color: 'bg-status-disabled' },
-                { label: 'প্রত্যাখ্যাত', value: stats.rejected_requests, color: 'bg-status-danger' },
-              ]}
-            />
-          </div>
+          <StatusBars
+            title="পোস্ট মডারেশন"
+            items={[
+              { label: 'অনুমোদিত', value: stats.approved_posts, color: 'bg-status-success' },
+              { label: 'অপেক্ষমাণ', value: stats.pending_posts, color: 'bg-status-warning' },
+              { label: 'প্রত্যাখ্যাত', value: stats.rejected_posts, color: 'bg-status-danger' },
+            ]}
+          />
         </Panel>
       </section>
 
@@ -726,7 +780,6 @@ async function DashboardContent({ range }: { range: ResolvedDashboardRange }) {
           <QuickAction href="/admin/analytics/website" icon={MousePointerClick} label="ওয়েবসাইট অ্যানালিটিক্স" />
           <QuickAction href="/admin/directories/coaching" icon={Wrench} label="কোচিং ও WiFi তালিকা" />
           <QuickAction href="#pending-approvals" icon={ShieldCheck} label="অপেক্ষমাণ বিষয় দেখুন" />
-          <QuickAction href="/admin/requests" icon={ClipboardList} label="সেবা অনুরোধ দেখুন" />
           <QuickAction href="/admin/users" icon={Users} label="কাস্টমার পরিচালনা" />
           <QuickAction href="/admin/posts" icon={FileText} label="পোস্ট পরিচালনা" />
         </div>
@@ -995,29 +1048,6 @@ function buildDailySeries(
     });
   }
   return series;
-}
-
-function servicePerformanceRows(data: WebsiteAnalyticsData): BarChartRow[] {
-  const clicks = new Map<string, number>();
-  for (const row of data.serviceCtas) {
-    if (!row.category) continue;
-    clicks.set(row.category, (clicks.get(row.category) ?? 0) + row.count);
-  }
-  const requests = new Map<string, number>();
-  for (const row of data.requests.serviceRequests) {
-    requests.set(row.key, row.count);
-  }
-  return [...new Set([...clicks.keys(), ...requests.keys()])]
-    .map((key) => ({
-      key,
-      label: SERVICE_LABELS[key] ?? key.replace(/_/g, ' '),
-      primary: clicks.get(key) ?? 0,
-      secondary: requests.get(key) ?? 0,
-      total: (clicks.get(key) ?? 0) + (requests.get(key) ?? 0),
-    }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 8)
-    .map(({ label, primary, secondary }) => ({ label, primary, secondary }));
 }
 
 function referrerSlices(data: WebsiteAnalyticsData): DonutSlice[] {

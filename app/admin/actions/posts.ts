@@ -8,7 +8,6 @@ import {
   JOB_TYPES,
   MARKET_CATEGORIES,
   MARKET_CONDITIONS,
-  NEWS_CATEGORIES,
   uniqueSlug,
 } from '@/lib/catalog-types';
 
@@ -36,7 +35,7 @@ function normalizePostInput(
   input: AdminPostInput,
   existing?: ExistingPostFacets
 ): ValidationResult {
-  if (!input || typeof input !== 'object' || !['news', 'job', 'buy_sell'].includes(input.kind)) {
+  if (!input || typeof input !== 'object' || !['job', 'buy_sell'].includes(input.kind)) {
     return { ok: false, error: 'পোস্টের ধরন সঠিক নয়।' };
   }
 
@@ -90,15 +89,13 @@ function normalizePostInput(
   if (summaryBn && summaryBn.length < 20) {
     return { ok: false, error: 'সংক্ষিপ্ত বিবরণ কমপক্ষে ২০ অক্ষরের হলে ভালো হয়।' };
   }
-  const minimumBodyLength = input.kind === 'news' ? 40 : input.kind === 'job' ? 20 : 10;
+  const minimumBodyLength = input.kind === 'job' ? 20 : 10;
   if (bodyBn.length < minimumBodyLength) {
     return {
       ok: false,
-      error: input.kind === 'news'
-        ? 'সংবাদের মূল বিষয়বস্তু কমপক্ষে ৪০ অক্ষরের হতে হবে।'
-        : input.kind === 'job'
-          ? 'কাজের বিবরণ কমপক্ষে ২০ অক্ষরের হতে হবে।'
-          : 'পণ্যের বিবরণ কমপক্ষে ১০ অক্ষরের হতে হবে।',
+      error: input.kind === 'job'
+        ? 'কাজের বিবরণ কমপক্ষে ২০ অক্ষরের হতে হবে।'
+        : 'পণ্যের বিবরণ কমপক্ষে ১০ অক্ষরের হতে হবে।',
     };
   }
 
@@ -141,14 +138,6 @@ function normalizePostInput(
     }
   }
 
-  if (
-    input.kind === 'news' &&
-    category &&
-    !NEWS_CATEGORIES.some((item) => item.id === category) &&
-    category !== existing?.category
-  ) {
-    return { ok: false, error: 'সংবাদের ক্যাটাগরি সঠিক নয়।' };
-  }
   if (input.kind === 'job') {
     if (organizationBn.length < 2) return { ok: false, error: 'প্রতিষ্ঠানের নাম লিখুন।' };
     if (!normalizeBangladeshMobile(authorPhoneRaw)) {
@@ -246,14 +235,10 @@ function postContent(value: NormalizedPostInput) {
           author_phone: value.authorPhone,
           whatsapp_number: value.whatsappNumber || value.authorPhone,
         }
-      : value.kind === 'job'
-        ? {
-            author_phone: value.authorPhone,
-            whatsapp_number: value.whatsappNumber || value.authorPhone,
-          }
-      : value.kind === 'news'
-        ? { author_name: value.authorName || null }
-        : {}),
+      : {
+          author_phone: value.authorPhone,
+          whatsapp_number: value.whatsappNumber || value.authorPhone,
+        }),
   };
 }
 
@@ -261,13 +246,12 @@ function revalidatePosts(id?: string) {
   revalidatePath('/admin');
   revalidatePath('/admin/posts');
   if (id) revalidatePath(`/admin/posts/${id}`);
-  revalidatePath('/news');
   revalidatePath('/jobs');
   revalidatePath('/buy-sell');
 }
 
 /**
- * Moderation of community posts (news / jobs / buy-sell).
+ * Moderation of community job and marketplace posts.
  *
  * Approval is what makes a post publicly visible: every public read path in
  * `lib/catalog-service.ts` filters on `status = 'approved'`. Rejection is

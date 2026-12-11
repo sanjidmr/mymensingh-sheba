@@ -10,12 +10,10 @@ import type {
   StaffProfile,
   StaffProfileInput,
   StaffServiceKey,
-  StaffRequest,
   StaffReport,
   StaffReportStatus,
 } from './staff-types';
 import { STAFF_REPORT_REASONS } from './staff-types';
-import type { ServiceRequestStatus } from '@/lib/supabase/types';
 
 const IMG_WOMAN_1 = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=500&auto=format&fit=crop&q=80';
 const IMG_WOMAN_2 = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=500&auto=format&fit=crop&q=80';
@@ -287,86 +285,10 @@ const SEED_PROFILES: StaffProfile[] = [
 let profiles: StaffProfile[] = [...SEED_PROFILES];
 let profileSeq = 0;
 
-const SEED_REQUESTS: StaffRequest[] = [
-  {
-    id: 'req-demo-301',
-    serviceSlug: 'kajer-bua',
-    profileId: 'kb-1001',
-    profileTitleBn: 'রান্না ও ঘর পরিষ্কারের অভিজ্ঞ গৃহকর্মী (সকাল শিফট)',
-    customerId: 'demo-user',
-    customerName: 'নাজমা আক্তার',
-    customerPhone: '01712-345678',
-    areaId: 'charpara',
-    addressLine: 'চরপাড়া, নাহার মেমোরিয়াল রোড, বাসা ১২',
-    serviceType: 'cooking',
-    description: 'দুইজনের পরিবারের জন্য সকালের রান্না ও ঘর পরিষ্কারের কাজ প্রয়োজন।',
-    preferredDate: '2026-09-23',
-    preferredTime: 'সকাল (৯টা – ১২টা)',
-    status: 'new',
-    createdAt: '2026-09-21T06:00:00Z',
-    updatedAt: '2026-09-21T06:00:00Z',
-  },
-  {
-    id: 'req-demo-302',
-    serviceSlug: 'electrician',
-    profileId: 'el-2003',
-    profileTitleBn: 'জরুরি নাইট ও অন-কল ইলেকট্রিক সার্ভিস',
-    customerId: 'demo-user',
-    customerName: 'সোহেল রানা',
-    customerPhone: '01812-345678',
-    areaId: 'kachijhuli',
-    addressLine: 'কাঁচিঝুলি, জিলা স্কুল রোড, বাসা 8/ক',
-    serviceType: 'short_circuit',
-    description: 'রান্নাঘরের সুইচ থেকে বিদ্যুৎ চলে যাচ্ছে, বারবার ফিউজ পড়ছে।',
-    preferredDate: '2026-09-22',
-    preferredTime: 'বিকেল (৩টা – ৬টা)',
-    status: 'reviewing',
-    createdAt: '2026-09-20T14:30:00Z',
-    updatedAt: '2026-09-21T09:00:00Z',
-  },
-  {
-    id: 'req-demo-303',
-    serviceSlug: 'plumber',
-    profileId: 'pl-3003',
-    profileTitleBn: 'ড্রেন ও পাইপ ব্লকেজ দূরীকরণ (জরুরি)',
-    customerId: 'demo-user',
-    customerName: 'ফারিয়া ইসলাম',
-    customerPhone: '01623-456789',
-    areaId: 'akua',
-    addressLine: 'আকুয়া, দুই নম্বর রোড, বাসা 43',
-    serviceType: 'drain_cleaning',
-    description: 'বাথরুমের ড্রেন পরিপূর্ণভাবে বন্ধ, পানি গড়াচ্ছে না।',
-    preferredDate: '2026-09-21',
-    preferredTime: 'যেকোনো সময়',
-    status: 'completed',
-    createdAt: '2026-09-19T10:00:00Z',
-    updatedAt: '2026-09-20T18:00:00Z',
-  },
-];
-
-let requests: StaffRequest[] = [...SEED_REQUESTS];
-let requestSeq = 0;
-
 let reports: StaffReport[] = [];
 let reportSeq = 0;
 
 // ---- Profiles ----
-
-export function mockFetchPublicStaffProfiles(slug: StaffServiceKey): StaffProfile[] {
-  return profiles
-    .filter((p) => p.serviceSlug === slug && p.isActive)
-    .sort((a, b) => (a.isVerified === b.isVerified ? 0 : a.isVerified ? -1 : 1));
-}
-
-export function mockFetchStaffProfileById(
-  id: string,
-  opts: { admin?: boolean } = {}
-): StaffProfile | undefined {
-  const p = profiles.find((x) => x.id === id);
-  if (!p) return undefined;
-  if (!opts.admin && !p.isActive) return undefined;
-  return p;
-}
 
 export function mockAdminFetchStaffProfiles(slug?: StaffServiceKey): StaffProfile[] {
   const list = slug ? profiles.filter((p) => p.serviceSlug === slug) : [...profiles];
@@ -427,33 +349,6 @@ export function mockDeleteStaffProfile(id: string): boolean {
   const before = profiles.length;
   profiles = profiles.filter((p) => p.id !== id);
   return profiles.length < before;
-}
-
-// ---- Requests (admin) ----
-
-export function mockAdminFetchStaffRequests(slug?: StaffServiceKey): StaffRequest[] {
-  const list = slug ? requests.filter((r) => r.serviceSlug === slug) : [...requests];
-  return list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-}
-
-export function mockAdminFetchStaffRequestById(id: string): StaffRequest | undefined {
-  return requests.find((r) => r.id === id);
-}
-
-export function mockAdminUpdateStaffRequest(
-  id: string,
-  status: ServiceRequestStatus,
-  adminNotes?: string
-): StaffRequest | undefined {
-  const idx = requests.findIndex((r) => r.id === id);
-  if (idx === -1) return undefined;
-  requests[idx] = {
-    ...requests[idx],
-    status,
-    adminNotes: adminNotes ?? requests[idx].adminNotes,
-    updatedAt: new Date().toISOString(),
-  };
-  return requests[idx];
 }
 
 // ---- Reports ----

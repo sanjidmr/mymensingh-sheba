@@ -12,7 +12,7 @@
  *   4. বিষয় ও ক্লাস          → TutorTeachingSection
  *   5. পড়ানোর বিস্তারিত      → TutorTeachingSection (same section, two blocks)
  *   6. বেতন                 → TutorSalaryCard
- *   7. CTA                  → the sidebar panel + TutorCtaBar
+ *   7. Contact               → privacy-protected call and WhatsApp actions
  *
  * Every one of sections 2–6 renders only when its data exists. A tutor whose
  * profile was filled in before the new columns existed still renders a
@@ -24,9 +24,8 @@
 
 import React, { useEffect, useState, use } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Flag, GraduationCap, Loader2, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Flag, GraduationCap, Loader2 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
-import TutorRequestForm from '@/components/home-tutor/TutorRequestForm';
 import { TutorReviewsSection } from '@/components/home-tutor/TutorReviewsSection';
 import { TutorReportSheet } from '@/components/home-tutor/TutorReportSheet';
 import { TutorProfileHeader } from '@/components/home-tutor/detail/TutorProfileHeader';
@@ -35,10 +34,8 @@ import {
   TutorEducationSection,
   TutorTeachingSection,
 } from '@/components/home-tutor/detail/TutorSections';
-import { TutorCtaBullets, TutorSalaryCard } from '@/components/home-tutor/detail/TutorSalaryCard';
-import { TutorCtaBar, TutorCtaBarSpacer } from '@/components/home-tutor/detail/TutorCtaBar';
-import SubmissionSuccess from '@/components/service-request/SubmissionSuccess';
-import type { ServiceRequestSuccessData } from '@/components/service-request/SubmissionSuccess';
+import { TutorSalaryCard } from '@/components/home-tutor/detail/TutorSalaryCard';
+import ProviderContactActions from '@/components/contact/ProviderContactActions';
 import { fetchPublishedTutorById } from '@/lib/home-tutor-service';
 import { useAuth } from '@/lib/auth-context';
 import type { HomeTutorProfile } from '@/lib/supabase/types';
@@ -50,7 +47,6 @@ function TutorProfileContent({ tutorId }: { tutorId: string }) {
   const [retryCount, setRetryCount] = useState(0);
   const [loadedTutorId, setLoadedTutorId] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  const [submission, setSubmission] = useState<ServiceRequestSuccessData | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,18 +123,6 @@ function TutorProfileContent({ tutorId }: { tutorId: string }) {
     );
   }
 
-  if (submission) {
-    return (
-      <main className="min-h-screen bg-mist-50">
-        <SubmissionSuccess
-          serviceTitle="গৃহশিক্ষক"
-          serviceMessage="আপনার গৃহশিক্ষক অনুরোধটি সংরক্ষণ করা হয়েছে। টিম তথ্য যাচাই করে আপনার দেওয়া মোবাইল নম্বরে যোগাযোগ করবে।"
-          submission={submission}
-        />
-      </main>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-mist-50">
       <Navbar />
@@ -150,7 +134,7 @@ function TutorProfileContent({ tutorId }: { tutorId: string }) {
         {tutor.isDemo && (
           <p className="mt-3 rounded-xl border border-accent-200 bg-accent-100/50 p-3 text-[12.5px] leading-relaxed text-accent-700">
             এটি একটি <strong>নমুনা প্রোফাইল</strong>, অ্যাডমিন অনুমোদন করা প্রকৃত শিক্ষক নয়।
-            অনুরোধ পাঠালে কোনো শিক্ষকের সঙ্গে যোগাযোগ হবে না। প্রকৃত প্রোফাইল যোগ হলে এটি
+            এই প্রোফাইলে সরাসরি যোগাযোগ করা যাবে না। প্রকৃত প্রোফাইল যোগ হলে এটি
             সরে যাবে।
           </p>
         )}
@@ -176,35 +160,29 @@ function TutorProfileContent({ tutorId }: { tutorId: string }) {
             </button>
           </div>
 
-          {/* Fee + request form. Sticky on desktop so the form is reachable
-              while reading the sections; on a phone it simply comes after them,
-              which is why TutorCtaBar exists. */}
+          {/* Fee and direct-contact actions stay together while reading the profile. */}
           <div className="lg:col-span-5">
             <div className="space-y-4 lg:sticky lg:top-6">
               <TutorSalaryCard tutor={tutor} />
 
-              <div id="tutor-request" className="scroll-mt-4">
-                <TutorRequestForm tutor={tutor} onSubmitted={setSubmission} />
-              </div>
+              {!tutor.isDemo ? (
+                <section className="rounded-2xl border border-brand-100 bg-white p-4">
+                  <h2 className="mb-3 text-[13.5px] font-extrabold text-ink-900">শিক্ষকের সাথে যোগাযোগ</h2>
+                  <ProviderContactActions key={tutor.id} providerType="home-tutor" providerId={tutor.id} />
+                </section>
+              ) : (
+                <p className="rounded-2xl border border-accent-200 bg-accent-100/50 p-4 text-sm text-accent-700">
+                  নমুনা প্রোফাইলে যোগাযোগের তথ্য নেই।
+                </p>
+              )}
 
               <TutorReviewsSection tutor={tutor} />
-
-              <section className="rounded-2xl border border-mist-200 bg-white p-4">
-                <h2 className="flex items-center gap-2 text-[13.5px] font-extrabold text-ink-900">
-                  <MessageCircle className="h-4 w-4 text-brand-600" aria-hidden="true" />
-                  অনুরোধ পাঠালে যা হবে
-                </h2>
-                <TutorCtaBullets tutor={tutor} />
-              </section>
             </div>
           </div>
         </div>
 
-        <TutorCtaBarSpacer />
         </>
       </main>
-
-      <TutorCtaBar tutor={tutor} />
 
       <TutorReportSheet
         open={reportOpen}

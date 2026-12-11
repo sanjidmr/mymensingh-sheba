@@ -108,7 +108,7 @@ export default function CommunityDirectory(props: CommunityDirectoryProps) {
       areaIds: post.areaId ? [post.areaId] : [],
       ranges: { price: rangeField(post) },
       values: {
-        // Taxonomy-backed facets. `category` is also used for the news desk and
+        // Taxonomy-backed facets. `category` is also used for
         // the education requirement, which is why it shares one key: a post has
         // exactly one desk, and the facets shown are chosen by the page.
         category: post.category,

@@ -7,8 +7,6 @@ import {
   resolveDevAdminIdentity,
 } from '@/lib/admin/dev-service-role';
 import { STAFF_SERVICE_KEYS, type StaffProfile, type StaffServiceKey } from '@/lib/staff-types';
-import { VEHICLE_KINDS, type VehicleKind } from '@/lib/catalog-types';
-import { ACTIVE_HOME_SERVICE_SLUGS, HOME_SERVICE_SLUGS, SERVICE_REQUEST_STATUSES } from './service-request-constants';
 
 /**
  * The admin console's server-side data layer.
@@ -88,9 +86,7 @@ export interface AdminAnalytics {
   toletListings: AdminAnalyticsRow[];
   serviceListings: AdminAnalyticsRow[];
   communityPosts: AdminAnalyticsRow[];
-  serviceRequests: AdminAnalyticsRow[];
   toletRequests: AdminAnalyticsRow[];
-  vehicleRequests: AdminAnalyticsRow[];
   bloodRequests: AdminAnalyticsRow[];
   bloodDonors: AdminAnalyticsRow[];
   reports: AdminAnalyticsRow[];
@@ -128,9 +124,7 @@ function parseAdminAnalytics(value: unknown): AdminAnalytics | null {
   const toletListings = parseAnalyticsRowList(value.toletListings);
   const serviceListings = parseAnalyticsRowList(value.serviceListings);
   const communityPosts = parseAnalyticsRowList(value.communityPosts);
-  const serviceRequests = parseAnalyticsRowList(value.serviceRequests);
   const toletRequests = parseAnalyticsRowList(value.toletRequests);
-  const vehicleRequests = parseAnalyticsRowList(value.vehicleRequests);
   const bloodRequests = parseAnalyticsRowList(value.bloodRequests);
   const bloodDonors = parseAnalyticsRowList(value.bloodDonors);
   const reports = parseAnalyticsRowList(value.reports);
@@ -138,8 +132,8 @@ function parseAdminAnalytics(value: unknown): AdminAnalytics | null {
   const supportMessages = parseAnalyticsRowList(value.supportMessages);
   const adminNotifications = parseAnalyticsRowList(value.adminNotifications);
   const auditActions = parseAnalyticsRowList(value.auditActions);
-  if (!newCustomersByDay || !toletListings || !serviceListings || !communityPosts || !serviceRequests || !toletRequests ||
-      !vehicleRequests || !bloodRequests || !bloodDonors || !reports || !toletEvents ||
+  if (!newCustomersByDay || !toletListings || !serviceListings || !communityPosts || !toletRequests ||
+      !bloodRequests || !bloodDonors || !reports || !toletEvents ||
       !supportMessages || !adminNotifications || !auditActions) return null;
   return {
     customerTotal: value.customerTotal,
@@ -147,9 +141,7 @@ function parseAdminAnalytics(value: unknown): AdminAnalytics | null {
     toletListings,
     serviceListings,
     communityPosts,
-    serviceRequests,
     toletRequests,
-    vehicleRequests,
     bloodRequests,
     bloodDonors,
     reports,
@@ -223,6 +215,194 @@ export async function fetchAdminAnalytics(from: string, to: string): Promise<{
   return { data: parsed, unavailable: false };
 }
 
+export interface AdminPlatformOverview {
+  customers: { total: number; active: number };
+  posts: {
+    total: number;
+    active: number;
+    inactive: number;
+    jobs: number;
+    buySell: number;
+    pending: number;
+  };
+  services: Array<{ key: string; total: number; active: number }>;
+  requests: {
+    total: number;
+    statuses: Array<{ key: string; count: number }>;
+    services: Array<{ key: string; count: number }>;
+  };
+  contacts: {
+    calls: number;
+    whatsapp: number;
+    categories: Array<{ key: string; calls: number; whatsapp: number }>;
+    listings: Array<{
+      category: string;
+      contentId: string;
+      title: string;
+      calls: number;
+      whatsapp: number;
+    }>;
+  };
+}
+
+function parseCountRows(value: unknown): Array<{ key: string; count: number }> | null {
+  if (!Array.isArray(value)) return null;
+  const rows: Array<{ key: string; count: number }> = [];
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.key !== 'string') return null;
+    const count = readNonNegativeCount(row.count);
+    if (count === null) return null;
+    rows.push({ key: row.key, count });
+  }
+  return rows;
+}
+
+function parseAdminPlatformOverview(value: unknown): AdminPlatformOverview | null {
+  if (!isRecord(value) || !isRecord(value.customers) || !isRecord(value.posts) ||
+      !isRecord(value.requests) || !isRecord(value.contacts) ||
+      !Array.isArray(value.services)) return null;
+
+  const customerTotal = readNonNegativeCount(value.customers.total);
+  const activeCustomers = readNonNegativeCount(value.customers.active);
+  const postTotal = readNonNegativeCount(value.posts.total);
+  const activePosts = readNonNegativeCount(value.posts.active);
+  const inactivePosts = readNonNegativeCount(value.posts.inactive);
+  const jobs = readNonNegativeCount(value.posts.jobs);
+  const buySell = readNonNegativeCount(value.posts.buySell);
+  const pendingPosts = readNonNegativeCount(value.posts.pending);
+  const requestsTotal = readNonNegativeCount(value.requests.total);
+  const calls = readNonNegativeCount(value.contacts.calls);
+  const whatsapp = readNonNegativeCount(value.contacts.whatsapp);
+  if (customerTotal === null || activeCustomers === null ||
+      postTotal === null || activePosts === null || inactivePosts === null ||
+      jobs === null || buySell === null || pendingPosts === null ||
+      requestsTotal === null || calls === null || whatsapp === null) return null;
+
+  const services: AdminPlatformOverview['services'] = [];
+  for (const row of value.services) {
+    if (!isRecord(row) || typeof row.key !== 'string') return null;
+    const total = readNonNegativeCount(row.total);
+    const active = readNonNegativeCount(row.active);
+    if (total === null || active === null) return null;
+    services.push({ key: row.key, total, active });
+  }
+
+  const statuses = parseCountRows(value.requests.statuses);
+  const requestServices = parseCountRows(value.requests.services);
+  if (!statuses || !requestServices || !Array.isArray(value.contacts.categories) ||
+      !Array.isArray(value.contacts.listings)) return null;
+
+  const categories: AdminPlatformOverview['contacts']['categories'] = [];
+  for (const row of value.contacts.categories) {
+    if (!isRecord(row) || typeof row.key !== 'string') return null;
+    const categoryCalls = readNonNegativeCount(row.calls);
+    const categoryWhatsapp = readNonNegativeCount(row.whatsapp);
+    if (categoryCalls === null || categoryWhatsapp === null) return null;
+    categories.push({ key: row.key, calls: categoryCalls, whatsapp: categoryWhatsapp });
+  }
+  const listings: AdminPlatformOverview['contacts']['listings'] = [];
+  for (const row of value.contacts.listings) {
+    if (!isRecord(row) || typeof row.category !== 'string' ||
+        typeof row.contentId !== 'string' || typeof row.title !== 'string') return null;
+    const listingCalls = readNonNegativeCount(row.calls);
+    const listingWhatsapp = readNonNegativeCount(row.whatsapp);
+    if (listingCalls === null || listingWhatsapp === null) return null;
+    listings.push({
+      category: row.category,
+      contentId: row.contentId,
+      title: row.title,
+      calls: listingCalls,
+      whatsapp: listingWhatsapp,
+    });
+  }
+
+  return {
+    customers: { total: customerTotal, active: activeCustomers },
+    posts: {
+      total: postTotal,
+      active: activePosts,
+      inactive: inactivePosts,
+      jobs,
+      buySell,
+      pending: pendingPosts,
+    },
+    services,
+    requests: { total: requestsTotal, statuses, services: requestServices },
+    contacts: {
+      calls,
+      whatsapp,
+      categories,
+      listings,
+    },
+  };
+}
+
+export async function fetchAdminPlatformOverview(from: string, to: string): Promise<{
+  data: AdminPlatformOverview | null;
+  unavailable: boolean;
+  error?: string;
+}> {
+  const parseDate = (value: string): boolean => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  const start = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  if (!parseDate(from) || !parseDate(to) || start > end ||
+      end.getTime() - start.getTime() > 366 * 86400000) {
+    return { data: null, unavailable: false, error: 'তারিখের সীমা সঠিক নয়।' };
+  }
+
+  const admin = await getAdminDataClient();
+  if (!admin) return { data: null, unavailable: true, error: 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।' };
+  const { data, error } = await admin.client.rpc('fn_admin_platform_overview', {
+    p_from: from,
+    p_to: to,
+  });
+  if (error) return { data: null, unavailable: false, error: error.message };
+  const parsed = parseAdminPlatformOverview(data);
+  if (!parsed) return { data: null, unavailable: false, error: 'প্ল্যাটফর্ম পরিসংখ্যানের উত্তর সঠিক নয়।' };
+  return { data: parsed, unavailable: false };
+}
+
+export interface AdminListingContactStats {
+  byContentId: Record<string, { callClicks: number; whatsappClicks: number }>;
+  callClicks: number;
+  whatsappClicks: number;
+}
+
+export async function fetchAdminListingContactStats(category: string): Promise<{
+  data: AdminListingContactStats | null;
+  error?: string;
+}> {
+  const admin = await getAdminDataClient();
+  if (!admin) return { data: null, error: 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।' };
+  const { data, error } = await admin.client.rpc('fn_admin_listing_contact_stats', {
+    p_category: category,
+  });
+  if (error) return { data: null, error: error.message };
+  if (!Array.isArray(data)) return { data: null, error: 'ক্লিক পরিসংখ্যানের উত্তর সঠিক নয়।' };
+
+  const byContentId: AdminListingContactStats['byContentId'] = {};
+  let callClicks = 0;
+  let whatsappClicks = 0;
+  for (const row of data) {
+    if (!isRecord(row) || typeof row.content_id !== 'string') {
+      return { data: null, error: 'ক্লিক পরিসংখ্যানের উত্তর সঠিক নয়।' };
+    }
+    const calls = readNonNegativeCount(row.call_clicks);
+    const whatsapp = readNonNegativeCount(row.whatsapp_clicks);
+    if (calls === null || whatsapp === null) {
+      return { data: null, error: 'ক্লিক পরিসংখ্যানের উত্তর সঠিক নয়।' };
+    }
+    byContentId[row.content_id] = { callClicks: calls, whatsappClicks: whatsapp };
+    callClicks += calls;
+    whatsappClicks += whatsapp;
+  }
+  return { data: { byContentId, callClicks, whatsappClicks } };
+}
+
 /** Normalise `searchParams` (string | string[] | undefined) into a query. */
 export function parseListParams(
   searchParams: Record<string, string | string[] | undefined> | null | undefined,
@@ -289,14 +469,14 @@ export interface AdminBadgeCounts {
   messages: number;
   posts: number;
   reports: number;
-  requests: number;
   approvals: number;
   notifications: number;
   unavailable: boolean;
   error?: string;
 }
 
-function readQueueBadgeCursor(value: unknown, key: 'requests' | 'approvals'): string | null | undefined {
+function readQueueBadgeCursor(value: unknown): string | null | undefined {
+  const key = 'approvals';
   if (!isRecord(value) || !(key in value)) return undefined;
   const cursor = value[key];
   if (cursor === null) return null;
@@ -314,7 +494,6 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
       messages: 0,
       posts: 0,
       reports: 0,
-      requests: 0,
       approvals: 0,
       notifications: 0,
       unavailable: true,
@@ -328,21 +507,18 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
       messages: 0,
       posts: 0,
       reports: 0,
-      requests: 0,
       approvals: 0,
       notifications: 0,
       unavailable: true,
       error: cursors.error.message,
     };
   }
-  const requestsSeenAt = readQueueBadgeCursor(cursors.data, 'requests');
-  const approvalsSeenAt = readQueueBadgeCursor(cursors.data, 'approvals');
-  if (requestsSeenAt === undefined || approvalsSeenAt === undefined) {
+  const approvalsSeenAt = readQueueBadgeCursor(cursors.data);
+  if (approvalsSeenAt === undefined) {
     return {
       messages: 0,
       posts: 0,
       reports: 0,
-      requests: 0,
       approvals: 0,
       notifications: 0,
       unavailable: true,
@@ -356,7 +532,6 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
     posts,
     approvalPosts,
     reports,
-    requests,
     staffReports,
     tutorReports,
     donorReports,
@@ -371,21 +546,17 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
     notifications,
   ] = await Promise.all([
     client.from('contact_messages').select('id', { count: 'exact', head: true }).eq('status', 'new'),
-    client.from('community_posts').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    client.from('community_posts').select('id', { count: 'exact', head: true }).eq('status', 'pending').in('kind', ['job', 'buy_sell']),
     client
       .from('community_posts')
       .select('id', { count: 'exact', head: true })
       .gt('created_at', approvalsSeenAt ?? epoch)
-      .eq('status', 'pending'),
+      .eq('status', 'pending')
+      .in('kind', ['job', 'buy_sell']),
     client
       .from('listing_reports')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'open'),
-    client
-      .from('service_requests')
-      .select('id', { count: 'exact', head: true })
-      .gt('created_at', requestsSeenAt ?? epoch)
-      .not('status', 'in', '("completed","cancelled","rejected")'),
     client.from('staff_profile_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
     client.from('tutor_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
     client.from('blood_donor_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
@@ -405,7 +576,6 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
     posts,
     approvalPosts,
     reports,
-    requests,
     staffReports,
     tutorReports,
     donorReports,
@@ -424,7 +594,6 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
       messages: 0,
       posts: 0,
       reports: 0,
-      requests: 0,
       approvals: 0,
       notifications: 0,
       unavailable: true,
@@ -436,7 +605,6 @@ export async function fetchAdminBadgeCounts(): Promise<AdminBadgeCounts> {
     messages: messages.count ?? 0,
     posts: posts.count ?? 0,
     reports: (reports.count ?? 0) + (staffReports.count ?? 0) + (tutorReports.count ?? 0) + (donorReports.count ?? 0),
-    requests: requests.count ?? 0,
     approvals:
       (approvalPosts.count ?? 0) +
       (toletApprovals.count ?? 0) +
@@ -459,22 +627,15 @@ export interface DashboardStats {
   blocked_users: number;
   new_users_7d: number;
   total_posts: number;
-  post_kind_counts: Record<'news' | 'job' | 'buy_sell', number>;
+  post_kind_counts: Record<'job' | 'buy_sell', number>;
   pending_posts: number;
   approved_posts: number;
   rejected_posts: number;
   featured_posts: number;
-  total_requests: number;
-  open_requests: number;
-  completed_requests: number;
-  cancelled_requests: number;
-  rejected_requests: number;
   total_tolet_requests: number;
   open_tolet_requests: number;
   total_blood_requests: number;
   open_blood_requests: number;
-  total_vehicle_requests: number;
-  open_vehicle_requests: number;
   total_messages: number;
   unread_messages: number;
   total_reports: number;
@@ -486,7 +647,6 @@ export interface DashboardStats {
   active_service_listings: number;
   active_emergency_contacts: number;
   unread_admin_notifications: number;
-  new_service_requests: number;
   approved_blood_donors: number;
   unavailable: boolean;
   empty: boolean;
@@ -504,11 +664,7 @@ type DashboardRpcStats = Omit<
   DashboardStats,
   | 'post_kind_counts'
   | 'total_customers'
-  | 'new_service_requests'
   | 'approved_blood_donors'
-  | 'completed_requests'
-  | 'cancelled_requests'
-  | 'rejected_requests'
   | 'unavailable'
   | 'empty'
   | 'issue'
@@ -517,17 +673,15 @@ type DashboardRpcStats = Omit<
 function unavailableDashboardStats(issue: DashboardDataIssue): DashboardStats {
   return {
     total_users: 0, active_users: 0, blocked_users: 0, new_users_7d: 0,
-    total_posts: 0, post_kind_counts: { news: 0, job: 0, buy_sell: 0 },
+    total_posts: 0, post_kind_counts: { job: 0, buy_sell: 0 },
     pending_posts: 0, approved_posts: 0, rejected_posts: 0,
-    featured_posts: 0, total_requests: 0, open_requests: 0,
-    completed_requests: 0, cancelled_requests: 0, rejected_requests: 0,
-    total_tolet_requests: 0, open_tolet_requests: 0, total_blood_requests: 0,
-    open_blood_requests: 0, total_vehicle_requests: 0, open_vehicle_requests: 0,
+    featured_posts: 0, total_tolet_requests: 0, open_tolet_requests: 0,
+    total_blood_requests: 0, open_blood_requests: 0,
     total_messages: 0, unread_messages: 0, total_reports: 0, open_reports: 0,
     pending_verifications: 0, active_tolet_listings: 0, pending_tolet_listings: 0,
     active_staff: 0, active_service_listings: 0, active_emergency_contacts: 0,
     unread_admin_notifications: 0,
-    total_customers: 0, new_service_requests: 0, approved_blood_donors: 0,
+    total_customers: 0, approved_blood_donors: 0,
     unavailable: true,
     empty: false,
     issue,
@@ -691,14 +845,10 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
       message: 'Dashboard statistics RPC কোনো result ফেরত দেয়নি।',
     });
   }
-  const postKinds = ['news', 'job', 'buy_sell'] as const;
+  const postKinds = ['job', 'buy_sell'] as const;
   const [otherCounts, postKindCounts] = await Promise.all([
     Promise.all([
-      admin.client.from('service_requests').select('id', { count: 'exact', head: true }).eq('status', 'completed'),
-      admin.client.from('service_requests').select('id', { count: 'exact', head: true }).eq('status', 'cancelled'),
-      admin.client.from('service_requests').select('id', { count: 'exact', head: true }).eq('status', 'rejected'),
       admin.client.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'customer'),
-      admin.client.from('service_requests').select('id', { count: 'exact', head: true }).eq('status', 'new'),
       admin.client.from('blood_donor_profiles').select('id', { count: 'exact', head: true }).eq('status', 'approved'),
       admin.client.rpc('fn_admin_unread_notification_count'),
     ]),
@@ -706,27 +856,31 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
       admin.client.rpc('fn_admin_posts', {}, { head: true, count: 'exact' }).eq('kind', kind)
     )),
   ]);
-  const [completed, cancelled, rejected, customers, newRequests, approvedDonors, unreadNotifications] = otherCounts;
+  const [customers, approvedDonors, unreadNotifications] = otherCounts;
   const countError =
-    completed.error ??
-    cancelled.error ??
-    rejected.error ??
     customers.error ??
-    newRequests.error ??
     approvedDonors.error ??
     unreadNotifications.error ??
     postKindCounts.find((result) => result.error)?.error;
   if (countError) return unavailableDashboardStats(dashboardDataIssue(countError));
-  const stats = row as DashboardRpcStats;
+  const hiddenRequestCounters = new Set([
+    'total_requests',
+    'open_requests',
+    'completed_requests',
+    'cancelled_requests',
+    'rejected_requests',
+    'total_vehicle_requests',
+    'open_vehicle_requests',
+  ]);
+  const stats = Object.fromEntries(
+    Object.entries(row as Record<string, unknown>)
+      .filter(([key]) => !hiddenRequestCounters.has(key))
+  ) as DashboardRpcStats;
   const empty =
     Object.entries(stats)
       .filter(([key]) => key !== 'total_users' && key !== 'active_users')
       .every(([, value]) => value === 0) &&
-    (completed.count ?? 0) === 0 &&
-    (cancelled.count ?? 0) === 0 &&
-    (rejected.count ?? 0) === 0 &&
     (customers.count ?? 0) === 0 &&
-    (newRequests.count ?? 0) === 0 &&
     (approvedDonors.count ?? 0) === 0;
   return {
     ...stats,
@@ -735,12 +889,8 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
       postKinds.map((kind, index) => [kind, postKindCounts[index].count ?? 0])
     ) as DashboardStats['post_kind_counts'],
     total_customers: customers.count ?? 0,
-    new_service_requests: newRequests.count ?? 0,
     approved_blood_donors: approvedDonors.count ?? 0,
     unread_admin_notifications: Number(unreadNotifications.data ?? 0),
-    completed_requests: completed.count ?? 0,
-    cancelled_requests: cancelled.count ?? 0,
-    rejected_requests: rejected.count ?? 0,
     unavailable: false,
     empty,
   };
@@ -816,7 +966,6 @@ export async function fetchDashboardPendingItems(limit = 10): Promise<{
   const nameByUserId = new Map((profiles ?? []).map((profile) => [profile.id, profile.full_name]));
 
   const kindLabel: Record<string, string> = {
-    news: 'খবর',
     job: 'চাকরি',
     buy_sell: 'কেনাবেচা',
   };
@@ -1026,7 +1175,6 @@ export interface AdminUserRow {
   tutor_status: string | null;
   donor_status: string | null;
   post_count: number;
-  request_count: number;
 }
 
 /**
@@ -1034,8 +1182,7 @@ export interface AdminUserRow {
  *
  * The three profile tables are fetched by id in one query each rather than
  * joined, because PostgREST cannot join across unrelated tables and a per-row
- * lookup would be N+1. The counts are real — they come from the database, not
- * from a client-side tally.
+ * lookup would be N+1.
  */
 export async function fetchUsers(params: ListParams): Promise<Paged<AdminUserRow>> {
   const admin = await getAdminDataClient();
@@ -1063,14 +1210,13 @@ export async function fetchUsers(params: ListParams): Promise<Paged<AdminUserRow
   }
 
   const ids = data.map((r) => r.id);
-  const [tolet, tutors, donors, postCounts, requestCounts] = await Promise.all([
+  const [tolet, tutors, donors, postCounts] = await Promise.all([
     client.from('tolet_profiles').select('user_id, status').in('user_id', ids),
     client.from('home_tutor_profiles').select('user_id, status').in('user_id', ids),
     client.from('blood_donor_profiles').select('user_id, status').in('user_id', ids),
     client.from('community_posts').select('author_id').in('author_id', ids),
-    client.from('service_requests').select('customer_id').in('customer_id', ids),
   ]);
-  const relatedQueryError = [tolet, tutors, donors, postCounts, requestCounts]
+  const relatedQueryError = [tolet, tutors, donors, postCounts]
     .find((result) => result.error)?.error;
   if (relatedQueryError) return failedPage(params, relatedQueryError.message);
 
@@ -1092,19 +1238,18 @@ export async function fetchUsers(params: ListParams): Promise<Paged<AdminUserRow
     tutor_status: statusFor(tutors.data, r.id),
     donor_status: statusFor(donors.data, r.id),
     post_count: countFor(postCounts.data, r.id, 'author_id'),
-    request_count: countFor(requestCounts.data, r.id, 'customer_id'),
   }));
 
   return { rows, total: count ?? 0, page: params.page, pageSize: params.pageSize, unavailable: false };
 }
 
 // ---------------------------------------------------------------------------
-// Community posts (news / jobs / buy-sell)
+// Community posts (jobs / buy-sell)
 // ---------------------------------------------------------------------------
 
 export interface AdminPostRow {
   id: string;
-  kind: 'news' | 'job' | 'buy_sell';
+  kind: 'job' | 'buy_sell';
   author_id: string;
   slug: string;
   title_bn: string;
@@ -1139,6 +1284,10 @@ export async function fetchPosts(params: ListParams): Promise<Paged<AdminPostRow
   if (!admin) return { rows: [], total: 0, page: 1, pageSize: params.pageSize, unavailable: true };
   const { client } = admin;
 
+  if (params.kind && params.kind !== 'job' && params.kind !== 'buy_sell') {
+    return failedPage(params, 'পোস্টের ধরন সঠিক নয়।');
+  }
+
   const from = (params.page - 1) * params.pageSize;
   const to = from + params.pageSize - 1;
 
@@ -1149,6 +1298,7 @@ export async function fetchPosts(params: ListParams): Promise<Paged<AdminPostRow
   // (count goes in the rpc() options — the RPC builder's .select() takes no options.)
   let query = client
     .rpc('fn_admin_posts', {}, { count: 'exact' })
+    .in('kind', ['job', 'buy_sell'])
     .order('created_at', { ascending: false })
     .range(from, to);
 
@@ -1205,13 +1355,14 @@ export async function fetchPostCounts(kind?: string): Promise<{
   const empty = { total: 0, draft: 0, pending: 0, approved: 0, rejected: 0 };
   const admin = await getAdminDataClient();
   if (!admin) return { counts: empty, error: 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।' };
-  if (kind && !['news', 'job', 'buy_sell'].includes(kind)) {
+  if (kind && !['job', 'buy_sell'].includes(kind)) {
     return { counts: empty, error: 'পোস্টের ধরন সঠিক নয়।' };
   }
 
   const countFor = (status?: AdminPostRow['status']) => {
     let query = admin.client
       .rpc('fn_admin_posts', {}, { head: true, count: 'exact' });
+    query = query.in('kind', ['job', 'buy_sell']);
     if (kind) query = query.eq('kind', kind);
     if (status) query = query.eq('status', status);
     return query;
@@ -1436,43 +1587,6 @@ export async function fetchPostCounts(kind?: string): Promise<{
     };
   }
 
-  export interface AdminTutorRequestListRow {
-    id: string;
-    customer_id: string;
-    status: string;
-    area_id: string;
-    address_line: string;
-    contact_name: string;
-    contact_phone: string;
-    preferred_time: string | null;
-    details: string | null;
-    service_type: string | null;
-    profile_id: string | null;
-    profile_title: string | null;
-    admin_notes: string | null;
-    created_at: string;
-    updated_at: string;
-    tutor_name: string | null;
-    tutor_photo_url: string | null;
-  }
-
-  export async function fetchTutorRequestById(
-    id: string
-  ): Promise<{ row: Record<string, unknown> | null; error?: string }> {
-    const admin = await getAdminDataClient();
-    if (!admin) return { row: null, error: 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।' };
-    const { data, error } = await admin.client
-      .from('service_requests')
-      .select(
-        'id,customer_id,status,area_id,address_line,contact_name,contact_phone,preferred_time,details,service_type,profile_id,profile_title,admin_notes,created_at,updated_at'
-      )
-      .eq('id', id)
-      .eq('service_slug', 'home-tutor')
-      .maybeSingle();
-    if (error) return { row: null, error: error.message };
-    return { row: (data as Record<string, unknown> | null) ?? null };
-  }
-
   export async function fetchTutorPublicSummaryById(
     id: string
   ): Promise<{ row: { id: string; full_name: string; profile_photo_url: string | null } | null; error?: string }> {
@@ -1499,69 +1613,6 @@ export async function fetchPostCounts(kind?: string): Promise<{
     return { row: (data as Record<string, unknown> | null) ?? null };
   }
 
-  export async function fetchTutorRequests(
-    params: ListParams
-  ): Promise<Paged<AdminTutorRequestListRow>> {
-    const admin = await getAdminDataClient();
-    if (!admin) return failedPage(params, 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
-    const { client } = admin;
-    const from = (params.page - 1) * params.pageSize;
-    const to = from + params.pageSize - 1;
-    let query = client
-      .from('service_requests')
-      .select(
-        'id,customer_id,status,area_id,address_line,contact_name,contact_phone,preferred_time,details,service_type,profile_id,profile_title,admin_notes,created_at,updated_at',
-        { count: 'exact' }
-      )
-      .eq('service_slug', 'home-tutor')
-      .order('created_at', { ascending: false })
-      .range(from, to);
-    if (params.status) query = query.eq('status', params.status);
-    if (params.area) query = query.eq('area_id', params.area);
-    if (params.from) query = query.gte('created_at', dhakaDateBoundary(params.from));
-    if (params.to) query = query.lt('created_at', dhakaDateBoundary(params.to, true));
-    const term = searchFilter(params.search, ['contact_name', 'contact_phone', 'profile_title', 'details']);
-    if (term) query = query.or(term);
-
-    const { data, count, error } = await query;
-    if (error || !data) return failedPage(params, error?.message ?? 'টিউটর অনুরোধ লোড করা যায়নি।');
-
-    const profileIds = [
-      ...new Set(
-        data
-          .map((row) => row.profile_id)
-          .filter(
-            (id): id is string =>
-              typeof id === 'string' &&
-              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
-          )
-      ),
-    ];
-    const { data: tutors, error: tutorError } = profileIds.length
-      ? await client
-          .from('home_tutor_profiles')
-          .select('id,full_name,profile_photo_url')
-          .in('id', profileIds)
-      : { data: [], error: null };
-    if (tutorError) return failedPage(params, tutorError.message);
-    const tutorById = new Map(
-      (tutors ?? []).map((tutor) => [tutor.id, tutor as { id: string; full_name: string; profile_photo_url: string | null }])
-    );
-    return {
-      rows: data.map((row) => {
-        const tutor = row.profile_id ? tutorById.get(row.profile_id) : undefined;
-        return {
-          ...(row as unknown as Omit<AdminTutorRequestListRow, 'tutor_name' | 'tutor_photo_url'>),
-          tutor_name: tutor?.full_name ?? null,
-          tutor_photo_url: tutor?.profile_photo_url ?? null,
-        };
-      }),
-      total: count ?? 0,
-      page: params.page,
-      pageSize: params.pageSize,
-      unavailable: false,
-    };
-  }
 export async function fetchAdminPostById(id: string): Promise<{
   post: AdminPostRow | null;
   unavailable: boolean;
@@ -1582,55 +1633,6 @@ export async function fetchAdminPostById(id: string): Promise<{
   return { post: data as AdminPostRow | null, unavailable: false };
 }
 
-// ---------------------------------------------------------------------------
-// Requests
-// ---------------------------------------------------------------------------
-
-export interface AdminRequestRow {
-  id: string;
-  reference_code?: string | null;
-  customer_id: string;
-  service_slug: string;
-  service_type: string | null;
-  profile_title: string | null;
-  profile_id: string | null;
-  contact_name: string;
-  contact_phone: string;
-  area_id: string;
-  address_line: string;
-  details: string | null;
-  preferred_date: string | null;
-  preferred_time: string | null;
-  status: string;
-  quotation: string | null;
-  admin_notes: string | null;
-  service_meta: Record<string, unknown> | null;
-  pickup_area_id: string | null;
-  destination_area_id: string | null;
-  pickup_address: string | null;
-  destination_address: string | null;
-  pickup_floor: string | null;
-  destination_floor: string | null;
-  has_lift: boolean | null;
-  parking_info: string | null;
-  moving_items: Array<{ id?: string; labelBn?: string; quantity?: number }> | null;
-  photo_urls: string[] | null;
-  attachment_url: string | null;
-  created_at: string;
-  updated_at: string;
-  customer_full_name?: string | null;
-  assigned_worker_name?: string | null;
-}
-
-export interface AdminServiceRequestCounts {
-  total: number;
-  statuses: Record<string, number>;
-}
-
-export interface AdminServiceRequestPage extends Paged<AdminRequestRow> {
-  counts: AdminServiceRequestCounts;
-}
-
 export interface AdminStaffListRow {
   id: string;
   service_slug: string;
@@ -1644,7 +1646,6 @@ export interface AdminStaffListRow {
   availability: string;
   is_verified: boolean;
   is_active: boolean;
-  assigned_job_count?: number;
   completed_job_count?: number;
   created_at: string;
   updated_at: string;
@@ -1654,13 +1655,18 @@ function validUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
+function validDateFilter(value: string | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export type AdminEngagementScope =
   | 'tolet'
   | 'wifi'
   | 'coaching'
   | 'blood-donor'
   | 'home-tutor'
-  | 'news'
   | 'job'
   | 'buy_sell'
   | 'posts';
@@ -1752,212 +1758,6 @@ export async function fetchAdminEngagementAnalytics(
   };
 }
 
-function validDateFilter(value: string | undefined): value is string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-export async function fetchServiceRequests(params: ListParams): Promise<AdminServiceRequestPage> {
-  const admin = await getAdminDataClient();
-  if (!admin) {
-    return {
-      ...failedPage<AdminRequestRow>(params, 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।'),
-      counts: { total: 0, statuses: {} },
-    };
-  }
-  const { client } = admin;
-
-  const from = (params.page - 1) * params.pageSize;
-  const to = from + params.pageSize - 1;
-
-  if (
-    (params.from && !validDateFilter(params.from)) ||
-    (params.to && !validDateFilter(params.to)) ||
-    (params.from && params.to && params.from > params.to)
-  ) {
-    return {
-      ...failedPage<AdminRequestRow>(params, 'তারিখের ফিল্টার সঠিক নয়।'),
-      counts: { total: 0, statuses: {} },
-    };
-  }
-
-  const statusCounts = await Promise.all([
-    client.from('service_requests').select('id', { count: 'exact', head: true }).in('service_slug', [...ACTIVE_HOME_SERVICE_SLUGS]),
-    ...SERVICE_REQUEST_STATUSES.map((status) =>
-      client.from('service_requests').select('id', { count: 'exact', head: true })
-        .in('service_slug', [...ACTIVE_HOME_SERVICE_SLUGS])
-        .eq('status', status)
-    ),
-  ]);
-  const countError = statusCounts.find((result) => result.error);
-  if (countError?.error) {
-    return {
-      ...failedPage<AdminRequestRow>(params, countError.error.message),
-      counts: { total: 0, statuses: {} },
-    };
-  }
-  const counts: AdminServiceRequestCounts = {
-    total: statusCounts[0].count ?? 0,
-    statuses: Object.fromEntries(
-      SERVICE_REQUEST_STATUSES.map((status, index) => [status, statusCounts[index + 1].count ?? 0])
-    ),
-  };
-
-  let query = client
-    .from('service_requests')
-    .select(
-      'id, reference_code, customer_id, service_slug, service_type, profile_title, profile_id, contact_name, contact_phone, area_id, address_line, details, preferred_date, preferred_time, status, quotation, admin_notes, service_meta, pickup_area_id, destination_area_id, pickup_address, destination_address, pickup_floor, destination_floor, has_lift, parking_info, moving_items, photo_urls, attachment_url, created_at, updated_at',
-      { count: 'exact' }
-    )
-    .in('service_slug', [...ACTIVE_HOME_SERVICE_SLUGS])
-    .order('created_at', { ascending: false })
-    .range(from, to);
-
-  const term = params.search?.trim();
-  if (term) {
-    const safeTerm = term.replace(/[%_,().*\\"]/g, ' ').replace(/[\[\]]/g, ' ').trim();
-    if (safeTerm) {
-      const filters = [
-        searchFilter(safeTerm, ['reference_code', 'contact_name', 'contact_phone', 'service_slug', 'profile_title']),
-        validUuid(safeTerm) ? `id.eq.${safeTerm}` : undefined,
-      ].filter((value): value is string => Boolean(value));
-      if (filters.length) query = query.or(filters.join(','));
-    }
-  }
-  if (params.status) query = query.eq('status', params.status);
-  if (params.service) query = query.eq('service_slug', params.service);
-  if (params.area) query = query.eq('area_id', params.area);
-  const workerFilter = typeof params.worker === 'string' ? params.worker : undefined;
-  if (workerFilter === 'unassigned') query = query.is('profile_id', null);
-  else if (workerFilter && validUuid(workerFilter)) query = query.eq('profile_id', workerFilter);
-  if (validDateFilter(params.from)) query = query.gte('created_at', dhakaDateBoundary(params.from));
-  if (validDateFilter(params.to)) query = query.lt('created_at', dhakaDateBoundary(params.to, true));
-
-  const { data, count, error } = await query;
-  if (error || !data) {
-    return {
-      ...failedPage<AdminRequestRow>(params, error?.message ?? 'রিকোয়েস্ট লোড করা যায়নি।'),
-      counts,
-    };
-  }
-
-  const workerIds = [...new Set(data.flatMap((row) => row.profile_id && validUuid(row.profile_id) ? [row.profile_id] : []))];
-  const { data: workers, error: workersError } = workerIds.length
-    ? await client.from('staff_profiles').select('id, name_bn').in('id', workerIds)
-    : { data: [], error: null };
-  if (workersError) {
-    return {
-      ...failedPage<AdminRequestRow>(params, workersError.message),
-      counts,
-    };
-  }
-  const workerNames = new Map((workers ?? []).map((worker) => [worker.id, worker.name_bn]));
-  const rows = data.map((row) => ({
-    ...(row as unknown as AdminRequestRow),
-    assigned_worker_name: row.profile_id ? workerNames.get(row.profile_id) ?? row.profile_title : null,
-  }));
-
-  return {
-    rows,
-    total: count ?? 0,
-    page: params.page,
-    pageSize: params.pageSize,
-    unavailable: false,
-    counts,
-  };
-}
-
-export async function fetchServiceRequestById(id: string): Promise<AdminRequestRow | null> {
-  if (!validUuid(id)) return null;
-  const admin = await getAdminDataClient();
-  if (!admin) throw new Error('অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
-  const { data, error } = await admin.client
-    .from('service_requests')
-    .select(
-      'id, reference_code, customer_id, service_slug, service_type, profile_title, profile_id, contact_name, contact_phone, area_id, address_line, details, preferred_date, preferred_time, status, quotation, admin_notes, service_meta, pickup_area_id, destination_area_id, pickup_address, destination_address, pickup_floor, destination_floor, has_lift, parking_info, moving_items, photo_urls, attachment_url, created_at, updated_at'
-    )
-    .eq('id', id)
-    .in('service_slug', [...HOME_SERVICE_SLUGS])
-    .maybeSingle();
-  if (error) throw new Error(`রিকোয়েস্ট লোড ব্যর্থ হয়েছে: ${error.message}`);
-  if (!data) return null;
-
-  const [customer, worker] = await Promise.all([
-    admin.client.from('profiles').select('full_name').eq('id', data.customer_id).maybeSingle(),
-    data.profile_id && validUuid(data.profile_id)
-      ? admin.client.from('staff_profiles').select('name_bn').eq('id', data.profile_id).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-  ]);
-  if (customer.error) throw new Error(`গ্রাহকের তথ্য লোড ব্যর্থ হয়েছে: ${customer.error.message}`);
-  if (worker.error) throw new Error(`নির্ধারিত কর্মীর তথ্য লোড ব্যর্থ হয়েছে: ${worker.error.message}`);
-  return {
-    ...(data as unknown as AdminRequestRow),
-    customer_full_name: customer.data?.full_name ?? null,
-    assigned_worker_name: worker.data?.name_bn ?? data.profile_title,
-  };
-}
-
-export async function fetchServiceRequestAttachmentUrls(paths: string[]): Promise<{
-  urls: string[];
-  error?: string;
-}> {
-  const admin = await getAdminDataClient();
-  if (!admin) return { urls: [], error: 'সংযুক্ত ফাইল দেখার অ্যাডমিন অনুমতি যাচাই করা যায়নি।' };
-  const nonEmptyPaths = paths.filter(Boolean);
-  const storagePaths = nonEmptyPaths.filter((path) => !/^https:\/\//i.test(path));
-  const signedResult = storagePaths.length > 0
-    ? await admin.client.storage.from('documents').createSignedUrls(storagePaths, 3600)
-    : { data: [], error: null };
-  const urls: string[] = [];
-  let storageIndex = 0;
-
-  for (const path of nonEmptyPaths) {
-    if (/^https:\/\//i.test(path)) {
-      urls.push(path);
-      continue;
-    }
-
-    const signedUrl = signedResult.data?.[storageIndex]?.signedUrl;
-    storageIndex += 1;
-    if (signedResult.error || !signedUrl) {
-      return {
-        urls,
-        error: `একটি সংযুক্ত ফাইলের নিরাপদ লিংক তৈরি করা যায়নি${signedResult.error?.message ? `: ${signedResult.error.message}` : '.'}`,
-      };
-    }
-    urls.push(signedUrl);
-  }
-  return { urls };
-}
-
-export async function fetchAssignableStaff(serviceSlug: string): Promise<AdminStaffListRow[]> {
-  const admin = await getAdminDataClient();
-  if (!admin) throw new Error('অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
-  if (!STAFF_SERVICE_KEYS.includes(serviceSlug as StaffServiceKey)) return [];
-  const { data, error } = await admin.client
-    .from('staff_profiles')
-    .select('id, service_slug, name_bn, title_bn, image_url, areas, work_types, experience_years, availability, is_verified, is_active, created_at, updated_at')
-    .eq('service_slug', serviceSlug)
-    .eq('is_active', true)
-    .neq('availability', 'busy')
-    .order('name_bn', { ascending: true });
-  if (error) throw new Error(`উপযুক্ত কর্মী তালিকা লোড ব্যর্থ হয়েছে: ${error.message}`);
-  return (data ?? []) as AdminStaffListRow[];
-}
-
-export async function fetchStaffAssignmentFilterOptions(): Promise<Array<{ id: string; name_bn: string; service_slug: string }>> {
-  const admin = await getAdminDataClient();
-  if (!admin) throw new Error('অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
-  const { data, error } = await admin.client
-    .from('staff_profiles')
-    .select('id, name_bn, service_slug')
-    .in('service_slug', STAFF_SERVICE_KEYS)
-    .order('name_bn', { ascending: true });
-  if (error) throw new Error(`কর্মী তালিকা লোড ব্যর্থ হয়েছে: ${error.message}`);
-  return data ?? [];
-}
-
 export interface AdminStaffPage extends Paged<AdminStaffListRow> {
   total_active: number;
   total_inactive: number;
@@ -2008,28 +1808,8 @@ export async function fetchAdminStaffPage(params: ListParams): Promise<AdminStaf
   const { data, count, error } = await query;
   if (error || !data) return failed(error?.message ?? 'কর্মী তালিকা লোড করা যায়নি।');
   const staffRows = data as AdminStaffListRow[];
-  const staffIds = staffRows.map((row) => row.id).filter(validUuid);
-  const assignmentCounts = staffIds.length
-    ? await client.rpc('fn_admin_staff_job_counts', { p_staff_ids: staffIds })
-    : { data: [], error: null };
-  if (assignmentCounts.error) return failed(assignmentCounts.error.message);
-  const rawAssignmentCounts: unknown = assignmentCounts.data;
-  if (!Array.isArray(rawAssignmentCounts)) return failed('কর্মীর নির্ধারিত কাজের সংখ্যা সঠিক নয়।');
-  const assignedJobs = new Map<string, number>();
-  for (const item of rawAssignmentCounts) {
-    if (!isRecord(item) || typeof item.staff_id !== 'string') {
-      return failed('কর্মীর নির্ধারিত কাজের উত্তর সঠিক নয়।');
-    }
-    const jobCount = readNonNegativeCount(item.job_count);
-    if (jobCount === null) return failed('কর্মীর নির্ধারিত কাজের সংখ্যা সঠিক নয়।');
-    assignedJobs.set(item.staff_id, jobCount);
-  }
   return {
-    rows: staffRows.map((row) => ({
-      ...row,
-      assigned_job_count: assignedJobs.get(row.id) ?? 0,
-      completed_job_count: Number(row.completed_job_count ?? 0),
-    })),
+    rows: staffRows.map((row) => ({ ...row, completed_job_count: Number(row.completed_job_count ?? 0) })),
     total: count ?? 0,
     page: params.page,
     pageSize: params.pageSize,
@@ -2119,236 +1899,6 @@ export async function fetchAdminStaffProfile(id: string): Promise<{
   };
 }
 
-export interface AdminVehicleRequestRow {
-  id: string;
-  reference_code?: string | null;
-  vehicle_listing_id: string | null;
-  vehicle_kind: string;
-  vehicle_listing_kind: VehicleKind | null;
-  vehicle_is_active: boolean | null;
-  vehicle_name: string | null;
-  vehicle_title: string | null;
-  vehicle_slug: string | null;
-  vehicle_image_url: string | null;
-  vehicle_photos: string[];
-  contact_name: string;
-  contact_phone: string;
-  pickup_area_id: string | null;
-  destination_area_id: string | null;
-  travel_date: string | null;
-  travel_time: string | null;
-  passenger_count: number | null;
-  trip_duration: string | null;
-  budget: number | null;
-  notes: string | null;
-  estimated_distance_km: number | null;
-  distance_source: 'road_route' | 'manual_estimate' | null;
-  rate_per_km: number | null;
-  minimum_fare: number | null;
-  estimated_fare: number | null;
-  additional_fee: number | null;
-  additional_fee_note_bn: string | null;
-  assigned_vehicle_listing_id: string | null;
-  assigned_driver_name: string | null;
-  assigned_driver_phone: string | null;
-  admin_notes: string | null;
-  status: string;
-  created_at: string;
-  updated_at: string;
-  customer_id: string | null;
-  customer_full_name: string | null;
-}
-
-export async function fetchVehicleRequests(params: ListParams): Promise<Paged<AdminVehicleRequestRow>> {
-  const admin = await getAdminDataClient();
-  if (!admin) return failedPage(params, 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
-  const { client } = admin;
-
-  const from = (params.page - 1) * params.pageSize;
-  const to = from + params.pageSize - 1;
-
-  let query = client
-    .from('vehicle_requests')
-    .select(
-      'id, reference_code, vehicle_listing_id, vehicle_kind, vehicle_name, customer_id, contact_name, contact_phone, pickup_area_id, destination_area_id, travel_date, travel_time, passenger_count, trip_duration, budget, notes, estimated_distance_km, distance_source, rate_per_km, minimum_fare, estimated_fare, additional_fee, additional_fee_note_bn, assigned_vehicle_listing_id, assigned_driver_name, assigned_driver_phone, admin_notes, status, created_at, updated_at',
-      { count: 'exact' }
-    )
-    .order('created_at', { ascending: false })
-    .range(from, to)
-    .eq('vehicle_kind', 'গাড়ি');
-
-  const term = searchFilter(params.search, ['reference_code', 'contact_name', 'contact_phone', 'vehicle_name', 'notes']);
-  if (term) {
-    const safeId = params.search?.trim();
-    const filters = [term, safeId && validUuid(safeId) ? `id.eq.${safeId}` : undefined]
-      .filter((value): value is string => Boolean(value));
-    query = query.or(filters.join(','));
-  }
-  if (params.status) query = query.eq('status', params.status);
-  if (params.kind) query = query.eq('vehicle_kind', params.kind);
-  if (params.area) {
-    if (!/^[a-z0-9_-]{1,100}$/i.test(params.area)) return failedPage(params, 'এলাকা ফিল্টারের মান সঠিক নয়।');
-    query = query.or(`pickup_area_id.eq.${params.area},destination_area_id.eq.${params.area}`);
-  }
-  if (validDateFilter(params.from)) query = query.gte('travel_date', params.from);
-  if (validDateFilter(params.to)) query = query.lte('travel_date', params.to);
-
-  const { data, count, error } = await query;
-  if (error || !data) return failedPage(params, error?.message ?? 'গাড়ি রিকোয়েস্ট লোড করা যায়নি।');
-
-  let rows: AdminVehicleRequestRow[];
-  try {
-    rows = await attachVehicleRequestListingData(client, data as unknown as AdminVehicleRequestRow[]);
-  } catch (error) {
-    return failedPage(params, error instanceof Error ? error.message : 'যানবাহন রিকোয়েস্টের সম্পর্ক লোড ব্যর্থ হয়েছে।');
-  }
-  const customerIds = [...new Set(rows.flatMap((row) => row.customer_id ? [row.customer_id] : []))];
-  if (customerIds.length) {
-    const { data: profiles, error: profilesError } = await client
-      .from('profiles')
-      .select('id, full_name')
-      .in('id', customerIds);
-    if (profilesError) return failedPage(params, `গ্রাহকের তথ্য লোড ব্যর্থ হয়েছে: ${profilesError.message}`);
-    const names = new Map((profiles ?? []).map((profile) => [profile.id, profile.full_name]));
-    rows = rows.map((row) => ({ ...row, customer_full_name: row.customer_id ? names.get(row.customer_id) ?? null : null }));
-  }
-
-  return {
-    rows,
-    total: count ?? 0,
-    page: params.page,
-    pageSize: params.pageSize,
-    unavailable: false,
-  };
-}
-
-export async function fetchVehicleRequestCounts(): Promise<{
-  counts: { total: number; new: number; reviewing: number; approved: number; rejected: number; contacted: number; closed: number };
-  error?: string;
-}> {
-  const admin = await getAdminDataClient();
-  if (!admin) return { counts: { total: 0, new: 0, reviewing: 0, approved: 0, rejected: 0, contacted: 0, closed: 0 }, error: 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।' };
-
-  const statuses = ['new', 'reviewing', 'approved', 'rejected', 'contacted', 'closed'] as const;
-  const results = await Promise.all([
-    admin.client.from('vehicle_requests').select('id', { count: 'exact', head: true }).eq('vehicle_kind', 'গাড়ি'),
-    ...statuses.map((status) => admin.client
-      .from('vehicle_requests')
-      .select('id', { count: 'exact', head: true })
-      .eq('vehicle_kind', 'গাড়ি')
-      .eq('status', status)),
-  ]);
-  const failed = results.find((result) => result.error);
-  if (failed?.error) return { counts: { total: 0, new: 0, reviewing: 0, approved: 0, rejected: 0, contacted: 0, closed: 0 }, error: failed.error.message };
-  return {
-    counts: {
-      total: results[0].count ?? 0,
-      new: results[1].count ?? 0,
-      reviewing: results[2].count ?? 0,
-      approved: results[3].count ?? 0,
-      rejected: results[4].count ?? 0,
-      contacted: results[5].count ?? 0,
-      closed: results[6].count ?? 0,
-    },
-  };
-}
-
-/** Full vehicle booking details for its admin-only detail route. */
-export async function fetchVehicleRequestById(id: string): Promise<{
-  row: AdminVehicleRequestRow | null;
-  unavailable: boolean;
-  error?: string;
-}> {
-  const admin = await getAdminDataClient();
-  if (!admin) return { row: null, unavailable: true };
-
-  const { data, error } = await admin.client
-    .from('vehicle_requests')
-    .select(
-      'id, reference_code, vehicle_listing_id, vehicle_kind, vehicle_name, customer_id, contact_name, contact_phone, pickup_area_id, destination_area_id, travel_date, travel_time, passenger_count, trip_duration, budget, notes, estimated_distance_km, distance_source, rate_per_km, minimum_fare, estimated_fare, additional_fee, additional_fee_note_bn, assigned_vehicle_listing_id, assigned_driver_name, assigned_driver_phone, admin_notes, status, created_at, updated_at'
-    )
-    .eq('id', id)
-    .eq('vehicle_kind', 'গাড়ি')
-    .maybeSingle();
-
-  if (error) return { row: null, unavailable: true, error: error.message };
-  if (!data) return { row: null, unavailable: false };
-  let row: AdminVehicleRequestRow;
-  try {
-    [row] = await attachVehicleRequestListingData(admin.client, [data as unknown as AdminVehicleRequestRow]);
-  } catch (attachError) {
-    return { row: null, unavailable: true, error: attachError instanceof Error ? attachError.message : 'যানবাহনের তালিকা সংযুক্ত করা যায়নি।' };
-  }
-
-  if (row.customer_id) {
-    const { data: profile, error: profileError } = await admin.client
-      .from('profiles')
-      .select('full_name')
-      .eq('id', row.customer_id)
-      .maybeSingle();
-    if (profileError) return { row: null, unavailable: true, error: profileError.message };
-    row.customer_full_name = profile?.full_name ?? null;
-  }
-  return { row, unavailable: false };
-}
-
-export async function fetchAssignableVehicles(): Promise<Array<{ id: string; title_bn: string }>> {
-  const admin = await getAdminDataClient();
-  if (!admin) throw new Error('অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
-  const { data, error } = await admin.client
-    .from('service_listings')
-    .select('id, title_bn')
-    .eq('category', 'vehicle')
-    .contains('tags', ['গাড়ি'])
-    .eq('is_active', true)
-    .order('title_bn', { ascending: true });
-  if (error) throw new Error(`উপলভ্য যানবাহন লোড ব্যর্থ হয়েছে: ${error.message}`);
-  return data ?? [];
-}
-
-async function attachVehicleRequestListingData(
-  client: AdminClient['client'],
-  rows: AdminVehicleRequestRow[]
-): Promise<AdminVehicleRequestRow[]> {
-  const ids = [...new Set(rows.flatMap((row) => row.vehicle_listing_id ? [row.vehicle_listing_id] : []))];
-  if (!ids.length) return rows.map((row) => ({
-    ...row,
-    vehicle_title: null,
-    vehicle_listing_kind: null,
-    vehicle_is_active: null,
-    vehicle_slug: null,
-    vehicle_image_url: null,
-    vehicle_photos: [],
-    customer_id: row.customer_id ?? null,
-    customer_full_name: null,
-    updated_at: row.updated_at ?? row.created_at,
-  }));
-  const { data, error } = await client
-    .from('service_listings')
-    .select('id, slug, title_bn, image_url, photos, tags, is_active')
-    .in('id', ids)
-    .eq('category', 'vehicle')
-    .contains('tags', ['গাড়ি']);
-  if (error) throw new Error(`যানবাহনের রেকর্ড লোড ব্যর্থ হয়েছে: ${error.message}`);
-  const listings = new Map((data ?? []).map((listing) => [listing.id, listing]));
-  return rows.map((row) => {
-    const listing = row.vehicle_listing_id ? listings.get(row.vehicle_listing_id) : undefined;
-    return {
-      ...row,
-      vehicle_title: listing?.title_bn ?? null,
-      vehicle_listing_kind: listing?.tags?.find((tag: string): tag is VehicleKind => VEHICLE_KINDS.includes(tag as VehicleKind)) ?? null,
-      vehicle_is_active: listing?.is_active ?? null,
-      vehicle_slug: listing?.slug ?? null,
-      vehicle_image_url: listing?.image_url || listing?.photos?.[0] || null,
-      vehicle_photos: listing?.photos ?? [],
-      customer_id: row.customer_id ?? null,
-      customer_full_name: null,
-      updated_at: row.updated_at ?? row.created_at,
-    };
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------
 
@@ -2466,7 +2016,6 @@ export interface AdminNotificationRow {
 export function notificationTargetLink(relatedType: string | null, relatedId: string | null): string {
   const id = relatedId ? encodeURIComponent(relatedId) : '';
   switch (relatedType) {
-    case 'service_request': return id ? `/admin/requests/${id}` : '/admin/requests';
     case 'service_listing': return '/admin/approvals';
     case 'blood_donor_profile':
     case 'donor_profile': return id ? `/admin/blood/donors/${id}` : '/admin/blood/donors';
@@ -2475,7 +2024,6 @@ export function notificationTargetLink(relatedType: string | null, relatedId: st
     case 'tutor_review': return '/admin/approvals';
     case 'tolet_profile': return '/admin/approvals';
     case 'blood_request': return '/admin/notifications';
-    case 'vehicle_request': return id ? `/admin/vehicle-requests/${id}` : '/admin/vehicle-requests';
     case 'contact_message': return id ? `/admin/messages/${id}` : '/admin/messages';
     case 'community_post': return id ? `/admin/posts/${id}` : '/admin/posts';
     case 'community_post_reports': return '/admin/reports';
@@ -2637,7 +2185,7 @@ export interface AdminServiceListingRow {
   id: string;
   public_id: string;
   public_code: string;
-  category: 'coaching' | 'wifi' | 'bus' | 'vehicle';
+  category: 'coaching' | 'wifi' | 'bus' | 'vehicle' | 'electrician' | 'plumber' | 'ac_repair' | 'fridge_repair' | 'home_moving';
   owner_id: string | null;
   status: 'draft' | 'pending' | 'approved' | 'rejected';
   rejection_reason: string | null;
@@ -2683,9 +2231,12 @@ export interface AdminServiceListingRow {
   additional_fee_note_bn: string | null;
   available_facilities: string[];
   unavailable_facilities: string[];
+  experience_years: number | null;
+  contact_phone_public: string | null;
   contact_phone_private: string | null;
   views?: number | null;
   call_clicks?: number | null;
+  whatsapp_clicks?: number | null;
   is_active: boolean;
   is_featured: boolean;
   created_at: string;
@@ -2697,13 +2248,13 @@ export interface AdminServiceListingPage extends Paged<AdminServiceListingRow> {
 }
 
 const SERVICE_LISTING_SELECT =
-  'id, public_id, public_code, category, coaching_category, slug, title_bn, subtitle_bn, summary_bn, description_bn, image_url, logo_url, area_ids, tags, monthly_fee_min, monthly_fee_max, admission_fee, price_min, price_max, speed_mbps, fare_min, fare_max, origin_bn, destination_bn, travel_days, stops_bn, journey_duration_bn, operator_bn, address_bn, rating_avg, rating_count, seat_count, photos, model_name_bn, model_year, has_ac, driver_included, driver_name_bn, available_time_bn, price_note_bn, rate_per_km, minimum_fare, additional_fee, additional_fee_note_bn, available_facilities, unavailable_facilities, contact_phone_private, owner_id, status, rejection_reason, is_active, is_featured, created_at, updated_at';
+  'id, public_id, public_code, category, coaching_category, slug, title_bn, subtitle_bn, summary_bn, description_bn, image_url, logo_url, area_ids, tags, monthly_fee_min, monthly_fee_max, admission_fee, price_min, price_max, speed_mbps, fare_min, fare_max, origin_bn, destination_bn, travel_days, stops_bn, journey_duration_bn, operator_bn, address_bn, rating_avg, rating_count, seat_count, photos, model_name_bn, model_year, has_ac, driver_included, driver_name_bn, available_time_bn, price_note_bn, rate_per_km, minimum_fare, additional_fee, additional_fee_note_bn, available_facilities, unavailable_facilities, experience_years, contact_phone_public, contact_phone_private, owner_id, status, rejection_reason, is_active, is_featured, created_at, updated_at';
 
 export async function fetchServiceListings(params: ListParams, category?: string): Promise<AdminServiceListingPage> {
   const admin = await getAdminDataClient();
   const emptyCounts = { total: 0, active: 0, inactive: 0 };
   if (!admin) return { ...failedPage<AdminServiceListingRow>(params, 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।'), counts: emptyCounts };
-  const validCategories = ['coaching', 'wifi'];
+  const validCategories = ['coaching', 'wifi', 'vehicle', 'electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving'];
   if (category && !validCategories.includes(category)) {
     return { ...failedPage<AdminServiceListingRow>(params, 'ক্যাটাগরি সঠিক নয়।'), counts: emptyCounts };
   }
@@ -2775,57 +2326,6 @@ export async function fetchServiceListings(params: ListParams, category?: string
       active: counts[1].count ?? 0,
       inactive: counts[2].count ?? 0,
     },
-  };
-}
-
-export interface AdminVehicleBookingRow {
-  id: string;
-  reference_code: string;
-  service_type: 'car' | 'auto' | 'cng';
-  passenger_name: string;
-  mobile_number: string;
-  current_address: string | null;
-  pickup_location: string;
-  destination: string;
-  passenger_count: number;
-  requested_at: string;
-  vehicle_preference: string;
-  estimated_budget: number | null;
-  additional_info: string | null;
-  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
-  created_at: string;
-}
-
-export async function fetchVehicleBookings(
-  serviceType: 'car' | 'auto' | 'cng' | undefined,
-  params: ListParams
-): Promise<Paged<AdminVehicleBookingRow>> {
-  const admin = await getAdminDataClient();
-  if (!admin) return failedPage(params, 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।');
-
-  let query = admin.client
-    .from('vehicle_bookings')
-    .select('id, reference_code, service_type, passenger_name, mobile_number, current_address, pickup_location, destination, passenger_count, requested_at, vehicle_preference, estimated_budget, additional_info, status, created_at', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range((params.page - 1) * params.pageSize, params.page * params.pageSize - 1);
-  if (serviceType) query = query.eq('service_type', serviceType);
-  const term = searchFilter(params.search, [
-    'passenger_name', 'mobile_number', 'current_address',
-    'pickup_location', 'destination', 'additional_info',
-  ]);
-  if (term) query = query.or(term);
-  if (['pending', 'confirmed', 'completed', 'cancelled'].includes(params.status ?? '')) {
-    query = query.eq('status', params.status);
-  }
-
-  const { data, count, error } = await query;
-  if (error || !data) return failedPage(params, error?.message ?? 'বুকিং অনুরোধ লোড করা যায়নি।');
-  return {
-    rows: data as unknown as AdminVehicleBookingRow[],
-    total: count ?? 0,
-    page: params.page,
-    pageSize: params.pageSize,
-    unavailable: false,
   };
 }
 
@@ -3150,12 +2650,6 @@ export interface PlatformSettings {
   };
   service_availability: Record<string, boolean>;
   service_seo: Record<string, Record<string, unknown>>;
-  notification_settings: {
-    notifyOnRequestSubmitted: boolean;
-    notifyOnStatusChange: boolean;
-    notifyAdminOnNewRequest: boolean;
-    notifyCustomerOnStatusChange: boolean;
-  };
   unavailable: boolean;
   error?: string;
 }
@@ -3167,12 +2661,6 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
       tolet_fee_rules: { messSeatFee: 50, tier1Max10k: 100, tier2Max20k: 200, tier3Above20k: 400 },
       service_availability: {},
       service_seo: {},
-      notification_settings: {
-        notifyOnRequestSubmitted: true,
-        notifyOnStatusChange: true,
-        notifyAdminOnNewRequest: true,
-        notifyCustomerOnStatusChange: true,
-      },
       unavailable: true,
     };
   }
@@ -3282,9 +2770,7 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
     toletListings: Record<string, unknown>[];
     communityPosts: Record<string, unknown>[];
     serviceListings: Record<string, unknown>[];
-    serviceRequests: Record<string, unknown>[];
     toletRequests: Record<string, unknown>[];
-    vehicleRequests: Record<string, unknown>[];
   }
 
   export async function fetchAdminUserDetail(
@@ -3297,7 +2783,7 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
     if (!admin) return { data: null, error: 'অ্যাডমিন অনুমতি যাচাই করা যায়নি।' };
     const client = admin.client;
     const [profile, toletProfile, tutorProfile, donorProfile, toletListings, communityPosts,
-      serviceListings, serviceRequests, toletRequests, vehicleRequests] = await Promise.all([
+      serviceListings, toletRequests] = await Promise.all([
       client.from('profiles')
         .select('id,full_name,phone,email,avatar_url,bio,primary_area_id,role,status,is_verified,emergency_contact,created_at,updated_at')
         .eq('id', userId).maybeSingle(),
@@ -3315,23 +2801,17 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
         .eq('owner_id', userId).order('created_at', { ascending: false }),
       client.from('community_posts')
         .select('id,kind,status,title_bn,summary_bn,body_bn,category,area_id,price,salary_min,salary_max,job_type,organization_bn,deadline,condition_label,created_at,slug')
-        .eq('author_id', userId).order('created_at', { ascending: false }),
+        .eq('author_id', userId).in('kind', ['job', 'buy_sell']).order('created_at', { ascending: false }),
       client.from('service_listings')
         .select('id,category,status,title_bn,subtitle_bn,slug,summary_bn,description_bn,area_ids,address_bn,is_active,rejection_reason,created_at')
         .eq('owner_id', userId).order('created_at', { ascending: false }),
-      client.from('service_requests')
-        .select('id,status,service_slug,service_type,profile_title,area_id,address_line,details,preferred_date,preferred_time,quotation,admin_notes,service_meta,pickup_area_id,destination_area_id,pickup_address,destination_address,created_at')
-        .eq('customer_id', userId).order('created_at', { ascending: false }),
       client.from('tolet_requests')
         .select('id,listing_id,status,area_id,preferred_time,message,created_at')
-        .eq('customer_id', userId).order('created_at', { ascending: false }),
-      client.from('vehicle_requests')
-        .select('id,status,contact_name,pickup_area_id,destination_area_id,travel_date,travel_time,passenger_count,trip_duration,budget,notes,created_at')
         .eq('customer_id', userId).order('created_at', { ascending: false }),
     ]);
     const failed = [
       profile, toletProfile, tutorProfile, donorProfile, toletListings, communityPosts,
-      serviceListings, serviceRequests, toletRequests, vehicleRequests,
+      serviceListings, toletRequests,
     ].find((result) => result.error);
     if (failed?.error) return { data: null, error: failed.error.message };
     if (!profile.data) return { data: null };
@@ -3345,9 +2825,7 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
         toletListings: (toletListings.data ?? []) as unknown as Record<string, unknown>[],
         communityPosts: (communityPosts.data ?? []) as unknown as Record<string, unknown>[],
         serviceListings: (serviceListings.data ?? []) as unknown as Record<string, unknown>[],
-        serviceRequests: (serviceRequests.data ?? []) as unknown as Record<string, unknown>[],
         toletRequests: (toletRequests.data ?? []) as unknown as Record<string, unknown>[],
-        vehicleRequests: (vehicleRequests.data ?? []) as unknown as Record<string, unknown>[],
       },
     };
   }
@@ -3441,12 +2919,6 @@ async function fetchPlatformSettingsWithClient(admin: AdminClient): Promise<Plat
       tolet_fee_rules: { messSeatFee: 50, tier1Max10k: 100, tier2Max20k: 200, tier3Above20k: 400 },
       service_availability: {},
       service_seo: {},
-      notification_settings: {
-        notifyOnRequestSubmitted: true,
-        notifyOnStatusChange: true,
-        notifyAdminOnNewRequest: true,
-        notifyCustomerOnStatusChange: true,
-      },
       unavailable: true,
       error: error?.message ?? 'প্ল্যাটফর্ম সেটিংসের result সঠিক নয়।',
     };
@@ -3467,12 +2939,6 @@ async function fetchPlatformSettingsWithClient(admin: AdminClient): Promise<Plat
     }),
     service_availability: read('service_availability', {}),
     service_seo: read('service_seo', {}),
-    notification_settings: read('notification_settings', {
-      notifyOnRequestSubmitted: true,
-      notifyOnStatusChange: true,
-      notifyAdminOnNewRequest: true,
-      notifyCustomerOnStatusChange: true,
-    }),
     unavailable: false,
   };
 }

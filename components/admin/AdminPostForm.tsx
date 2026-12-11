@@ -15,7 +15,6 @@ import {
   JOB_TYPES,
   MARKET_CATEGORIES,
   MARKET_CONDITIONS,
-  NEWS_CATEGORIES,
   type PostKind,
 } from '@/lib/catalog-types';
 import { uploadPostImage } from '@/lib/catalog-service';
@@ -43,7 +42,6 @@ const EMPTY: FormValues = {
 };
 
 const KIND_LABEL: Record<PostKind, string> = {
-  news: 'সংবাদ',
   job: 'চাকরি',
   buy_sell: 'কেনাবেচা',
 };
@@ -82,7 +80,7 @@ export function AdminPostForm({
 }) {
   const router = useRouter();
   const { notify } = useToast();
-  const [kind, setKind] = useState<PostKind>(post?.kind ?? initialKind ?? 'news');
+  const [kind, setKind] = useState<PostKind>(post?.kind ?? initialKind ?? 'job');
   const [values, setValues] = useState<FormValues>(() => initialValues(post));
   const [tagsText, setTagsText] = useState(() => post?.tags.join(', ') ?? '');
   const [photos, setPhotos] = useState<Photo[]>(() => [
@@ -124,14 +122,12 @@ export function AdminPostForm({
       setError('শিরোনাম কমপক্ষে ৮ অক্ষরের হতে হবে।');
       return;
     }
-    const minimumBodyLength = kind === 'news' ? 40 : kind === 'job' ? 20 : 10;
+    const minimumBodyLength = kind === 'job' ? 20 : 10;
     if (values.bodyBn.trim().length < minimumBodyLength) {
       setError(
-        kind === 'news'
-          ? 'সংবাদের মূল বিষয়বস্তু কমপক্ষে ৪০ অক্ষরের হতে হবে।'
-          : kind === 'job'
-            ? 'কাজের বিবরণ কমপক্ষে ২০ অক্ষরের হতে হবে।'
-            : 'পণ্যের বিবরণ কমপক্ষে ১০ অক্ষরের হতে হবে।'
+        kind === 'job'
+          ? 'কাজের বিবরণ কমপক্ষে ২০ অক্ষরের হতে হবে।'
+          : 'পণ্যের বিবরণ কমপক্ষে ১০ অক্ষরের হতে হবে।'
       );
       return;
     }
@@ -208,8 +204,7 @@ export function AdminPostForm({
     }
   };
 
-  const categoryOptions =
-    kind === 'news' ? NEWS_CATEGORIES : kind === 'buy_sell' ? MARKET_CATEGORIES : [];
+  const categoryOptions = kind === 'buy_sell' ? MARKET_CATEGORIES : [];
   const selectedLegacyCategory = Boolean(
     post &&
     values.category &&
@@ -252,7 +247,7 @@ export function AdminPostForm({
               disabled={Boolean(post) || lockKind}
               className="h-11 w-full rounded-md border border-admin-border bg-white px-3 text-sm font-normal disabled:bg-admin-page"
             >
-              {(['news', 'job', 'buy_sell'] as const).map((value) => (
+              {(['job', 'buy_sell'] as const).map((value) => (
                 <option key={value} value={value}>{KIND_LABEL[value]}</option>
               ))}
             </select>
@@ -310,7 +305,7 @@ export function AdminPostForm({
           </div>
           <div className="sm:col-span-2">
             <Textarea
-              label={kind === 'news' ? 'সংবাদের বিবরণ' : kind === 'job' ? 'কাজের বিবরণ' : 'পণ্যের বিবরণ'}
+              label={kind === 'job' ? 'কাজের বিবরণ' : 'পণ্যের বিবরণ'}
               value={values.bodyBn}
               onChange={(event) => set('bodyBn', event.target.value)}
               rows={7}
@@ -318,9 +313,7 @@ export function AdminPostForm({
               required
               helperText={kind === 'job'
                 ? 'বিবরণ, যোগ্যতা/অভিজ্ঞতা, কোথায় আবেদন করবেন ও নির্দেশনা শুধু সরবরাহকৃত তথ্যের ভিত্তিতে লিখুন।'
-                : kind === 'news'
-                  ? 'সংবাদ প্রতিবেদনটি লিখুন; লেখক/সূত্রের নাম আলাদা ঐচ্ছিক ঘরে যোগ করা যাবে।'
-                  : 'পণ্যের বাস্তব অবস্থা ও বর্ণনা লিখুন; না জানা তথ্য বা দর-কষাকষির দাবি যোগ করবেন না।'}
+                : 'পণ্যের বাস্তব অবস্থা ও বর্ণনা লিখুন; না জানা তথ্য বা দর-কষাকষির দাবি যোগ করবেন না।'}
             />
           </div>
           <Input
@@ -372,21 +365,6 @@ export function AdminPostForm({
               onChange={(event) => set('whatsappNumber', event.target.value)}
               maxLength={30}
               helperText="না দিলে যোগাযোগের নম্বরটিই ব্যবহার হবে"
-            />
-          </div>
-        </section>
-      )}
-
-      {kind === 'news' && (
-        <section className="rounded-admin-card border border-admin-border bg-white p-4 shadow-admin-card sm:p-5">
-          <h2 className="text-sm font-bold text-admin-text">লেখক / সূত্র</h2>
-          <p className="mt-1 text-xs text-admin-muted">শুধু সরবরাহ করা ও যাচাই করা নাম/সূত্র লিখুন; কোনো পরিচয় বা প্রকাশনা নিজে থেকে অনুমান করবেন না।</p>
-          <div className="mt-4 max-w-xl">
-            <Input
-              label="লেখক বা সংবাদসূত্র (ঐচ্ছিক)"
-              value={values.authorName}
-              onChange={(event) => set('authorName', event.target.value)}
-              maxLength={120}
             />
           </div>
         </section>

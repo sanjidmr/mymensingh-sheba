@@ -1,19 +1,15 @@
 import type { Metadata } from 'next';
-import ServiceRequestPage from '@/components/service-request/ServiceRequestPage';
-import { SERVICE_REQUEST_PAGES } from '@/lib/service-request-pages';
-import { getServiceRequestPageConfig } from '@/lib/service-request-pages.server';
+import { redirect } from 'next/navigation';
 import { resolveServiceMetadata } from '@/lib/service-seo';
-
-const config = SERVICE_REQUEST_PAGES.plumber;
 
 export async function generateMetadata(): Promise<Metadata> {
   return resolveServiceMetadata('plumber', {
-    title: config.metaTitle,
-    description: config.metaDescription,
+    title: 'প্লাম্বার — ময়মনসিংহ শেবা',
+    description: 'ময়মনসিংহের প্লাম্বারদের তালিকা দেখুন এবং সরাসরি যোগাযোগ করুন।',
     canonical: '/plumber',
   });
 }
 
-export default async function PlumberRequestPage() {
-  return <ServiceRequestPage config={await getServiceRequestPageConfig('plumber')} />;
+export default function PlumberPage() {
+  redirect('/service-listings/plumber');
 }

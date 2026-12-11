@@ -17,7 +17,7 @@
  *   session_start the first page_view in one browser session.
  *   cta_click     a button was pressed. A press is NOT the outcome: pressing
  *                 "কল করুন" does not prove a call connected, and pressing
- *                 "সেবা নিন" does not prove a request was filed.
+ *                 a contact button does not prove a call connected.
  *   form_submit   the database CONFIRMED the underlying row. Only ever emitted
  *                 after the insert resolves without an error.
  *
@@ -53,7 +53,6 @@ export type SiteEventType = 'page_view' | 'session_start' | 'cta_click' | 'form_
 
 /** Presses of a button. A press is not a completed action. */
 export type CtaClickType =
-  | 'get_service'
   | 'call'
   | 'whatsapp'
   | 'contact_request'
@@ -63,12 +62,7 @@ export type CtaClickType =
 
 /** Confirmed writes. Only emitted after the database accepted the row. */
 export type FormSubmitType =
-  | 'service_request'
-  | 'vehicle_request'
   | 'buy_sell_request'
-  | 'home_moving_request'
-  | 'tutor_request'
-  | 'staff_request'
   | 'contact_message';
 
 export type RouteKind =
@@ -79,6 +73,12 @@ export type RouteKind =
   | 'directory'
   | 'auth'
   | 'other';
+
+export type TrackedContactTarget =
+  | 'service_listing'
+  | 'home_tutor'
+  | 'blood_donor'
+  | 'community_post';
 
 // ---------------------------------------------------------------------------
 // Paths we never track
@@ -92,7 +92,6 @@ export type RouteKind =
 function isExcludedPath(path: string): boolean {
   return (
     path.startsWith('/admin') ||
-    path.startsWith('/news/editor') ||
     path.startsWith('/api') ||
     path.startsWith('/design-system') ||
     path === '/login' ||
@@ -119,7 +118,6 @@ const SERVICE_SLUGS = new Set([
 
 const DIRECTORY_ROOTS = new Set([
   'tolet',
-  'news',
   'jobs',
   'buy-sell',
   'ambulance',
@@ -131,7 +129,6 @@ const DIRECTORY_ROOTS = new Set([
   'gari-auto-cng',
   'services',
   'home-moving',
-  'how-it-works',
   'about',
   'contact',
   'help',
@@ -154,14 +151,14 @@ export function classifyPath(path: string): {
   const segments = path.split('/').filter(Boolean);
   const first = segments[0] ?? '';
 
-  if ((first === 'news' || first === 'jobs' || first === 'buy-sell') && segments[1] === 'create') {
+  if ((first === 'jobs' || first === 'buy-sell') && segments[1] === 'create') {
     return { routeKind: 'other', contentId: null, category: null };
   }
   if (first === 'tolet' && segments[1]) {
     return { routeKind: 'tolet', contentId: segments[1], category: 'tolet' };
   }
-  if ((first === 'news' || first === 'jobs' || first === 'buy-sell') && segments[1]) {
-    const category = first === 'buy-sell' ? 'buy_sell' : first === 'jobs' ? 'job' : 'news';
+  if ((first === 'jobs' || first === 'buy-sell') && segments[1]) {
+    const category = first === 'buy-sell' ? 'buy_sell' : 'job';
     return { routeKind: 'post', contentId: segments[1], category };
   }
   if (['wifi', 'coaching', 'blood-donor'].includes(first)) {
@@ -405,7 +402,7 @@ export function trackActiveVisitor(path: string): void {
 
 /** A button was pressed. Not proof the action completed. */
 export function trackCtaClick(input: {
-  ctaType: CtaClickType;
+  ctaType: Exclude<CtaClickType, 'call' | 'whatsapp'>;
   path?: string;
   contentId?: string | null;
   category?: string | null;
@@ -422,6 +419,41 @@ export function trackCtaClick(input: {
     ctaType: input.ctaType,
   });
 }
+
+/** Records a contact click after a server-verified public listing/profile lookup. */
+export function trackProviderContact(
+  targetType: TrackedContactTarget,
+  targetId: string,
+  ctaType: 'call' | 'whatsapp'
+): void {
+  if (typeof window === 'undefined' || !isAnalyticsEnabled()) return;
+  const dedupeKey = `${targetType}:${targetId}:${ctaType}`;
+  const now = Date.now();
+  const recentAt = recentProviderContactEvents.get(dedupeKey);
+  if (recentAt !== undefined && now - recentAt < 1000) return;
+  recentProviderContactEvents.set(dedupeKey, now);
+  for (const [key, timestamp] of recentProviderContactEvents) {
+    if (now - timestamp >= 1000) recentProviderContactEvents.delete(key);
+  }
+  void postAnalytics('/api/analytics/provider-contact', {
+    eventId: randomEventId(),
+    targetType,
+    targetId,
+    ctaType,
+    sessionId: getSessionId(),
+  }).then((response) => {
+    if (!response.ok) {
+      logAnalyticsFailure('/api/analytics/provider-contact', `HTTP ${response.status}`);
+    }
+  }).catch((error: unknown) => {
+    logAnalyticsFailure(
+      '/api/analytics/provider-contact',
+      error instanceof Error ? error.message : String(error)
+    );
+  });
+}
+
+const recentProviderContactEvents = new Map<string, number>();
 
 /**
  * The database confirmed a form's row. Call this ONLY on the success branch of

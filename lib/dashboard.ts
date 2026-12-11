@@ -9,12 +9,20 @@
  * Pure data helpers only: no Supabase, no React — safe to import anywhere.
  */
 import { TOLET_PROPERTY_TYPE_INFO, TOLET_LISTING_STATUS_INFO, type ToletListing, type ToletListingStats } from './tolet-types';
-import { tagLabel, type CommunityPost, type PostKind, type PostStatus } from './catalog-types';
+import {
+  COACHING_CATEGORIES,
+  customerServiceCategoryForListing,
+  SERVICE_LISTING_STATUS_META,
+  tagLabel,
+  type CommunityPost,
+  type PostKind,
+  type PostStatus,
+  type ServiceListing,
+} from './catalog-types';
 import type { BloodDonorProfile, HomeTutorProfile } from './supabase/types';
 
 /** Public route per post kind (kept here so both dashboard pages agree). */
 export const POST_ROUTE: Record<PostKind, string> = {
-  news: '/news',
   job: '/jobs',
   buy_sell: '/buy-sell',
 };
@@ -27,7 +35,6 @@ const POST_STATUS_META: Record<PostStatus, { label: string; className: string }>
 };
 
 const POST_KIND_LABEL: Record<PostKind, string> = {
-  news: 'সংবাদ',
   job: 'চাকরি',
   buy_sell: 'কেনাবেচা',
 };
@@ -48,13 +55,13 @@ const DHAKA_DATE_FORMATTER = new Intl.DateTimeFormat('sv-SE', {
 export type StatusBucket = 'pending' | 'approved' | 'rejected' | 'other';
 
 export interface DashboardRow {
-  source: 'post' | 'tolet' | 'tutor' | 'donor' | 'draft';
+  source: 'post' | 'tolet' | 'service_listing' | 'tutor' | 'donor' | 'draft';
   id: string;
   title: string;
   image?: string;
-  /** সংবাদ / চাকরি / কেনাবেচা / বাসা ভাড়া */
+  /** চাকরি / কেনাবেচা / বাসা ভাড়া */
   typeLabel: string;
-  /** Category facet (news desk, market type, property type). */
+  /** Category facet (market type or property type). */
   categoryLabel?: string;
   /** ISO timestamp — for sorting and relative display. */
   date: string;
@@ -74,6 +81,7 @@ export interface DashboardRow {
   draftKind?: PostKind;
   post?: CommunityPost;
   listing?: ToletListing;
+  serviceListing?: ServiceListing;
   analytics?: ToletListingStats;
   /** Real page views for a community post (keyed by slug); undefined when unknown. */
   postViews?: number;
@@ -158,6 +166,70 @@ function listingRow(listing: ToletListing, analytics?: ToletListingStats): Dashb
   };
 }
 
+function serviceListingRow(listing: ServiceListing): DashboardRow {
+  const status = listing.status ?? 'draft';
+  const category = customerServiceCategoryForListing(listing.category, listing.tags);
+  const categoryLabels: Record<string, string> = {
+    vehicle: 'গাড়ি ভাড়া',
+    gari: 'গাড়ি',
+    auto: 'অটো',
+    cng: 'CNG',
+    electrician: 'ইলেকট্রিশিয়ান',
+    plumber: 'প্লাম্বার',
+    ac_repair: 'AC মেরামত',
+    fridge_repair: 'ফ্রিজ মেরামত',
+    home_moving: 'বাসা পাল্টানো',
+    coaching: 'কোচিং',
+    wifi: 'WiFi',
+  };
+  const categoryLabel = category === 'coaching'
+    ? COACHING_CATEGORIES.find((item) => item.id === listing.coachingCategory)?.labelBn
+    : category === 'wifi'
+      ? 'ইন্টারনেট সেবা'
+      : undefined;
+  const editHref = category === 'coaching' || category === 'wifi'
+    ? `/dashboard/${category}/${listing.id}/edit`
+    : `/dashboard/service-listings/${listing.id}/edit`;
+  const viewHref = status !== 'approved'
+    ? editHref
+    : listing.category === 'vehicle'
+      ? `/gari-auto-cng/${listing.slug}`
+      : category === 'coaching' || category === 'wifi'
+        ? `/${category}/${listing.slug}`
+        : `/service-listings/${listing.category}/${listing.slug}`;
+  return {
+    source: 'service_listing',
+    id: listing.id,
+    title: listing.titleBn,
+    image: listing.imageUrl || listing.logoUrl,
+    typeLabel: category ? categoryLabels[category] : categoryLabels[listing.category] ?? 'সেবা তালিকা',
+    categoryLabel,
+    date: listing.updatedAt || listing.createdAt,
+    statusLabel: SERVICE_LISTING_STATUS_META[status].labelBn,
+    statusClass: status === 'approved'
+      ? 'bg-brand-50 text-brand-800'
+      : SERVICE_LISTING_STATUS_META[status].className,
+    bucket: status === 'pending'
+      ? 'pending'
+      : status === 'approved' || status === 'rejected'
+        ? status
+        : 'other',
+    statusFilter: status === 'approved'
+      ? 'published'
+      : status === 'pending'
+        ? 'pending'
+        : status === 'rejected'
+          ? 'needs_edit'
+          : status,
+    categoryFilter: category ?? listing.category,
+    rejectionReason: listing.rejectionReason,
+    viewHref,
+    editHref,
+    canRemove: true,
+    serviceListing: listing,
+  };
+}
+
 function profileRow(profile: HomeTutorProfile | BloodDonorProfile, kind: 'tutor' | 'donor'): DashboardRow {
   const status = profile.status;
   const labels: Record<string, string> = {
@@ -203,7 +275,7 @@ export function communityDraftRow(
   date: string,
   image?: string
 ): DashboardRow {
-  const labels: Record<PostKind, string> = { news: 'সংবাদ', job: 'চাকরি', buy_sell: 'কেনাবেচা' };
+  const labels: Record<PostKind, string> = { job: 'চাকরি', buy_sell: 'কেনাবেচা' };
   return {
     source: 'draft',
     id: `draft-${kind}`,
@@ -216,8 +288,8 @@ export function communityDraftRow(
     statusClass: 'bg-mist-100 text-ink-700',
     bucket: 'other',
     statusFilter: 'draft',
-    viewHref: kind === 'news' ? '/news/create' : kind === 'job' ? '/jobs/create' : '/buy-sell/create',
-    editHref: kind === 'news' ? '/news/create' : kind === 'job' ? '/jobs/create' : '/buy-sell/create',
+    viewHref: kind === 'job' ? '/jobs/create' : '/buy-sell/create',
+    editHref: kind === 'job' ? '/jobs/create' : '/buy-sell/create',
     canRemove: true,
     draftKind: kind,
   };
@@ -231,14 +303,16 @@ export function mergeRows(
   donor?: BloodDonorProfile | null,
   drafts: DashboardRow[] = [],
   listingStats: Record<string, ToletListingStats> = {},
-  postViewsBySlug: Record<string, number> = {}
+  postViewsBySlug: Record<string, number> = {},
+  serviceListings: ServiceListing[] = []
 ): DashboardRow[] {
   return [
-    ...posts.filter((post) => post.kind !== 'news').map((post) => postRow(post, postViewsBySlug[post.slug])),
+    ...posts.map((post) => postRow(post, postViewsBySlug[post.slug])),
     ...listings.map((listing) => listingRow(listing, listingStats[listing.id])),
+    ...serviceListings.map(serviceListingRow),
     ...(tutor ? [profileRow(tutor, 'tutor')] : []),
     ...(donor ? [profileRow(donor, 'donor')] : []),
-    ...drafts.filter((row) => row.draftKind !== 'news'),
+    ...drafts,
   ].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );

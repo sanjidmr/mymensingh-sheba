@@ -2,9 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { runAdminAction, type ActionResult } from '@/lib/admin/actions';
+import { isValidBDPhone } from '@/lib/phone';
 import { VEHICLE_KINDS, type ServiceCategory, type ServiceListingInput, type VehicleKind } from '@/lib/catalog-types';
 
-const CATEGORIES: ServiceCategory[] = ['vehicle', 'wifi', 'coaching'];
+const CATEGORIES: ServiceCategory[] = ['vehicle', 'wifi', 'coaching', 'electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving'];
+const PUBLIC_CONTACT_CATEGORIES: ServiceCategory[] = ['electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving'];
+const IMAGE_SERVICE_CATEGORIES: ServiceCategory[] = ['electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving'];
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -45,8 +48,9 @@ function validate(category: ServiceCategory, input: ServiceListingInput): string
   if (input.modelYear != null && (!Number.isInteger(input.modelYear) || input.modelYear < 1900 || input.modelYear > new Date().getFullYear() + 1)) return 'গাড়ির মডেল বছর সঠিক নয়।';
   if (input.category === 'vehicle' && input.seatCount == null) return 'যানবাহনের আসন সংখ্যা দিতে হবে।';
   if (input.category === 'vehicle' &&
-      (input.tags.filter((tag) => VEHICLE_KINDS.includes(tag as VehicleKind)).length !== 1 ||
-       !input.tags.includes('গাড়ি'))) return 'এখানে শুধু গাড়ির তালিকা যোগ বা সম্পাদনা করা যাবে।';
+      input.tags.filter((tag) => VEHICLE_KINDS.includes(tag as VehicleKind)).length !== 1) {
+    return 'একটি যানবাহনের ধরন বেছে নিন।';
+  }
   if (input.category === 'vehicle' && input.ratePerKm != null && (!Number.isFinite(input.ratePerKm) || input.ratePerKm <= 0 || input.ratePerKm > 1_000_000 || Math.round(input.ratePerKm * 100) !== input.ratePerKm * 100)) return 'প্রতি কিলোমিটারের ভাড়া ০-এর বেশি, সর্বোচ্চ ১০,০০,০০০ এবং সর্বোচ্চ ২ দশমিক ঘর পর্যন্ত হতে হবে।';
   if (input.category === 'vehicle' && input.minimumFare != null && (!isOptionalAmount(input.minimumFare) || input.ratePerKm == null)) return 'সর্বনিম্ন ভাড়া পূর্ণসংখ্যা হতে হবে এবং প্রতি-কিলোমিটার ভাড়া সেট থাকতে হবে।';
   if (input.category === 'vehicle' && input.additionalFee != null && (!Number.isFinite(input.additionalFee) || input.additionalFee < 0 || input.additionalFee > 100_000_000 || Math.round(input.additionalFee * 100) !== input.additionalFee * 100)) return 'অতিরিক্ত চার্জ ০ থেকে ১০ কোটি এবং সর্বোচ্চ ২ দশমিক ঘর পর্যন্ত হতে হবে।';
@@ -54,7 +58,23 @@ function validate(category: ServiceCategory, input: ServiceListingInput): string
   if (input.category === 'vehicle' && (input.additionalFeeNoteBn?.length ?? 0) > 160) return 'অতিরিক্ত চার্জের কারণ সর্বোচ্চ ১৬০ অক্ষরের মধ্যে লিখুন।';
   if (input.category === 'vehicle' && [...(input.availableFacilities ?? []), ...(input.unavailableFacilities ?? [])].some((item) => !item.trim() || item.length > 100)) return 'সুবিধার প্রতিটি তথ্য ১ থেকে ১০০ অক্ষরের মধ্যে লিখুন।';
   if (input.category === 'vehicle' && ((input.availableFacilities?.length ?? 0) > 30 || (input.unavailableFacilities?.length ?? 0) > 30)) return 'প্রতিটি সুবিধার তালিকায় সর্বোচ্চ ৩০টি তথ্য দিন।';
-  if (input.contactPhonePrivate && !/^[+0-9][0-9\s().-]{5,22}$/.test(input.contactPhonePrivate.trim())) return 'যোগাযোগ নম্বরের ফরম্যাট সঠিক নয়।';
+  if (input.contactPhonePrivate && !isValidBDPhone(input.contactPhonePrivate)) return 'যোগাযোগ নম্বরের ফরম্যাট সঠিক নয়।';
+  if (category === 'vehicle') {
+    const rawPhone = input.contactPhonePublic || input.contactPhonePrivate || '';
+    if (!isValidBDPhone(rawPhone)) return 'যানবাহনের জন্য সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন।';
+    if (!input.areaIds.length) return 'অন্তত একটি সার্ভিস এলাকা বেছে নিন।';
+    if (!input.addressBn?.trim()) return 'যানবাহনের নির্দিষ্ট অবস্থান লিখুন।';
+    if (!input.operatorBn?.trim()) return 'যোগাযোগ ব্যক্তির নাম লিখুন।';
+    if (!input.availableTimeBn?.trim()) return 'যানবাহন কখন পাওয়া যাবে তা লিখুন।';
+    if (!input.imageUrl?.trim() && !(input.photos?.length)) return 'যানবাহনের অন্তত একটি ছবি যোগ করুন।';
+    if (!input.descriptionBn?.trim()) return 'যানবাহনের বিস্তারিত লিখুন।';
+  }
+  if (PUBLIC_CONTACT_CATEGORIES.includes(category) &&
+      !isValidBDPhone(input.contactPhonePublic)) return 'সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন।';
+  if (IMAGE_SERVICE_CATEGORIES.includes(category) && !input.areaIds.length) return 'অন্তত একটি সেবা এলাকা বেছে নিন।';
+  if (IMAGE_SERVICE_CATEGORIES.includes(category) && (!input.imageUrl?.trim() || !input.tags.length)) return 'সেবা/স্থানান্তরের ছবি ও সেবার তালিকা যোগ করুন।';
+  if (IMAGE_SERVICE_CATEGORIES.includes(category) && category !== 'home_moving' && !input.subtitleBn?.trim()) return 'সেবা শিরোনাম লিখুন।';
+  if (category === 'home_moving' && !input.destinationBn?.trim()) return 'বাসা পাল্টানোর কভারেজ এলাকা লিখুন।';
   const urls = [input.imageUrl, input.logoUrl, ...(input.photos ?? [])].filter(Boolean) as string[];
   if (urls.some((url) => url.length > 2000 || !(url.startsWith('/') || /^https:\/\//i.test(url)))) return 'ছবির লিংক অবশ্যই সাইটের path অথবা HTTPS URL হতে হবে।';
   if ((input.photos?.length ?? 0) > 10) return 'সর্বোচ্চ ১০টি গ্যালারি ছবি যোগ করা যাবে।';
@@ -63,15 +83,21 @@ function validate(category: ServiceCategory, input: ServiceListingInput): string
 
 function revalidateCategory(category: ServiceCategory, slug?: string) {
   const publicPaths: Partial<Record<ServiceCategory, string>> = {
-    vehicle: '/gari-auto-cng',
+    vehicle: '/service-listings/gari',
     wifi: '/wifi',
     coaching: '/coaching',
+    electrician: '/service-listings/electrician',
+    plumber: '/service-listings/plumber',
+    ac_repair: '/service-listings/ac_repair',
+    fridge_repair: '/service-listings/fridge_repair',
+    home_moving: '/service-listings/home_moving',
   };
   const publicPath = publicPaths[category];
   if (!publicPath) return;
   revalidatePath(`/admin/directories/${category}`);
   revalidatePath('/admin/vehicle-requests');
   revalidatePath(publicPath);
+  if (category === 'vehicle') revalidatePath('/gari-auto-cng');
   if (slug) revalidatePath(`${publicPath}/${slug}`);
 }
 
@@ -100,16 +126,19 @@ function databaseInput(input: ServiceListingInput) {
     travel_days: [],
     stops_bn: [],
     journey_duration_bn: null,
-    operator_bn: null,
-    address_bn: input.category === 'coaching' || input.category === 'wifi' ? input.addressBn?.trim() || null : null,
+    operator_bn: input.operatorBn?.trim() || null,
+    address_bn: input.category === 'coaching' || input.category === 'wifi' || input.category === 'vehicle' || PUBLIC_CONTACT_CATEGORIES.includes(input.category)
+      ? input.addressBn?.trim() || null
+      : null,
     seat_count: input.seatCount ?? null,
-    photos: input.category === 'vehicle' ? input.photos ?? [] : [],
+    photos: input.category === 'vehicle' || IMAGE_SERVICE_CATEGORIES.includes(input.category) ? input.photos ?? [] : [],
     model_name_bn: input.modelNameBn?.trim() || null,
     model_year: input.modelYear ?? null,
     has_ac: input.hasAc ?? null,
     driver_included: input.driverIncluded ?? null,
     driver_name_bn: input.category === 'vehicle' ? input.driverNameBn?.trim() || null : null,
     available_time_bn: input.availableTimeBn?.trim() || null,
+    experience_years: input.experienceYears ?? null,
     price_note_bn: input.priceNoteBn?.trim() || null,
     rate_per_km: input.category === 'vehicle' ? input.ratePerKm ?? null : null,
     minimum_fare: input.category === 'vehicle' ? input.minimumFare ?? null : null,
@@ -118,6 +147,7 @@ function databaseInput(input: ServiceListingInput) {
     available_facilities: input.category === 'vehicle' ? input.availableFacilities ?? [] : [],
     unavailable_facilities: input.category === 'vehicle' ? input.unavailableFacilities ?? [] : [],
     contact_phone_private: input.contactPhonePrivate?.trim() || null,
+    contact_phone_public: input.contactPhonePublic?.trim() || null,
     is_active: input.isActive,
     is_featured: input.isFeatured,
   };
@@ -141,9 +171,6 @@ export async function saveServiceListing(
         .maybeSingle();
       if (lookupError) return { ok: false, error: `তালিকা যাচাই ব্যর্থ হয়েছে: ${lookupError.message}` };
       if (!existing || existing.category !== category) return { ok: false, error: 'এই ক্যাটাগরির তালিকাটি পাওয়া যায়নি।' };
-      if (category === 'vehicle' && !existing.tags.includes('গাড়ি')) {
-        return { ok: false, error: 'শুধু গাড়ির তালিকা সম্পাদনা করা যাবে।' };
-      }
     }
     const { data: duplicate, error: duplicateError } = await client
       .from('service_listings')
@@ -206,9 +233,6 @@ export async function setAdminServiceListingActive(id: string, active: boolean):
       .maybeSingle();
     if (lookupError) return { ok: false, error: `তালিকা যাচাই ব্যর্থ হয়েছে: ${lookupError.message}` };
     if (!existing) return { ok: false, error: 'তালিকাটি পাওয়া যায়নি।' };
-    if (existing.category === 'vehicle' && !existing.tags.includes('গাড়ি')) {
-      return { ok: false, error: 'শুধু গাড়ির প্রকাশনা পরিচালনা করা যাবে।' };
-    }
     const { data, error } = await client
       .from('service_listings')
       .update({ is_active: active })
@@ -240,9 +264,6 @@ export async function moderateAdminServiceListing(
       .maybeSingle();
     if (lookupError) return { ok: false, error: `তালিকা যাচাই ব্যর্থ হয়েছে: ${lookupError.message}` };
     if (!existing) return { ok: false, error: 'তালিকাটি পাওয়া যায়নি।' };
-    if (existing.category === 'vehicle' && !existing.tags.includes('গাড়ি')) {
-      return { ok: false, error: 'শুধু গাড়ির তালিকা মডারেশন করা যাবে।' };
-    }
     if (!existing.owner_id) return { ok: false, error: 'অ্যাডমিন-তৈরি তালিকার জন্য মডারেশন অবস্থা প্রযোজ্য নয়।' };
     const { data, error } = await client
       .from('service_listings')

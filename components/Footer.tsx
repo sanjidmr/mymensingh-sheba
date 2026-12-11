@@ -36,8 +36,7 @@ export default function Footer({ highlightFacebook = false }: { highlightFaceboo
     /^\/profile\/tolet\/[^/]+\/edit\/?$/.test(pathname) ||
     /^\/profile\/(home-tutor|blood-donor)\/(setup|edit)\/?$/.test(pathname) ||
     /^\/profile\/posts\/[^/]+\/[^/]+\/edit\/?$/.test(pathname) ||
-    /^\/(buy-sell|jobs|news)\/create\/?$/.test(pathname) ||
-    /^\/news\/editor\/(?:create|[^/]+\/edit)\/?$/.test(pathname);
+    /^\/(buy-sell|jobs)\/create\/?$/.test(pathname);
 
   useEffect(() => {
     if (isPostingForm) return;
@@ -76,7 +75,9 @@ export default function Footer({ highlightFacebook = false }: { highlightFaceboo
   };
 
   const footerContent = overrides?.footer_content ?? DEFAULT_FOOTER_CONTENT;
-  const companyLinks = footerContent.companyLinks;
+  const companyLinks = footerContent.companyLinks.filter(
+    (link) => link.href !== '/how-it-works' && link.href !== '/#how-it-works',
+  );
 
   if (isPostingForm) return null;
 

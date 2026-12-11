@@ -1900,7 +1900,7 @@ FOR EACH ROW EXECUTE FUNCTION public.notif_contact_message();
 
 -- ====================================================================
 -- MARKETPLACE + LOCAL DIRECTORY MIGRATION
--- Covers: Coaching, WiFi, News, Jobs, Buy-Sell, Bus, Vehicle rental,
+-- Covers: Coaching, WiFi, Jobs, Buy-Sell, Bus, Vehicle rental,
 --         and the local Emergency directory (doctor/police/ambulance/fire).
 --
 -- Design notes
@@ -1910,10 +1910,10 @@ FOR EACH ROW EXECUTE FUNCTION public.notif_contact_message();
 --    category-specific attributes, which live in a JSONB `details` bag with a
 --    CHECK that the keys the UI actually reads are present for that category.
 --    One table keeps admin CRUD, search, and moderation to a single code path.
---  * `community_posts` is the single user-authored table behind News, Jobs and
+--  * `community_posts` is the single user-authored table behind Jobs and
 --    Buy-Sell. It is author-scoped (RLS: authors read/edit only their own rows)
 --    and ships in `pending` status so the existing admin moderation pattern can
---    approve it. A news post can be `featured` for the editorial lead slot.
+--    approve it.
 --  * `emergency_contacts` is admin-curated and intentionally has NO public
 --    write path. Phone numbers are only ever values an admin entered from a
 --    verified source; there is no seed data in this file, because inventing a
@@ -1927,7 +1927,7 @@ FOR EACH ROW EXECUTE FUNCTION public.notif_contact_message();
 CREATE TABLE IF NOT EXISTS public.service_listings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     category TEXT NOT NULL
-        CHECK (category IN ('coaching', 'wifi', 'bus', 'vehicle')),
+        CHECK (category IN ('coaching', 'wifi', 'bus', 'vehicle', 'electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving')),
     -- URL-safe identifier used by /<category>/<slug> detail pages.
     slug TEXT NOT NULL,
     title_bn TEXT NOT NULL,
@@ -1989,6 +1989,8 @@ CREATE TABLE IF NOT EXISTS public.service_listings (
 ALTER TABLE public.service_listings ADD COLUMN IF NOT EXISTS seat_count INTEGER;
 ALTER TABLE public.service_listings ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE;
 ALTER TABLE public.service_listings ADD COLUMN IF NOT EXISTS admission_fee INTEGER;
+ALTER TABLE public.service_listings ADD COLUMN IF NOT EXISTS experience_years INTEGER
+    CHECK (experience_years IS NULL OR experience_years BETWEEN 0 AND 80);
 
 CREATE INDEX IF NOT EXISTS idx_service_listings_category_active
     ON public.service_listings (category, is_active);
@@ -1996,22 +1998,22 @@ CREATE INDEX IF NOT EXISTS idx_service_listings_slug
     ON public.service_listings (category, slug);
 
 -- --------------------------------------------------------------------
--- 2. COMMUNITY POSTS (user-authored: news / jobs / buy-sell)
+-- 2. COMMUNITY POSTS (user-authored: jobs / buy-sell)
 -- --------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.community_posts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    kind TEXT NOT NULL CHECK (kind IN ('news', 'job', 'buy_sell')),
+    kind TEXT NOT NULL CHECK (kind IN ('job', 'buy_sell')),
     slug TEXT NOT NULL UNIQUE,
     author_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title_bn TEXT NOT NULL,
     summary_bn TEXT,
-    -- Buy-sell uses this for the item name/price; news for the body excerpt.
+    -- Buy-sell uses this for the item details; jobs may include extra details.
     body_bn TEXT,
     cover_image_url TEXT,
     category TEXT,
-    -- Optional location context (news local tag, job location, item area).
+    -- Optional location context (job location or item area).
     area_id TEXT,
-    -- Taxonomy chips (news category, buy-sell item type, job category).
+    -- Taxonomy chips (buy-sell item type or job category).
     tags TEXT[] NOT NULL DEFAULT '{}',
     -- Numeric fields the range filters compare against.
     --  * job      -> salary_min / salary_max
@@ -2032,8 +2034,7 @@ CREATE TABLE IF NOT EXISTS public.community_posts (
     -- Marketplace contact. `author_phone` / `whatsapp_number` are deliberately
     -- NOT part of the public column list used by the service layer: they are
     -- read back only through the public-contact RPCs, which return them only
-    -- for approved jobs and available marketplace items. News-author numbers
-    -- remain private while buyers and job applicants can contact posters.
+    -- for approved jobs and available marketplace items.
     author_name TEXT,
     author_phone TEXT,
     whatsapp_number TEXT,
@@ -2144,13 +2145,14 @@ USING (public.is_admin())
 WITH CHECK (public.is_admin());
 
 -- --- community_posts ---
--- Public reads only approved posts (the news desk, jobs board, marketplace).
+-- Public reads only approved jobs and available marketplace items.
 DROP POLICY IF EXISTS "Approved community posts are public" ON public.community_posts;
 CREATE POLICY "Approved community posts are public"
 ON public.community_posts FOR SELECT
 TO anon, authenticated
 USING (
     status = 'approved'
+    AND kind IN ('job', 'buy_sell')
     AND (kind <> 'buy_sell' OR marketplace_status = 'available')
     AND (
         kind <> 'job'
@@ -2299,24 +2301,14 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-    post_kind TEXT;
     submitted_content TEXT;
     profile_name TEXT;
 BEGIN
-    post_kind := to_jsonb(NEW) ->> 'kind';
-    IF post_kind = 'news' THEN
-        submitted_content := COALESCE(
-            NULLIF(BTRIM(to_jsonb(NEW) ->> 'body_bn'), ''),
-            NULLIF(BTRIM(to_jsonb(NEW) ->> 'summary_bn'), ''),
-            NULLIF(BTRIM(to_jsonb(NEW) ->> 'content'), '')
-        );
-    ELSE
-        submitted_content := COALESCE(
-            NULLIF(BTRIM(to_jsonb(NEW) ->> 'summary_bn'), ''),
-            NULLIF(BTRIM(to_jsonb(NEW) ->> 'body_bn'), ''),
-            NULLIF(BTRIM(to_jsonb(NEW) ->> 'content'), '')
-        );
-    END IF;
+    submitted_content := COALESCE(
+        NULLIF(BTRIM(to_jsonb(NEW) ->> 'summary_bn'), ''),
+        NULLIF(BTRIM(to_jsonb(NEW) ->> 'body_bn'), ''),
+        NULLIF(BTRIM(to_jsonb(NEW) ->> 'content'), '')
+    );
 
     IF submitted_content IS NOT NULL AND to_jsonb(NEW) ? 'content' THEN
         NEW := jsonb_populate_record(NEW, jsonb_build_object('content', submitted_content));
@@ -2349,7 +2341,7 @@ FOR EACH ROW EXECUTE FUNCTION public.community_posts_sync_legacy_content();
 -- simply be left out of the public query — it has to be unreadable at the
 -- database level and handed over only through a function that checks what the
 -- row actually is. It returns contact details for approved jobs and available
--- buy_sell posts only, so news-author numbers never reach the public client.
+-- buy_sell posts only, so only marketplace contacts reach the public client.
 CREATE OR REPLACE FUNCTION public.fetch_market_contact(p_slug TEXT)
 RETURNS TABLE (
     post_id UUID,

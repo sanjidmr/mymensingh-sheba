@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Droplet, Phone, ShieldCheck } from 'lucide-react';
 import RoutePlaceholderShell from '@/components/RoutePlaceholderShell';
 
@@ -30,7 +29,7 @@ export default function EmergencyCallPage() {
   return (
     <RoutePlaceholderShell
       title="জরুরি প্রয়োজনে সরাসরি কল"
-      subtitle="জরুরি অবস্থায় নিচের নম্বরে সরাসরি কল করুন। অন্য কোনো সেবার অনুরোধ পাঠাতে আগে লগইন করতে হবে।"
+      subtitle="জরুরি অবস্থায় নিচের নম্বরে সরাসরি কল করুন।"
       categoryBadge="জরুরি সেবা"
       breadcrumbs={[{ label: 'জরুরি কল' }]}
     >
@@ -49,7 +48,7 @@ export default function EmergencyCallPage() {
             </>
           );
 
-          return item.tel ? (
+          return (
             <a
               key={item.name}
               href={item.tel}
@@ -57,30 +56,10 @@ export default function EmergencyCallPage() {
             >
               {inner}
             </a>
-          ) : (
-            <Link
-              key={item.name}
-              href="/how-it-works"
-              className="group flex h-full flex-col rounded-xl border border-brand-100/90 bg-white p-5 transition-colors hover:border-brand-700"
-            >
-              {inner}
-            </Link>
           );
         })}
       </div>
 
-      <div className="mt-8 rounded-2xl bg-brand-700 p-6 text-center sm:p-8">
-        <h2 className="text-lg font-extrabold text-white sm:text-xl">সেবা নিতে চান?</h2>
-        <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-brand-50">
-          ফর্ম পূরণ করে অনুরোধ পাঠান — অ্যাডমিন যাচাই করে সঠিক সেবাদাতার সাথে সংযুক্ত করে দেবে।
-        </p>
-        <Link
-          href="/how-it-works"
-          className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-brand-900 transition-colors hover:bg-brand-50 sm:w-auto"
-        >
-          কিভাবে সেবা নেবো/দেবো দেখুন
-        </Link>
-      </div>
     </RoutePlaceholderShell>
   );
 }

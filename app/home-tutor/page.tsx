@@ -281,9 +281,8 @@ function HomeTutorContent() {
       <div className="mt-8 flex items-center gap-2 rounded-xl border border-mist-200 bg-mist-50 p-4 text-xs leading-relaxed text-ink-500">
         <Lock className="h-4 w-4 shrink-0 text-ink-400" />
         <span>
-          সুরক্ষা নীতি: গৃহশিক্ষকের ব্যক্তিগত মোবাইল নম্বর উন্মুক্ত রাখা হয় না। অভিভাবকের প্রাথমিক
-          রিকোয়েস্ট যাচাই সাপেক্ষে অ্যাডমিন টিম যোগাযোগ সমন্বয় করে। রিভিউ কেবল সম্পন্ন টিউশনের পর
-          দেওয়া যায়।
+          সুরক্ষা নীতি: গৃহশিক্ষকের ব্যক্তিগত মোবাইল নম্বর উন্মুক্ত রাখা হয় না। লগইন করে প্রোফাইলের
+          Call অথবা WhatsApp বাটন থেকে সরাসরি যোগাযোগ করুন।
         </span>
       </div>
     </RoutePlaceholderShell>

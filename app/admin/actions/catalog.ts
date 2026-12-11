@@ -31,9 +31,6 @@ export async function setServiceListingActive(
       .maybeSingle();
     if (lookupError) return { ok: false, error: `তালিকা যাচাই ব্যর্থ হয়েছে: ${lookupError.message}` };
     if (!listing) return { ok: false, error: 'তালিকাটি পাওয়া যায়নি।' };
-    if (listing.category === 'vehicle' && !listing.tags.includes('গাড়ি')) {
-      return { ok: false, error: 'শুধু গাড়ির প্রকাশনা পরিচালনা করা যাবে।' };
-    }
     const { error } = await client
       .from('service_listings')
       .update({ is_active: isActive })
@@ -61,9 +58,6 @@ export async function setServiceListingFeatured(
       .maybeSingle();
     if (lookupError) return { ok: false, error: `তালিকা যাচাই ব্যর্থ হয়েছে: ${lookupError.message}` };
     if (!listing) return { ok: false, error: 'তালিকাটি পাওয়া যায়নি।' };
-    if (listing.category === 'vehicle' && !listing.tags.includes('গাড়ি')) {
-      return { ok: false, error: 'শুধু গাড়ির তালিকা ফিচার করা যাবে।' };
-    }
     const { error } = await client
       .from('service_listings')
       .update({ is_featured: isFeatured })
@@ -88,16 +82,8 @@ export async function deleteServiceListing(listingId: string): Promise<ActionRes
       .maybeSingle();
     if (lookupError) return { ok: false, error: lookupError.message };
     if (!listing) return { ok: false, error: 'তালিকাটি পাওয়া যায়নি।' };
-    if (listing.category === 'vehicle' && !listing.tags.includes('গাড়ি')) {
-      return { ok: false, error: 'শুধু গাড়ির তালিকা পরিচালনা করা যাবে।' };
-    }
     if (listing.category === 'vehicle') {
-      const { count, error: requestError } = await client
-        .from('vehicle_requests')
-        .select('id', { count: 'exact', head: true })
-        .eq('vehicle_listing_id', listingId);
-      if (requestError) return { ok: false, error: requestError.message };
-      if ((count ?? 0) > 0) return { ok: false, error: 'এই যানবাহনের সঙ্গে রিকোয়েস্ট যুক্ত আছে। ইতিহাস সংরক্ষণে তালিকাটি মুছবেন না; অপ্রকাশিত করুন।' };
+      return { ok: false, error: 'যানবাহনের ইতিহাস অক্ষত রাখতে তালিকাটি মুছবেন না; অপ্রকাশিত করুন।' };
     }
 
     const { error } = await client.from('service_listings').delete().eq('id', listingId);

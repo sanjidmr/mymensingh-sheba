@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { PenSquare, Workflow, MessageCircle } from 'lucide-react';
+import { PenSquare, MessageCircle } from 'lucide-react';
 
 const COMMUNITY_ITEMS = [
   { label: 'পোস্ট করুন', icon: PenSquare, href: '/register' },
-  { label: 'কিভাবে সেবা নেবো/দেবো', icon: Workflow, href: '/how-it-works' },
   { label: 'যোগাযোগ করুন', icon: MessageCircle, href: '/contact' },
 ];
 

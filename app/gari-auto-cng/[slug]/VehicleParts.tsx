@@ -3,16 +3,8 @@
 /**
  * Vehicle gallery, spec grid and pricing panel for `/gari-auto-cng/[slug]`.
  *
- * The rule running through all three: print what is in the row and nothing
- * else. A vehicle hire is a purchase decision, so an empty field is not a
- * cosmetic problem — a reader who is not told the car has air-conditioning will
- * assume it does, and find out at ৳8,000 km. Where a value is genuinely unknown
- * (the admin never recorded it) the grid says "জানা নেই" rather than omitting
- * the row, because a missing row is indistinguishable from an unimportant one.
- *
- * The one place that rule is bent is `has_ac` / `driver_included`, which are
- * nullable booleans rather than strings precisely so "not recorded" can be told
- * apart from "recorded as no".
+ * Render only fields that have a submitted value; unknown optional values do
+ * not add empty or misleading rows to the details.
  */
 
 import React, { useState } from 'react';
@@ -100,14 +92,10 @@ export function VehicleGallery({ listing }: { listing: ServiceListing }) {
 // Spec grid
 // ---------------------------------------------------------------------------
 
-const UNKNOWN = 'জানা নেই';
-
 interface Spec {
   icon: React.ElementType;
   labelBn: string;
   value: string;
-  /** Dimmed — a real "nobody recorded this" rather than a real value. */
-  unknown?: boolean;
 }
 
 /** The vehicle kind from the tag list, or null for a row without one. */
@@ -139,22 +127,16 @@ export function VehicleSpecGrid({ listing }: { listing: ServiceListing }) {
     specs.push({ icon: Users, labelBn: 'সিট সংখ্যা', value: `${toBn(listing.seatCount)} জন` });
   }
 
-  // Nullable booleans. Three states, three renderings — this is the whole
-  // reason `has_ac` is not a text column.
   if (listing.hasAc === true) {
     specs.push({ icon: Wind, labelBn: 'এসি', value: 'হ্যাঁ, আছে' });
   } else if (listing.hasAc === false) {
     specs.push({ icon: Wind, labelBn: 'এসি', value: 'নেই' });
-  } else {
-    specs.push({ icon: Wind, labelBn: 'এসি', value: UNKNOWN, unknown: true });
   }
 
   if (listing.driverIncluded === true) {
     specs.push({ icon: KeyRound, labelBn: 'চালক', value: 'চালকসহ' });
   } else if (listing.driverIncluded === false) {
     specs.push({ icon: KeyRound, labelBn: 'চালক', value: 'চালক ছাড়া (সেলফ ড্রাইভ)' });
-  } else {
-    specs.push({ icon: KeyRound, labelBn: 'চালক', value: UNKNOWN, unknown: true });
   }
 
   if (listing.driverNameBn) {
@@ -219,13 +201,7 @@ function SpecCell({ spec }: { spec: Spec }) {
         <Icon className="h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden="true" />
         <span className="truncate">{spec.labelBn}</span>
       </dt>
-      <dd
-        className={`mt-1 text-[13px] font-bold leading-snug ${
-          spec.unknown ? 'text-ink-400' : 'text-ink-900'
-        }`}
-      >
-        {spec.value}
-      </dd>
+      <dd className="mt-1 text-[13px] font-bold leading-snug text-ink-900">{spec.value}</dd>
     </div>
   );
 }
@@ -241,7 +217,7 @@ function SpecCell({ spec }: { spec: Spec }) {
  * absurd per day, and a number without its unit is not a price. So
  * `priceNoteBn` is rendered directly under the figure, and the figure itself is
  * never printed without it — if an admin never recorded the unit, the panel says
- * the price is on request rather than showing a bare number.
+ * a missing rate is a reason to contact the provider, not to infer a price.
  */
 export function VehiclePricing({ listing }: { listing: ServiceListing }) {
   const { priceMin, priceMax, priceNoteBn } = listing;
@@ -300,15 +276,14 @@ export function VehiclePricing({ listing }: { listing: ServiceListing }) {
           </p>
           {/* Deliberately not silent. A bare number reads as a complete price. */}
           <p className="mt-1 text-[12.5px] leading-relaxed text-brand-800/85">
-            এই তালিকায় ভাড়ার একক কোনো তথ্য দেওয়া হয়নি। অনুরোধ পাঠালে জানানো হবে।
+            এই তালিকায় ভাড়ার একক উল্লেখ নেই। বিস্তারিত জানতে সরাসরি সেবাদাতার সঙ্গে যোগাযোগ করুন।
           </p>
         </>
       ) : (
         <>
           <p className="mt-1 text-lg font-black leading-tight text-brand-900">আলোচনা সাপেক্ষে</p>
           <p className="mt-1 text-[12.5px] leading-relaxed text-brand-800/85">
-            এই তালিকায় কোনো নির্দিষ্ট দাম দেওয়া হয়নি। অনুরোধে যাত্রার বিবরণ লিখে পাঠালে
-            সরাসরি জানানো হবে।
+            এই তালিকায় নির্দিষ্ট ভাড়া দেওয়া হয়নি। যাত্রার বিবরণ জানিয়ে সরাসরি সেবাদাতার সঙ্গে কথা বলুন।
           </p>
         </>
       )}

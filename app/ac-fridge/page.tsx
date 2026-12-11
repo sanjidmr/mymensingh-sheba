@@ -1,19 +1,15 @@
 import type { Metadata } from 'next';
-import ServiceRequestPage from '@/components/service-request/ServiceRequestPage';
-import { SERVICE_REQUEST_PAGES } from '@/lib/service-request-pages';
-import { getServiceRequestPageConfig } from '@/lib/service-request-pages.server';
+import { redirect } from 'next/navigation';
 import { resolveServiceMetadata } from '@/lib/service-seo';
-
-const config = SERVICE_REQUEST_PAGES['ac-fridge'];
 
 export async function generateMetadata(): Promise<Metadata> {
   return resolveServiceMetadata('ac-fridge', {
-    title: config.metaTitle,
-    description: config.metaDescription,
+    title: 'এসি ও ফ্রিজ মেরামত — ময়মনসিংহ শেবা',
+    description: 'ময়মনসিংহের এসি ও ফ্রিজ মেরামতকারীদের তালিকা দেখুন এবং সরাসরি যোগাযোগ করুন।',
     canonical: '/ac-fridge',
   });
 }
 
-export default async function AcFridgeRequestPage() {
-  return <ServiceRequestPage config={await getServiceRequestPageConfig('ac-fridge')} />;
+export default function AcFridgePage() {
+  redirect('/service-listings/ac-fridge');
 }

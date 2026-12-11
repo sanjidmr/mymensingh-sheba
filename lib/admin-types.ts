@@ -1,4 +1,4 @@
-export type AdminUserRole = 'customer' | 'admin' | 'news_editor';
+export type AdminUserRole = 'customer' | 'admin';
 
 export interface AdminUserRow {
   id: string;
@@ -36,7 +36,6 @@ export interface AdminDashboardStats {
   pendingVerifications: number;
   publishedDonors: number;
   activeStaff: number;
-  openRequests: number;
   bloodPending: number;
   openReports: number;
   unreadAdminNotifs: number;
@@ -44,10 +43,4 @@ export interface AdminDashboardStats {
 
 export interface PlatformSettings {
   serviceAvailability: Record<string, boolean>;
-  notificationSettings: {
-    notifyOnRequestSubmitted: boolean;
-    notifyOnStatusChange: boolean;
-    notifyAdminOnNewRequest: boolean;
-    notifyCustomerOnStatusChange: boolean;
-  };
 }

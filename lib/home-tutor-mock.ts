@@ -13,28 +13,8 @@ import {
   TUTOR_STATUS_META,
 } from './home-tutor-types';
 import type { HomeTutorProfile, TutorReview, TutorProfileStatus } from '@/lib/supabase/types';
-import type { ServiceRequestStatus } from '@/lib/supabase/types';
 
 const NOW = '2026-09-22T00:00:00Z';
-
-export interface MockTutorRequest {
-  id: string;
-  customerId: string;
-  serviceSlug: 'home-tutor';
-  status: ServiceRequestStatus;
-  areaId: string;
-  addressLine: string;
-  contactName: string;
-  contactPhone: string;
-  preferredTime: string;
-  details: string;
-  serviceType: string;
-  profileId: string;
-  profileTitle: string;
-  adminNotes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
 // ---------------------------------------------------------------------------
 // Seeds: only REAL approved tutors can be published. private_phone starts as
@@ -228,65 +208,9 @@ const SEED_REVIEWS: TutorReview[] = [
   },
 ];
 
-const SEED_TUTOR_REQUESTS: MockTutorRequest[] = [
-  {
-    id: 'req-hm-done-1',
-    customerId: 'demo-user',
-    serviceSlug: 'home-tutor',
-    status: 'completed',
-    areaId: 'charpara',
-    addressLine: 'চরপাড়া, কলেজ রোড, বাসা ১২',
-    contactName: 'নাজমা আক্তার',
-    contactPhone: '01712-345678',
-    preferredTime: 'বিকেল (৩টা – ৬টা)',
-    details: 'শ্রেণি: একাদশ - দ্বাদশ শ্রেণি (HSC)\nবিষয়: উচ্চতর গণিত\nমাধ্যম: বাসায় + অনলাইন\nমাসিক বাজেট: ৫,০০০৳\nঅতিরিক্ত নোট: কন্যাশিক্ষার্থী, মহিলা শিক্ষিকা হলে ভালো',
-    serviceType: 'math',
-    profileId: 'tut-001',
-    profileTitle: 'তানজিম আহমেদ',
-    adminNotes: 'ক্লাস সম্পন্ন, পরীক্ষার ফলাফল উন্নত হয়েছে।',
-    createdAt: '2026-08-20T08:00:00Z',
-    updatedAt: '2026-09-10T16:00:00Z',
-  },
-  {
-    id: 'req-hm-done-2',
-    customerId: 'demo-user',
-    serviceSlug: 'home-tutor',
-    status: 'completed',
-    areaId: 'akua',
-    addressLine: 'আকুয়া, দুই নম্বর রোড, বাসা 43',
-    contactName: 'সোহেল রানা',
-    contactPhone: '01812-345678',
-    preferredTime: 'সন্ধ্যা (৭টা – ৯টা)',
-    details: 'শ্রেণি: ৯ম - ১০ম শ্রেণি (SSC)\nবিষয়: উচ্চতর গণিত\nমাধ্যম: বাসায়\nমাসিক বাজেট: ৪,৫০০৳',
-    serviceType: 'math',
-    profileId: 'tut-001',
-    profileTitle: 'তানজিম আহমেদ',
-    createdAt: '2026-08-22T11:00:00Z',
-    updatedAt: '2026-09-14T12:00:00Z',
-  },
-  {
-    id: 'req-tut-open-1',
-    customerId: 'demo-user',
-    serviceSlug: 'home-tutor',
-    status: 'new',
-    areaId: 'ganginarpar',
-    addressLine: 'গাংনাইপাড়া, মন্দির রোড, বাসা 7',
-    contactName: 'ফারিয়া ইসলাম',
-    contactPhone: '01623-456789',
-    preferredTime: 'সকাল (৯টা – ১২টা)',
-    details: 'শ্রেণি: ৬ষ্ঠ - ৮ম শ্রেণি\nবিষয়: ইংরেজি\nমাধ্যম: বাসায়\nমাসিক বাজেট: ৩,০০০৳\nঅতিরিক্ত নোট: মহিলা শিক্ষিকার জন্য অগ্রাধিকার',
-    serviceType: 'english',
-    profileId: 'tut-002',
-    profileTitle: 'নুসরাত জাহান মিম',
-    createdAt: '2026-09-20T09:00:00Z',
-    updatedAt: '2026-09-20T09:00:00Z',
-  },
-];
-
 let tutorStore: HomeTutorProfile[] = [...SEED_TUTORS];
 let reviewStore: TutorReview[] = [...SEED_REVIEWS];
 let reportStore: { id: string; tutorId: string; reporterName: string; reason: string; details?: string; status: 'open' | 'resolved' | 'dismissed'; createdAt: string }[] = [];
-let requestStore: MockTutorRequest[] = [...SEED_TUTOR_REQUESTS];
 
 export function mockFetchPublishedTutors(): HomeTutorProfile[] {
   return tutorStore
@@ -365,32 +289,6 @@ export function mockAdminUpdateTutorProfile(
   next.updatedAt = new Date().toISOString();
   tutorStore[idx] = next;
   return next;
-}
-
-export function mockAdminFetchTutorRequests(): MockTutorRequest[] {
-  return [...requestStore].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-
-export function mockAdminUpdateTutorRequest(
-  id: string,
-  patch: { status?: ServiceRequestStatus; adminNotes?: string }
-): MockTutorRequest | undefined {
-  const idx = requestStore.findIndex((r) => r.id === id);
-  if (idx === -1) return undefined;
-  requestStore[idx] = {
-    ...requestStore[idx],
-    ...(patch.status ? { status: patch.status } : {}),
-    ...(patch.adminNotes !== undefined ? { adminNotes: patch.adminNotes } : {}),
-    updatedAt: new Date().toISOString(),
-  };
-  return requestStore[idx];
-}
-
-export function mockFetchTutorModuleStats() {
-  const publishing = tutorStore.filter((t) => t.status === 'approved').length;
-  const pending = tutorStore.filter((t) => t.status === 'pending_approval').length;
-  const openReqs = requestStore.filter((r) => ['new', 'reviewing', 'contacted', 'submitted'].includes(r.status)).length;
-  return { publishing, pending, openReqs };
 }
 
 // Re-export small helpers so admin/pages can render Bangla labels.

@@ -106,6 +106,7 @@ function isTransientFetchFailure(error: unknown): boolean {
     (responseCode !== undefined &&
       (responseCode === 408 || responseCode === 429 || responseCode >= 500)) ||
     name === 'AbortError' ||
+    /aborterror|operation was aborted|signal is aborted/i.test(message) ||
     /fetch(?: failed| error)|network|timeout|timed out|enotfound|econn|internal server error|bad gateway|service unavailable|gateway timeout|temporarily unavailable/i.test(message);
 }
 

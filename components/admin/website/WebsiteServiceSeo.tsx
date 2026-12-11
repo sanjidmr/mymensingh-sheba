@@ -19,7 +19,6 @@ const SERVICE_OPTIONS = [
   { slug: 'blood-donor', label: 'রক্তদাতা' },
   { slug: 'coaching', label: 'কোচিং' },
   { slug: 'jobs', label: 'চাকরি' },
-  { slug: 'news', label: 'খবর' },
   { slug: 'wifi', label: 'WiFi' },
 ];
 

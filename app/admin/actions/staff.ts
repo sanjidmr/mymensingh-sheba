@@ -63,7 +63,6 @@ function toDatabaseInput(input: StaffProfileInput, isCreate = false): Record<str
 
 function revalidateStaffPaths(id?: string) {
   revalidatePath('/admin/services');
-  revalidatePath('/admin/requests');
   revalidatePath('/admin');
   revalidatePath('/electrician');
   revalidatePath('/plumber');
@@ -177,24 +176,4 @@ export async function removeStaffProfile(id: string): Promise<ActionResult> {
     revalidateStaffPaths(id);
     return { ok: true, message: 'কর্মী প্রোফাইল মুছে ফেলা হয়েছে।' };
   });
-}
-
-export async function getAssignableStaffOptions(serviceSlug: string): Promise<
-  | { ok: true; rows: Array<{ id: string; name_bn: string; title_bn: string; areas: string[]; availability: string }> }
-  | { ok: false; error: string }
-> {
-  const context = await requireAdminAction();
-  if (!context.ok) return context;
-  if (!STAFF_SERVICE_KEYS.includes(serviceSlug as StaffServiceKey)) {
-    return { ok: true, rows: [] };
-  }
-  const { data, error } = await context.client
-    .from('staff_profiles')
-    .select('id, name_bn, title_bn, areas, availability')
-    .eq('service_slug', serviceSlug)
-    .eq('is_active', true)
-    .neq('availability', 'busy')
-    .order('name_bn', { ascending: true });
-  if (error) return { ok: false, error: `উপযুক্ত কর্মী তালিকা লোড ব্যর্থ হয়েছে: ${error.message}` };
-  return { ok: true, rows: data ?? [] };
 }

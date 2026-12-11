@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The community-post card family: news, jobs, buy-sell.
+ * The community-post card family: jobs and buy-sell.
  *
  * These three are the user-submitted half of the site, so the card design has to
  * carry two extra ideas the curated cards do not: the post is by a named person,
@@ -9,7 +9,7 @@
  * own pending and rejected posts). Both are stated explicitly rather than
  * implied, so nobody mistakes a queued post for a live one.
  *
- * Layouts follow the brief: news is editorial and wide, jobs are a compact
+ * Layouts follow the brief: jobs are compact
  * list, buy-sell is a tight 2-up phone / 5-up desktop grid.
  */
 import React, { useState } from 'react';
@@ -60,74 +60,6 @@ function AreaLine({ areaId }: { areaId?: string }) {
       <MapPin className="h-3 w-3 shrink-0 text-brand-500" aria-hidden="true" />
       <span className="truncate">{name}</span>
     </span>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// News — editorial, horizontal on desktop
-// ---------------------------------------------------------------------------
-
-export function NewsCard({ post }: { post: CommunityPost }) {
-  return (
-    <Link href={`/news/${post.slug}`} className={`${CARD_BASE} flex-row`}>
-      <div className="relative aspect-[4/3] w-[38%] shrink-0 overflow-hidden bg-mist-100 sm:aspect-[16/10] sm:w-[42%]">
-        <ListingMedia src={post.coverImageUrl} alt={post.titleBn} label={post.titleBn} />
-
-
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col p-2.5 sm:p-4">
-        <div className="flex items-center gap-2">
-          {post.category && (
-            <span className="truncate text-xs font-extrabold tracking-wide text-brand-700">
-              {categoryLabel(post.category)}
-            </span>
-          )}
-          <span className="truncate text-xs text-ink-600">
-            {post.authorName || 'সদস্য'}
-          </span>
-        </div>
-
-        <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug text-ink-900 sm:text-base">
-          {post.titleBn}
-        </h3>
-
-        {post.summaryBn && (
-          <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-600 sm:line-clamp-3 sm:text-sm">
-            {post.summaryBn}
-          </p>
-        )}
-
-        <span className="mt-auto flex items-center gap-1 pt-2 text-xs font-bold text-brand-700 sm:text-sm">
-          <span className="truncate">বিস্তারিত পড়ুন</span>
-        </span>
-      </div>
-    </Link>
-  );
-}
-
-/** One item in the news "latest" list — no image, denser than the lead card. */
-export function NewsListRow({ post }: { post: CommunityPost }) {
-  return (
-    <Link
-      href={`/news/${post.slug}`}
-      className="group flex min-w-0 items-start gap-2.5 border-b border-brand-100 py-2.5 last:border-b-0"
-    >
-      <div className="min-w-0 flex-1">
-        {post.category && (
-          <span className="text-xs font-extrabold tracking-wide text-brand-700">
-            {categoryLabel(post.category)}
-          </span>
-        )}
-        <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug text-ink-900 group-hover:text-brand-800 sm:text-base">
-          {post.titleBn}
-        </h3>
-        <p className="mt-1 truncate text-xs text-ink-600">
-          {post.authorName || 'সদস্য'}
-        </p>
-      </div>
-      <StatusBadge status={post.status} />
-    </Link>
   );
 }
 
@@ -211,7 +143,7 @@ export function MyPostRow({
           {post.titleBn}
         </h3>
         <p className="mt-1 text-xs text-ink-600">
-          {post.kind === 'job' ? 'চাকরির পোস্ট' : post.kind === 'news' ? 'সংবাদ' : 'বিক্রয়ের পোস্ট'}
+          {post.kind === 'job' ? 'চাকরির পোস্ট' : 'বিক্রয়ের পোস্ট'}
         </p>
       </div>
     </Link>

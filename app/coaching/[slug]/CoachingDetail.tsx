@@ -102,7 +102,7 @@ export default function CoachingDetail({ slug }: { slug: string }) {
       listing={listing}
       facts={facts}
       body={<CoachingDetailSections listingId={listing.id} />}
-      action={<ContactBlock phone={contactPhone} hideRequestFallback analyticsCategory="coaching" contentId={listing.slug} />}
+      action={<ContactBlock phone={contactPhone} hideRequestFallback listingId={listing.id} />}
       reviews={
         <DirectoryReviews
           category="coaching"

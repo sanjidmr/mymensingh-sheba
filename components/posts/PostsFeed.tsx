@@ -3,48 +3,35 @@
 /**
  * `/posts` — the community feed.
  *
- * Every approved `community_posts` row, newest first, in one stream. The three
- * kinds the table actually holds (news / job / buy-sell) are pulled through the
- * SAME public reads the /news, /jobs and /buy-sell pages already use, so this
- * page can never surface a row those pages would not, and the author contact
- * columns stay behind the same gate.
+ * The feed combines only approved jobs, marketplace items, coaching listings,
+ * and WiFi listings. Its category tabs and facets never include other services.
  *
- * Filtering happens in memory over that single list — six chips, one
- * predicate. The chips are deliberately NOT a new taxonomy:
- *
- *   সব পোস্ট        → everything
- *   চাকরি            → kind = 'job'
- *   কেনাবেচা         → kind = 'buy_sell'
- *   খবর             → kind = 'news'
- *   সেবা             → category = 'service'  (a NEWS_CATEGORIES desk the create
- *                                             form already offers)
- *   অন্যান্য         → category = 'others' / 'other' (the news "অন্যান্য" desk
- *                                             and the marketplace "অন্যান্য")
- *
- * Every chip maps onto a column value the database can already contain — no
- * bucket is invented, and an empty chip says so honestly instead of showing
- * placeholder posts.
- *
- * The shell (header, chips, skeleton) renders on the server; the feed arrives
- * after hydration. Relative timestamps wait for the client clock so the first
- * server and client render stays identical.
+ * Relative timestamps wait for the client clock so the first server and client
+ * render stays identical.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Plus } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { ListingMedia } from '@/components/catalog/CatalogCards';
-import { fetchApprovedPosts } from '@/lib/catalog-service';
+import DirectorySearchBar from '@/components/directory/DirectorySearchBar';
+import { fetchApprovedPosts, fetchServiceListings } from '@/lib/catalog-service';
+import { areaFilterGroupMulti, applyFilters, type FilterGroup, type FilterState } from '@/lib/directory-filters';
 import { POST_ROUTE } from '@/lib/dashboard';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
+  areaNames,
   bnDate,
   bnRelativeTime,
   bnTaka,
   bnTakaRange,
+  COACHING_CATEGORIES,
+  tagLabels,
   tagLabel,
   toBn,
   type CommunityPost,
   type PostKind,
+  type ServiceListing,
 } from '@/lib/catalog-types';
 import { getAreaById } from '@/lib/locations';
 import { useClientNow } from '@/hooks/use-client-now';
@@ -53,84 +40,128 @@ import { useClientNow } from '@/hooks/use-client-now';
 // Category filter
 // ---------------------------------------------------------------------------
 
-type FeedChip = 'all' | 'job' | 'buy_sell' | 'news' | 'service' | 'other';
+type FeedCategory = PostKind | 'coaching' | 'wifi';
+type FeedChip = FeedCategory;
 
 const CHIPS: { id: FeedChip; label: string }[] = [
-  { id: 'all', label: 'সব পোস্ট' },
-  { id: 'news', label: 'খবর ও ঘোষণা' },
-  { id: 'job', label: 'চাকরি' },
   { id: 'buy_sell', label: 'কেনাবেচা' },
-  { id: 'service', label: 'সেবা' },
-  { id: 'other', label: 'অন্যান্য' },
+  { id: 'job', label: 'চাকরি' },
+  { id: 'coaching', label: 'কোচিং' },
+  { id: 'wifi', label: 'WiFi সার্ভিস' },
 ];
 
-/** Chip → post predicate. See the file header for why each one is shaped this way. */
-function matchesChip(post: CommunityPost, chip: FeedChip): boolean {
-  switch (chip) {
-    case 'all':
-      return true;
-    case 'job':
-      return post.kind === 'job';
-    case 'buy_sell':
-      return post.kind === 'buy_sell';
-    case 'news':
-      return post.kind === 'news';
-    case 'service':
-      return post.category === 'service';
-    case 'other':
-      return post.category === 'others' || post.category === 'other';
-  }
-}
-
-/** Kind → the short label this page prints on a card and inside a chip. */
-const KIND_LABEL: Record<PostKind, string> = {
-  news: 'খবর',
+const CATEGORY_LABEL: Record<FeedCategory, string> = {
   job: 'চাকরি',
   buy_sell: 'কেনাবেচা',
+  coaching: 'কোচিং',
+  wifi: 'WiFi সার্ভিস',
 };
 
-const KIND_BADGE: Record<PostKind, string> = {
-  news: 'bg-brand-50 text-brand-800 ring-1 ring-brand-100',
+const CATEGORY_BADGE: Record<FeedCategory, string> = {
   job: 'bg-accent-100 text-brand-900 ring-1 ring-accent-200',
   buy_sell: 'bg-bronze-50 text-bronze-700 ring-1 ring-bronze-200',
+  coaching: 'bg-brand-50 text-brand-800 ring-1 ring-brand-100',
+  wifi: 'bg-mist-100 text-ink-700 ring-1 ring-mist-200',
 };
+
+interface FeedItem {
+  id: string;
+  category: FeedCategory;
+  href: string;
+  title: string;
+  image?: string;
+  excerpt?: string;
+  createdAt: string;
+  publishedAt?: string;
+  author?: string;
+  organization?: string;
+  areaIds: string[];
+  priceLine?: string;
+  deadline?: string;
+  facetId?: string;
+  facetLabel?: string;
+  tags: string[];
+}
+
+function communityFeedItem(post: CommunityPost): FeedItem {
+  return {
+    id: post.id,
+    category: post.kind,
+    href: `${POST_ROUTE[post.kind]}/${post.slug}`,
+    title: post.titleBn,
+    image: post.coverImageUrl,
+    excerpt: post.summaryBn || post.bodyBn,
+    createdAt: post.createdAt,
+    publishedAt: post.publishedAt,
+    author: post.authorName?.trim() || 'সদস্য',
+    organization: post.organizationBn,
+    areaIds: post.areaId ? [post.areaId] : [],
+    priceLine: post.kind === 'buy_sell'
+      ? bnTaka(post.price)
+      : bnTakaRange(post.salaryMin, post.salaryMax),
+    deadline: post.kind === 'job' && post.deadline ? bnDate(post.deadline) : undefined,
+    facetId: post.category,
+    facetLabel: post.category ? tagLabel(post.category) : undefined,
+    tags: post.tags.filter((tag) => tag && tag !== post.category).slice(0, 4),
+  };
+}
+
+function serviceFeedItem(listing: ServiceListing, category: 'coaching' | 'wifi'): FeedItem {
+  const coachingCategory = COACHING_CATEGORIES.find((item) => item.id === listing.coachingCategory);
+  const priceLine = category === 'coaching'
+    ? bnTakaRange(listing.monthlyFeeMin, listing.monthlyFeeMax)
+    : bnTakaRange(listing.priceMin, listing.priceMax);
+  return {
+    id: listing.id,
+    category,
+    href: `/${category}/${listing.slug}`,
+    title: listing.titleBn,
+    image: listing.imageUrl || listing.logoUrl,
+    excerpt: listing.summaryBn || listing.descriptionBn,
+    createdAt: listing.createdAt,
+    areaIds: listing.areaIds,
+    priceLine: priceLine
+      ? `${priceLine}${category === 'coaching' ? ' /মাস' : ''}`
+      : category === 'wifi' && listing.speedMbps
+        ? `${toBn(listing.speedMbps)} Mbps`
+        : undefined,
+    facetId: category === 'coaching'
+      ? listing.coachingCategory
+      : listing.speedMbps != null
+        ? String(listing.speedMbps)
+        : listing.tags[0],
+    facetLabel: category === 'coaching'
+      ? coachingCategory?.labelBn
+      : listing.speedMbps != null
+        ? `${toBn(listing.speedMbps)} Mbps`
+        : listing.tags[0] ? tagLabel(listing.tags[0]) : undefined,
+    tags: tagLabels(listing.tags).slice(0, 4),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // One feed card
 // ---------------------------------------------------------------------------
 
-function FeedCard({ post, now }: { post: CommunityPost; now?: number }) {
-  const href = `${POST_ROUTE[post.kind]}/${post.slug}`;
-  const excerpt = post.summaryBn || post.bodyBn;
-  const author = post.authorName?.trim() || 'সদস্য';
-  const category = post.category ? tagLabel(post.category) : undefined;
-  const area = post.areaId ? getAreaById(post.areaId)?.nameBn : undefined;
-  const time = bnRelativeTime(post.publishedAt || post.createdAt, now);
-
-  const priceLine =
-    post.kind === 'buy_sell'
-      ? bnTaka(post.price)
-      : post.kind === 'job'
-        ? bnTakaRange(post.salaryMin, post.salaryMax)
-        : undefined;
-  const deadline = post.kind === 'job' && post.deadline ? bnDate(post.deadline) : undefined;
-
-  // The category chip already carries one of these ids; showing it twice would
-  // just be noise under the headline.
-  const tags = post.tags.filter((tag) => tag && tag !== post.category).slice(0, 4);
+function FeedCard({ item, now }: { item: FeedItem; now?: number }) {
+  const area = item.areaIds
+    .map((areaId) => getAreaById(areaId)?.nameBn)
+    .filter(Boolean)
+    .join(' · ');
+  const time = bnRelativeTime(item.publishedAt || item.createdAt, now);
 
   return (
     <article className="group overflow-hidden rounded-xl border border-brand-100 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-bronze-300 hover:shadow-md hover:shadow-brand-900/[0.07] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600">
-      <Link href={href} className="block">
-        {post.coverImageUrl && (
+      <Link href={item.href} className="block">
+        {item.image && (
           // 16:9 on a phone; capped on wide screens, where a full-width 16:9
           // would otherwise stretch the photo to ~400px and turn every card
           // into a billboard. `object-cover` crops instead of distorting.
           <div className="relative aspect-[16/9] max-h-[240px] w-full overflow-hidden bg-mist-100">
             <ListingMedia
-              src={post.coverImageUrl}
-              alt={post.titleBn}
-              label={post.titleBn}
+              src={item.image}
+              alt={item.title}
+              label={item.title}
               imgClassName="transition-transform duration-500 group-hover:scale-[1.02]"
             />
 
@@ -139,24 +170,24 @@ function FeedCard({ post, now }: { post: CommunityPost; now?: number }) {
 
         <div className="p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={`rounded-md px-1.5 py-[3px] text-[10px] font-extrabold ${KIND_BADGE[post.kind]}`}>
-              {KIND_LABEL[post.kind]}
+            <span className={`rounded-md px-1.5 py-[3px] text-[10px] font-extrabold ${CATEGORY_BADGE[item.category]}`}>
+              {CATEGORY_LABEL[item.category]}
             </span>
-            {category && (
+            {item.facetLabel && (
               <span className="rounded-md bg-mist-100 px-1.5 py-[3px] text-[10px] font-semibold text-ink-600">
-                {category}
+                {item.facetLabel}
               </span>
             )}
             {time && <span className="ml-auto text-[11px] text-ink-400">{time}</span>}
           </div>
 
           <h2 className="mt-2 line-clamp-2 text-[15px] font-bold leading-snug text-ink-900 transition-colors group-hover:text-brand-800 sm:text-[17px]">
-            {post.titleBn}
+            {item.title}
           </h2>
 
-          {excerpt && (
+          {item.excerpt && (
             <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-ink-500 sm:text-[13.5px]">
-              {excerpt}
+              {item.excerpt}
             </p>
           )}
 
@@ -164,17 +195,17 @@ function FeedCard({ post, now }: { post: CommunityPost; now?: number }) {
               much / by when. Nothing is invented — an absent salary or area is
               simply not rendered. */}
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] text-ink-500">
-            <span className="inline-flex min-w-0 items-center gap-1.5">
+            {item.author && <span className="inline-flex min-w-0 items-center gap-1.5">
               <span
                 aria-hidden="true"
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-700"
               >
-                {author.slice(0, 1)}
+                {item.author.slice(0, 1)}
               </span>
-              <span className="truncate font-semibold text-ink-700">{author}</span>
-            </span>
-            {post.organizationBn && (
-              <span className="min-w-0 truncate text-ink-500">• {post.organizationBn}</span>
+              <span className="truncate font-semibold text-ink-700">{item.author}</span>
+            </span>}
+            {item.organization && (
+              <span className="min-w-0 truncate text-ink-500">• {item.organization}</span>
             )}
             {area && (
               <span className="inline-flex items-center gap-1">
@@ -182,15 +213,15 @@ function FeedCard({ post, now }: { post: CommunityPost; now?: number }) {
                 <span className="truncate">{area}</span>
               </span>
             )}
-            {priceLine && (
-              <span className="font-bold text-brand-700">{priceLine}</span>
+            {item.priceLine && (
+              <span className="font-bold text-brand-700">{item.priceLine}</span>
             )}
-            {deadline && <span className="text-ink-500">শেষ তারিখ {deadline}</span>}
+            {item.deadline && <span className="text-ink-500">শেষ তারিখ {item.deadline}</span>}
           </div>
 
-          {tags.length > 0 && (
+          {item.tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {tags.map((tag) => (
+              {item.tags.map((tag) => (
                 <span
                   key={tag}
                   className="rounded-full bg-mist-100 px-2 py-0.5 text-[10.5px] font-medium text-ink-600"
@@ -231,33 +262,42 @@ function CardSkeleton() {
 
 export default function PostsFeed() {
   const now = useClientNow();
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [items, setItems] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [active, setActive] = useState<FeedChip>('all');
+  const [active, setActive] = useState<FeedChip | null>(null);
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<FilterState>({});
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
       try {
-        const [news, jobs, market] = await Promise.all([
-          fetchApprovedPosts('news'),
+        if (!isSupabaseConfigured) throw new Error('পোস্ট সেবা এখন চালু নেই।');
+        const [jobs, market, coaching, wifi] = await Promise.all([
           fetchApprovedPosts('job'),
           fetchApprovedPosts('buy_sell'),
+          fetchServiceListings('coaching', true),
+          fetchServiceListings('wifi', true),
         ]);
         if (cancelled) return;
-        const merged = [...news, ...jobs, ...market].sort(
+        const merged = [
+          ...jobs.map(communityFeedItem),
+          ...market.map(communityFeedItem),
+          ...coaching.map((listing) => serviceFeedItem(listing, 'coaching')),
+          ...wifi.map((listing) => serviceFeedItem(listing, 'wifi')),
+        ].sort(
           (a, b) =>
             new Date(b.publishedAt || b.createdAt).getTime() -
             new Date(a.publishedAt || a.createdAt).getTime()
         );
-        setPosts(merged);
+        setItems(merged);
         setLoadError('');
       } catch (cause) {
         if (!cancelled) {
-          setPosts([]);
-          setLoadError(cause instanceof Error ? cause.message : 'কমিউনিটি পোস্ট লোড করা যায়নি।');
+          setItems([]);
+          setLoadError(cause instanceof Error ? cause.message : 'পোস্ট লোড করা যায়নি।');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -270,27 +310,54 @@ export default function PostsFeed() {
     };
   }, []);
 
-  const counts = useMemo(() => {
-    const tally: Record<FeedChip, number> = {
-      all: 0,
-      job: 0,
-      buy_sell: 0,
-      news: 0,
-      service: 0,
-      other: 0,
-    };
-    for (const post of posts) {
-      for (const chip of CHIPS) {
-        if (matchesChip(post, chip.id)) tally[chip.id] += 1;
-      }
-    }
-    return tally;
-  }, [posts]);
+  const counts = useMemo(() => ({
+    job: items.filter((item) => item.category === 'job').length,
+    buy_sell: items.filter((item) => item.category === 'buy_sell').length,
+    coaching: items.filter((item) => item.category === 'coaching').length,
+    wifi: items.filter((item) => item.category === 'wifi').length,
+  }), [items]);
 
-  const visible = useMemo(
-    () => posts.filter((post) => matchesChip(post, active)),
-    [posts, active]
+  const scopedItems = useMemo(
+    () => active === null ? items : items.filter((item) => item.category === active),
+    [active, items]
   );
+  const filterGroups = useMemo<FilterGroup[]>(() => {
+    const facetOptions = new Map<string, string>();
+    for (const item of scopedItems) {
+      if (item.facetId && item.facetLabel) facetOptions.set(item.facetId, item.facetLabel);
+    }
+    const facets = [...facetOptions].map(([id, labelBn]) => ({ id, labelBn }));
+    const areaIds = [...new Set(scopedItems.flatMap((item) => item.areaIds))];
+    return [
+      ...(facets.length > 1
+        ? [{ id: 'facet', labelBn: 'বিভাগ / ধরন', type: 'single' as const, options: facets }]
+        : []),
+      ...(areaIds.length > 0 ? [areaFilterGroupMulti(areaIds)] : []),
+    ];
+  }, [scopedItems]);
+  const visible = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    const searched = scopedItems.filter((item) => {
+      if (!needle) return true;
+      return [
+        item.title,
+        item.excerpt,
+        item.author,
+        item.organization,
+        item.facetLabel,
+        areaNames(item.areaIds),
+        ...item.tags,
+      ].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle);
+    });
+    return applyFilters(
+      searched,
+      filterGroups,
+      filters,
+      (item) => ({ areaIds: item.areaIds, values: { facet: item.facetId } }),
+      (_item, record, selectedAreas) =>
+        selectedAreas.some((area) => record.areaIds?.includes(area))
+    );
+  }, [filterGroups, filters, query, scopedItems]);
 
   return (
     <>
@@ -304,11 +371,10 @@ export default function PostsFeed() {
                 কমিউনিটি
               </p>
               <h1 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-ink-900 sm:text-[28px]">
-                স্থানীয় খবর ও ঘোষণা
+                সাম্প্রতিক পোস্ট
               </h1>
               <p className="mt-1.5 text-[13px] leading-relaxed text-ink-500 sm:text-sm">
-                খবর, চাকরি, কেনাবেচা ও সেবার পোস্ট এক জায়গায় দেখুন। ক্যাটাগরি বেছে নিয়ে
-                সহজে ফিল্টার করুন।
+                কেনাবেচা, চাকরি, কোচিং ও WiFi সার্ভিসের সাম্প্রতিক পোস্ট দেখুন।
               </p>
             </div>
             <Link
@@ -322,9 +388,7 @@ export default function PostsFeed() {
         </div>
       </header>
 
-      {/* Category filter — parked under the sticky Navbar (h-16 / 4.5rem), the
-          same offset the dashboard tab strip already uses. It wraps rather than
-          scrolls sideways so all six chips stay visible on a 360px phone. */}
+      {/* Category filter stays wrapped on small screens to avoid horizontal scrolling. */}
       <div className="sticky top-16 z-30 border-b border-brand-100/80 bg-white/95 backdrop-blur-md sm:top-[4.5rem]">
         <div className="mx-auto w-full max-w-3xl px-4 py-3 sm:px-6">
           <div className="flex flex-wrap gap-2" role="group" aria-label="পোস্ট ক্যাটাগরি">
@@ -334,7 +398,10 @@ export default function PostsFeed() {
                 <button
                   key={chip.id}
                   type="button"
-                  onClick={() => setActive(chip.id)}
+                  onClick={() => {
+                    setActive(chip.id);
+                    setFilters({});
+                  }}
                   aria-pressed={isActive}
                   className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
                     isActive
@@ -360,6 +427,19 @@ export default function PostsFeed() {
       </div>
 
       <main className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+        <div className="mb-4">
+          <DirectorySearchBar
+            value={query}
+            onChange={setQuery}
+            placeholder="পোস্টের নাম, বিবরণ বা এলাকা দিয়ে খুঁজুন"
+            filterGroups={filterGroups}
+            filterState={filters}
+            onFilterStateChange={setFilters}
+            resultCount={visible.length}
+            resultNoun="টি পোস্ট"
+            tone="narrow"
+          />
+        </div>
         {loading ? (
           <div className="flex flex-col gap-3">
             <CardSkeleton />
@@ -373,7 +453,9 @@ export default function PostsFeed() {
         ) : visible.length === 0 ? (
           <div className="rounded-xl border border-dashed border-brand-200 bg-white px-4 py-10 text-center">
             <p className="text-sm font-bold text-ink-900">
-              {active === 'all'
+              {query || Object.values(filters).some(Boolean)
+                ? 'এই অনুসন্ধান বা বাছাইয়ে কোনো পোস্ট পাওয়া যায়নি।'
+                : active === null
                 ? 'এখনো কোনো পোস্ট প্রকাশিত হয়নি।'
                 : 'এই ক্যাটাগরিতে এখনো কোনো পোস্ট নেই।'}
             </p>
@@ -394,8 +476,8 @@ export default function PostsFeed() {
               {toBn(visible.length)}টি পোস্ট
             </p>
             <div className="flex flex-col gap-3">
-              {visible.map((post) => (
-                <FeedCard key={post.id} post={post} now={now} />
+              {visible.map((item) => (
+                <FeedCard key={`${item.category}:${item.id}`} item={item} now={now} />
               ))}
             </div>
           </>

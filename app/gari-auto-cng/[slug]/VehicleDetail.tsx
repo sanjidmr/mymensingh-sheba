@@ -1,43 +1,19 @@
 'use client';
 
-/**
- * গাড়ী, অটো ও CNG — vehicle detail page (`/gari-auto-cng/[slug]`).
- *
- * Order on the page, and why it is this order:
- *   photo → what it is → the specs → the price → the request.
- *
- * A vehicle listing is a picture and eleven numbers. The photo has to be big and
- * has to be first, because a renter rejects on sight before reading a single
- * word — a black sedan with a cracked windscreen needs no further reading. Then
- * the name, then the specs as one dense grid (not eleven floating cards, which
- * on a phone is four screens of scrolling for data a driver reads in one
- * glance), then the price on its own panel, then the request.
- *
- * The request form is *revealed* by the "সেবা নিন" button rather than opened in
- * a modal. It has eleven fields, four of them optional and one of them a
- * five-row textarea; putting that in an overlay on a 360px phone means a
- * keyboard over half the form and a dialog the reader cannot scroll past. On
- * desktop it is simply always there in the sidebar. Opening in place and
- * scrolling to it keeps the vehicle in view while the request fills in, which is
- * what the reader is actually checking against.
- */
-
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import DirectoryShell from '@/components/directory/DirectoryShell';
 import { TileCard } from '@/components/catalog/CatalogCards';
 import { DetailSkeleton, CatalogDetailMissing } from '@/components/catalog/CatalogDetailView';
-import SubmissionSuccess from '@/components/service-request/SubmissionSuccess';
-import type { ServiceRequestSuccessData } from '@/components/service-request/SubmissionSuccess';
+import ProviderContactActions from '@/components/contact/ProviderContactActions';
 import {
   VehicleGallery,
   VehiclePricing,
   VehicleSpecGrid,
   vehicleKindOf,
 } from './VehicleParts';
-import VehicleServiceRequest from './VehicleServiceRequest';
-import { fetchServiceListingForContact, fetchServiceListings } from '@/lib/catalog-service';
+import { fetchServiceListingBySlug, fetchServiceListings } from '@/lib/catalog-service';
 import type { ServiceListing } from '@/lib/catalog-types';
 import { areaNames, bnTaka, bnTakaDecimal, CATEGORY_UI, tagLabels, toBn } from '@/lib/catalog-types';
 import { LIGHT_FOCUS } from '@/components/about/AboutSectionBits';
@@ -50,21 +26,13 @@ export default function VehicleDetail({ slug }: { slug: string }) {
   const [suggestions, setSuggestions] = useState<ServiceListing[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(true);
   const [suggestionError, setSuggestionError] = useState('');
-  const [requestSuccess, setRequestSuccess] = useState<{
-    submission: ServiceRequestSuccessData;
-    message: string;
-  } | null>(null);
-  // Mobile only. On desktop the form is in the sidebar from the first paint, so
-  // this never gates anything a wide-screen reader can see.
-  const [formOpen, setFormOpen] = useState(false);
-  const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const data = await fetchServiceListingForContact('vehicle', slug);
-        if (active) setListing(data?.tags.includes('গাড়ি') ? data : null);
+        const data = await fetchServiceListingBySlug('vehicle', slug);
+        if (active) setListing(data?.tags.some((tag) => tag === 'গাড়ি' || tag === 'অটো' || tag === 'CNG') ? data : null);
       } catch (cause) {
         if (active) {
           setListing(null);
@@ -98,30 +66,10 @@ export default function VehicleDetail({ slug }: { slug: string }) {
     };
   }, [slug]);
 
-  function openForm() {
-    setFormOpen(true);
-    // One frame for the reveal to land before scrolling to it, so the scroll
-    // measures the form's final position rather than its collapsed one.
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
-
   if (loading) return <DetailSkeleton />;
   if (!listing) return <CatalogDetailMissing ui={ui} />;
 
   const kind = vehicleKindOf(listing);
-  if (requestSuccess) {
-    return (
-      <main className="min-h-screen bg-mist-50">
-        <SubmissionSuccess
-          serviceTitle={`${kind ?? 'গাড়ি'} ভাড়া`}
-          serviceMessage={`আপনার ${kind ?? 'গাড়ি'} ভাড়ার অনুরোধটি সংরক্ষণ করা হয়েছে। টিম যাত্রার তথ্য যাচাই করে আপনার দেওয়া মোবাইল নম্বরে যোগাযোগ করবে.${requestSuccess.message ? ` ${requestSuccess.message}` : ''}`}
-          submission={requestSuccess.submission}
-        />
-      </main>
-    );
-  }
 
   // The subtitle is the thing that distinguishes one Axio from another on the
   // page: year, seats, and whether a driver comes with it.
@@ -144,15 +92,6 @@ export default function VehicleDetail({ slug }: { slug: string }) {
         { label: ui.title, href: ui.route },
         { label: listing.titleBn },
       ]}
-      action={
-        <button
-          type="button"
-          onClick={openForm}
-          className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-[13px] font-extrabold text-white transition-colors hover:bg-brand-800 ${LIGHT_FOCUS}`}
-        >
-          সেবা নিন
-        </button>
-      }
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* ---------------------------------------------------------------
@@ -173,16 +112,16 @@ export default function VehicleDetail({ slug }: { slug: string }) {
               <p className="mt-1 text-[13.5px] font-medium text-ink-600">{subLine}</p>
             )}
             {listing.publicCode && (
-              <p className="mt-2 inline-flex rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 font-mono text-sm font-extrabold tracking-wider text-brand-800">
+              <p className="mt-2 inline-flex rounded-md border border-brand-100 bg-mist-50 px-2 py-1 font-mono text-[10px] font-semibold tracking-wide text-ink-500">
                 যানবাহন আইডি: {listing.publicCode}
               </p>
             )}
-            {listing.summaryBn && (
+            {listing.summaryBn?.trim() && listing.summaryBn.trim() !== listing.descriptionBn?.trim() && (
               <p className="mt-2.5 text-[13.5px] leading-relaxed text-ink-700">
                 {listing.summaryBn}
               </p>
             )}
-            {listing.descriptionBn && (
+            {listing.descriptionBn?.trim() && (
               <p className="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-ink-600">
                 {listing.descriptionBn}
               </p>
@@ -195,43 +134,16 @@ export default function VehicleDetail({ slug }: { slug: string }) {
         </div>
 
         {/* ---------------------------------------------------------------
-            Side column: price, then the request.
+            Side column: price, then direct provider contact.
             --------------------------------------------------------------- */}
         <div className="lg:col-span-5 xl:col-span-4">
           <div className="space-y-3 lg:sticky lg:top-4">
             <VehiclePricing listing={listing} />
 
-            {/* Mobile: the CTA that reveals the form. Desktop: the form itself,
-                which is why this button is `lg:hidden`. */}
-            {!formOpen && (
-              <button
-                type="button"
-                onClick={openForm}
-                className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[14px] font-extrabold text-white transition-colors hover:bg-brand-800 lg:hidden ${LIGHT_FOCUS}`}
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                সেবা নিন
-              </button>
-            )}
-
-            {/* Always mounted on desktop so the page is one paint tall there;
-                conditionally rendered on mobile so it does not sit as a wall
-                between the reader and the specs. */}
-            <div ref={formRef} className="scroll-mt-4">
-              <div className={formOpen ? 'block' : 'hidden lg:block'}>
-                <VehicleServiceRequest
-                  listing={listing}
-                  defaultKind={kind ?? undefined}
-                  onSuccess={(submission, message) =>
-                    setRequestSuccess({ submission, message })
-                  }
-                />
-              </div>
-            </div>
-
-            <p className="hidden text-center text-[11.5px] leading-relaxed text-ink-400 lg:block">
-              অনুরোধ পাওয়ার পর অ্যাডমিন আপনার সঙ্গে যোগাযোগ করে ভাড়া ও সময় নিশ্চিত করবেন।
-            </p>
+            <section className="rounded-2xl border border-brand-100 bg-white p-4">
+              <h2 className="mb-3 text-sm font-extrabold text-ink-900">সেবাদাতার সাথে যোগাযোগ</h2>
+              <ProviderContactActions providerType="vehicle" providerId={listing.id} />
+            </section>
           </div>
         </div>
       </div>
@@ -241,11 +153,6 @@ export default function VehicleDetail({ slug }: { slug: string }) {
         loading={suggestionsLoading}
         error={suggestionError}
       />
-
-      <MobileServiceBar onOpen={openForm} />
-
-      {/* Room for the bar and the fixed bottom navigation. */}
-      <div aria-hidden="true" className="h-[4.5rem] lg:hidden" />
 
       <div className="mt-4 lg:hidden">
         <Link
@@ -294,51 +201,32 @@ function VehicleSuggestions({
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {listings.map((item) => (
-            <TileCard
-              key={item.id}
-              href={`/gari-auto-cng/${item.slug}`}
-              title={item.titleBn}
-              subtitle={item.subtitleBn}
-              imageUrl={item.imageUrl}
-              publicCode={item.publicCode}
-              priceLabel={
-                item.ratePerKm != null
-                  ? bnTakaDecimal(item.ratePerKm)
-                  : item.priceMin != null
-                    ? bnTaka(item.priceMin)
-                    : undefined
-              }
-              priceSuffix={item.ratePerKm != null ? '/কিমি' : item.priceNoteBn}
-              areaLabel={areaNames(item.areaIds)}
-              chips={[
-                item.seatCount ? `${toBn(item.seatCount)} সিট` : undefined,
-                ...tagLabels(item.tags).slice(0, 1),
-              ]}
-              mobileMinimal
-            />
+            <div key={item.id} className="space-y-2">
+              <TileCard
+                href={`/gari-auto-cng/${item.slug}`}
+                title={item.titleBn}
+                subtitle={item.subtitleBn}
+                imageUrl={item.imageUrl}
+                publicCode={item.publicCode}
+                priceLabel={
+                  item.ratePerKm != null
+                    ? bnTakaDecimal(item.ratePerKm)
+                    : item.priceMin != null
+                      ? bnTaka(item.priceMin)
+                      : undefined
+                }
+                priceSuffix={item.ratePerKm != null ? '/কিমি' : item.priceNoteBn}
+                areaLabel={areaNames(item.areaIds)}
+                chips={[
+                  item.seatCount ? `${toBn(item.seatCount)} সিট` : undefined,
+                  ...tagLabels(item.tags).slice(0, 1),
+                ]}
+                mobileMinimal
+              />
+            </div>
           ))}
         </div>
       )}
     </section>
-  );
-}
-
-/** The floating "সেবা নিন" bar. */
-function MobileServiceBar({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div
-      className="pointer-events-none fixed inset-x-0 bottom-[3.5rem] z-40 px-3 lg:hidden"
-      style={{
-        paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))',
-      }}
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        className={`pointer-events-auto mx-auto flex min-h-12 w-full max-w-lg items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-[14px] font-extrabold text-white shadow-[0_4px_16px_rgba(7,39,31,0.14)] transition-colors hover:bg-brand-800 ${LIGHT_FOCUS}`}
-      >
-        সেবা নিন
-      </button>
-    </div>
   );
 }

@@ -1,4 +1,4 @@
-export type UserRole = 'customer' | 'admin' | 'news_editor';
+export type UserRole = 'customer' | 'admin';
 
 export type UserAccountStatus = 'active' | 'suspended' | 'blocked';
 

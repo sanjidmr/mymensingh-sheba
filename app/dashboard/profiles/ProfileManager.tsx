@@ -6,6 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   CircleAlert,
   Briefcase,
+  Car,
   Check,
   GraduationCap,
   Home,
@@ -17,6 +18,7 @@ import {
   ShoppingBag,
   ShieldCheck,
   Wifi,
+  Wrench,
   Eye,
   MessageCircle,
   PhoneCall,
@@ -35,6 +37,7 @@ import {
   areaNames,
   bnTakaRange,
   COACHING_CATEGORIES,
+  customerServiceCategoryForListing,
   SERVICE_LISTING_STATUS_META,
   tagLabels,
   toBn,
@@ -51,7 +54,10 @@ import {
 } from '@/components/account/ProfileUI';
 
 interface ProfileCard {
-  key: 'tolet' | 'tutor' | 'donor' | 'buy_sell' | 'job' | 'coaching' | 'wifi';
+  key:
+    | 'tolet' | 'tutor' | 'donor'
+    | 'vehicle_services' | 'repair_services'
+    | 'buy_sell' | 'job' | 'coaching' | 'wifi';
   href: string;
   icon: LucideIcon;
   title: string;
@@ -140,6 +146,20 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
       icon: Heart,
       title: 'রক্তদাতা',
       description: 'রক্তের গ্রুপ ও এলাকা দিয়ে রক্তদাতা তথ্য তৈরি করুন।',
+    },
+    {
+      key: 'vehicle_services',
+      href: '/dashboard/service-listings/new?group=vehicle',
+      icon: Car,
+      title: 'গাড়ি, অটো ও CNG',
+      description: 'একটি ফর্মে যানবাহনের ধরন বেছে নিয়ে পোস্ট করুন।',
+    },
+    {
+      key: 'repair_services',
+      href: '/dashboard/service-listings/new?group=service',
+      icon: Wrench,
+      title: 'মেরামত ও বাসা বদল',
+      description: 'পেশা বেছে নিয়ে নাম, নম্বর ও সেবার বিবরণ দিন।',
     },
     {
       key: 'buy_sell',
@@ -312,6 +332,8 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
               status: TUTOR_STATUS_META[homeTutorProfile.status].labelBn,
               tone: statusTone(homeTutorProfile.status),
               views: profileViews[homeTutorProfile.id],
+              callClicks: profileEngagement[homeTutorProfile.id]?.callClicks,
+              whatsappClicks: profileEngagement[homeTutorProfile.id]?.whatsappClicks,
               editHref: '/profile/home-tutor/edit',
               viewHref: homeTutorProfile.status === 'approved' ? `/home-tutor/${homeTutorProfile.id}` : undefined,
             })}
@@ -322,6 +344,9 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
               detail: `${bloodDonorProfile.bloodGroup} · ${getAreaById(bloodDonorProfile.areaId)?.nameBn ?? bloodDonorProfile.areaId}`,
               status: DONOR_STATUS_META[bloodDonorProfile.status].labelBn,
               tone: statusTone(bloodDonorProfile.status),
+              views: profileEngagement[bloodDonorProfile.id]?.views ?? profileViews[bloodDonorProfile.id],
+              callClicks: profileEngagement[bloodDonorProfile.id]?.callClicks,
+              whatsappClicks: profileEngagement[bloodDonorProfile.id]?.whatsappClicks,
               editHref: '/profile/blood-donor/edit',
               viewHref: bloodDonorProfile.status === 'approved' ? `/blood-donor/${bloodDonorProfile.id}` : undefined,
             })}
@@ -329,15 +354,21 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
               key: `service-${listing.id}`,
               title: listing.titleBn,
               image: listing.imageUrl || listing.logoUrl,
-              detail: listing.category === 'wifi' ? 'WiFi সেবা' : 'কোচিং সেবা',
+              detail: listing.subtitleBn || (listing.category === 'wifi' ? 'WiFi সেবা' : listing.category === 'coaching' ? 'কোচিং সেবা' : listing.category),
               status: SERVICE_LISTING_STATUS_META[listing.status ?? 'draft'].labelBn,
               tone: statusTone(listing.status ?? 'draft'),
               views: profileEngagement[listing.slug]?.views,
               callClicks: profileEngagement[listing.slug]?.callClicks,
               whatsappClicks: profileEngagement[listing.slug]?.whatsappClicks,
-              editHref: `/dashboard/${listing.category}/${listing.id}/edit`,
+              editHref: listing.category === 'coaching' || listing.category === 'wifi'
+                ? `/dashboard/${listing.category}/${listing.id}/edit`
+                : `/dashboard/service-listings/${listing.id}/edit`,
               viewHref: listing.status === 'approved'
-                ? listing.category === 'wifi' ? `/wifi/${listing.slug}` : `/coaching/${listing.slug}`
+                ? listing.category === 'wifi'
+                  ? `/wifi/${listing.slug}`
+                  : listing.category === 'coaching'
+                    ? `/coaching/${listing.slug}`
+                    : `/service-listings/${customerServiceCategoryForListing(listing.category, listing.tags)}/${listing.slug}`
                 : undefined,
             }))}
           </ul>
@@ -358,7 +389,7 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
             কী সেবা দিতে চান?
           </h1>
           <p className="mt-2 max-w-xl text-[12.5px] leading-relaxed text-white sm:text-sm">
-            বাসা ভাড়া, গৃহশিক্ষক বা রক্তদাতা—সহজে প্রোফাইল তৈরি করুন, আর সব পোস্ট এখান থেকেই সামলান।
+            বাসা ভাড়া, গৃহশিক্ষক, যানবাহন ও সেবার পোস্ট সহজে তৈরি করুন।
           </p>
         </div>
       </header>
@@ -388,7 +419,7 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
           <div className="flex min-w-0 items-start gap-2.5">
             <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
             <p className="text-[12px] leading-relaxed text-amber-900">
-              ওয়াইফাই ও কোচিং প্রোফাইলের অবস্থা লোড করা যায়নি। বাসা ভাড়া ও রক্তদাতা প্রোফাইল ঠিক আছে।
+              সেবা পোস্টের অবস্থা লোড করা যায়নি। বাসা ভাড়া ও রক্তদাতা প্রোফাইল ঠিক আছে।
             </p>
           </div>
           <button type="button" onClick={reload} className={cn(SECONDARY_BUTTON, 'shrink-0 border-amber-200 text-amber-900 hover:bg-amber-50')}>
@@ -408,7 +439,7 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
       ) : (
         <section aria-labelledby="profile-options-heading">
           <h2 id="profile-options-heading" className="sr-only">পোস্টের বিভাগসমূহ</h2>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+          <ul className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-3 sm:gap-4">
             {visibleEntries.map((card) => {
               const Icon = card.icon;
               const tolet = card.key === 'tolet' ? toletProfile : null;
@@ -475,7 +506,7 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
               return (
                 <li key={card.key} className="min-w-0">
                   <article className={cn(
-                  'relative isolate flex min-h-[124px] min-w-0 flex-col overflow-hidden rounded-[1.35rem] border p-3.5 shadow-[0_3px_14px_rgba(16,24,20,0.035)] transition-shadow hover:shadow-[0_8px_24px_rgba(16,24,20,0.08)] sm:min-h-[240px] sm:rounded-2xl sm:p-5',
+                  'relative isolate flex min-h-[132px] min-w-0 flex-col overflow-hidden rounded-2xl border p-4 shadow-[0_3px_14px_rgba(16,24,20,0.045)] transition-shadow hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(16,24,20,0.09)] sm:min-h-[180px] sm:p-5',
                   priorityTone
                   )}>
                   <Link
@@ -485,14 +516,14 @@ export default function ProfileManager({ embedded = false }: { embedded?: boolea
                   />
                   <div className="relative z-10 flex items-start gap-3 pointer-events-none sm:hidden">
                       <span className={cn(
-                      'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm',
+                      'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm',
                       iconTone
                       )}>
                         <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                       </span>
                     <div className="min-w-0 flex-1 pt-0.5">
-                        <h3 className="truncate text-[14px] font-extrabold tracking-tight text-ink-900">{card.title}</h3>
-                      <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-ink-500">{card.description}</p>
+                        <h3 className="truncate text-[15px] font-extrabold tracking-tight text-ink-900">{card.title}</h3>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-500">{card.description}</p>
                         {latestStatus && (
                         <span className="mt-2 inline-flex rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-ink-600 ring-1 ring-ink-900/[0.06]">{latestStatus.label}</span>
                         )}
@@ -782,9 +813,9 @@ function ApprovalExplainer() {
 
 function ProfileCardsSkeleton() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2" aria-busy="true" aria-label="সেবা প্রোফাইল লোড হচ্ছে">
+    <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-3 sm:gap-4" aria-busy="true" aria-label="সেবা প্রোফাইল লোড হচ্ছে">
       {[0, 1, 2, 3].map((index) => (
-        <div key={index} className="h-48 animate-pulse rounded-xl bg-mist-100" />
+        <div key={index} className="h-[132px] animate-pulse rounded-2xl bg-mist-100 sm:h-44" />
       ))}
     </div>
   );

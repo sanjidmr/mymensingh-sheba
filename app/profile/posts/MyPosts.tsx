@@ -79,7 +79,7 @@ export default function MyPosts() {
       try {
         const data = await fetchMyPosts();
         if (active) {
-          setPosts(data.filter((post) => post.kind !== 'news'));
+          setPosts(data);
           setLoadError('');
         }
       } catch (cause) {
@@ -238,7 +238,7 @@ export default function MyPosts() {
                               post={post}
                               href={
                                 post.status === 'approved'
-                                  ? `${ROUTE[post.kind as Exclude<PostKind, 'news'>]}/${post.slug}`
+                                  ? `${ROUTE[post.kind]}/${post.slug}`
                                   : `/profile/posts/${post.kind}/${post.id}/edit`
                               }
                             />
@@ -268,7 +268,7 @@ export default function MyPosts() {
 }
 
 /** Public route per post kind. */
-const ROUTE: Record<Exclude<PostKind, 'news'>, string> = {
+const ROUTE: Record<PostKind, string> = {
   job: '/jobs',
   buy_sell: '/buy-sell',
 };

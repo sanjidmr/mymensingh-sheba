@@ -32,7 +32,6 @@ const KIND_LABEL: Record<AdminApprovalKind, string> = {
 };
 
 const SERVICE_LABEL: Record<string, string> = {
-  news: 'খবর',
   job: 'চাকরি',
   buy_sell: 'কেনাবেচা',
   flat: 'ফ্ল্যাট',

@@ -100,7 +100,7 @@ function ProfileContent({ detail }: { detail: AdminUserDetail }) {
     <>
       <PageHeader
         title={name}
-        description="অ্যাকাউন্ট, সার্ভিস প্রোফাইল, তৈরি করা পোস্ট এবং জমা দেওয়া অনুরোধের বিস্তারিত।"
+        description="অ্যাকাউন্ট, সার্ভিস প্রোফাইল, তৈরি করা পোস্ট এবং To-Let অনুসন্ধানের বিস্তারিত।"
         breadcrumb={{ href: '/admin/users', label: 'ইউজার তালিকায় ফিরুন' }}
         actions={phone ? <a href={`tel:${phone}`} className="inline-flex min-h-11 items-center rounded-lg bg-admin-navy px-4 text-sm font-semibold text-white">কল করুন</a> : undefined}
       />
@@ -110,7 +110,7 @@ function ProfileContent({ detail }: { detail: AdminUserDetail }) {
           ['তৈরি পোস্ট', detail.communityPosts.length],
           ['বাসা ভাড়া বিজ্ঞাপন', detail.toletListings.length],
           ['সার্ভিস প্রোফাইল', [detail.toletProfile, detail.tutorProfile, detail.donorProfile].filter(Boolean).length + detail.serviceListings.length],
-          ['জমা অনুরোধ', detail.serviceRequests.length + detail.toletRequests.length + detail.vehicleRequests.length],
+          ['To-Let অনুসন্ধান', detail.toletRequests.length],
         ].map(([label, count]) => (
           <div key={label} className="rounded-admin-card border border-admin-border bg-white p-3">
             <p className="text-xs text-admin-muted">{label}</p>
@@ -233,34 +233,20 @@ function ProfileContent({ detail }: { detail: AdminUserDetail }) {
           })}
         />
 
-        {[
-          { title: 'সাধারণ সেবা অনুরোধ', icon: <FileText className="h-4 w-4" aria-hidden="true" />, items: detail.serviceRequests },
-          { title: 'বাসা ভাড়া অনুরোধ', icon: <Home className="h-4 w-4" aria-hidden="true" />, items: detail.toletRequests },
-          { title: 'যানবাহন অনুরোধ', icon: <FileText className="h-4 w-4" aria-hidden="true" />, items: detail.vehicleRequests },
-        ].map(({ title, icon, items }) => (
-          <ItemsPanel
-            key={title}
-            title={title}
-            icon={icon}
-            items={items}
-            empty="এই ধরনের কোনো অনুরোধ নেই।"
-            renderItem={(item) => {
-              const route = item.pickup_area_id
-                ? `${area(item.pickup_area_id)}${text(item.destination_area_id) ? ` → ${area(item.destination_area_id)}` : ''}`
-                : area(item.area_id);
-              const date = text(item.created_at) ? formatDateTime(text(item.created_at)) : '';
-              const travel = [text(item.travel_date), text(item.travel_time)].filter(Boolean).join(' · ');
-              return {
-                title: text(item.contact_name) || text(item.service_type) || text(item.service_slug) || 'সেবা অনুরোধ',
-                lines: [
-                  `${text(item.status)}${route !== '—' ? ` · ${route}` : ''}`,
-                  [text(item.details), text(item.message), text(item.notes), text(item.quotation), text(item.admin_notes), travel].filter(Boolean).join(' · '),
-                  date,
-                ],
-              };
-            }}
-            />
-        ))}
+        <ItemsPanel
+          title="বাসা ভাড়া অনুসন্ধান"
+          icon={<Home className="h-4 w-4" aria-hidden="true" />}
+          items={detail.toletRequests}
+          empty="এই ইউজারের কোনো To-Let অনুসন্ধান নেই।"
+          renderItem={(item) => ({
+            title: `বিজ্ঞাপন #${text(item.listing_id)}`,
+            lines: [
+              `${text(item.status)} · ${area(item.area_id)}`,
+              [text(item.preferred_time), text(item.message)].filter(Boolean).join(' · '),
+              text(item.created_at) ? formatDateTime(text(item.created_at)) : '',
+            ],
+          })}
+        />
       </div>
     </>
   );

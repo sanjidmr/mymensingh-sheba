@@ -37,7 +37,7 @@ export interface FilterGroup {
   options: FilterOption[];
   /**
    * A fixed, vocabulary-backed group whose options are the ids a record stores
-   * (a news desk's `category`, a coaching centre's `subject`).
+   * (a listing's `category`, a coaching centre's `subject`).
    *
    * Optional only so a caller can leave it off; a group with no options renders
    * as an empty section, so every real group should have at least one.

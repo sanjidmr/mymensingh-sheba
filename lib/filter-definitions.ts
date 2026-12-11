@@ -174,8 +174,7 @@ export const PLUMBING_SERVICE_TYPES = [
 // =========================================================================
 // 4b. এসি ও ফ্রিজ মেরামত FILTER DEFINITIONS
 // =========================================================================
-// The ids mirror `AC_FRIDGE.serviceTypes` in `lib/service-request-pages.ts` so a
-// requested job and a worker's declared skill use the same vocabulary.
+// The ids mirror the AC/fridge service-listing taxonomy used by staff profiles.
 export const AC_FRIDGE_SERVICE_TYPES = [
   { id: 'all', labelBn: 'সকল ধরনের কাজ' },
   { id: 'ac_servicing', labelBn: 'এসি সার্ভিসিং' },

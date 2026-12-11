@@ -118,7 +118,7 @@ export interface PrayerTime {
 export async function fetchPrayers(now: number = Date.now()): Promise<{ prayers: PrayerTime[]; date: DhakaDateParts }> {
   const parts = dhakaTodayParts(now);
   const dateStr = todayDdMmYyyy(now);
-  const url = `${ALADHAN_BASE}/${dateStr}?latitude=${MYMENSINGH_COORDS.latitude}&longitude=${MYMENSINGH_COORDS.longitude}&method=${PRAYER_METHOD}&timezonestring=${encodeURIComponent(TIMEZONE)}`;
+  const url = `${ALADHAN_BASE}/${dateStr}?latitude=${MYMENSINGH_COORDS.latitude}&longitude=${MYMENSINGH_COORDS.longitude}&method=${PRAYER_METHOD}&school=1&timezonestring=${encodeURIComponent(TIMEZONE)}`;
   const data = (await fetchJsonWithTimeout(url)) as {
     data?: { timings?: Record<string, string> };
   };

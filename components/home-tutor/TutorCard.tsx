@@ -71,10 +71,11 @@ export default function TutorCard({
   const photo = resolveTutorPhotoUrl(tutor.profilePhotoUrl);
 
   return (
-    <Link
-      href={`/home-tutor/${tutor.id}`}
-      className={`group flex min-w-0 flex-col items-stretch overflow-hidden rounded-2xl border border-brand-100 bg-white no-underline shadow-[0_2px_10px_rgba(7,39,31,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-[0_10px_24px_rgba(7,39,31,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 ${className}`}
-    >
+    <article className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border border-brand-100 bg-white shadow-[0_2px_10px_rgba(7,39,31,0.04)] ${className}`}>
+      <Link
+        href={`/home-tutor/${tutor.id}`}
+        className="group flex min-w-0 flex-1 flex-col items-stretch text-left no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-inset"
+      >
       <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-t-2xl bg-white">
         {photo ? (
           <Image
@@ -112,6 +113,7 @@ export default function TutorCard({
           মাসিক বেতন: {formatTutorFee(tutor.expectedSalary, false)}
         </p>
       </div>
-    </Link>
+      </Link>
+    </article>
   );
 }

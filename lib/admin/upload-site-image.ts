@@ -23,7 +23,7 @@ export async function uploadSiteImage(
 
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw new Error(`সেশন যাচাই করা যায়নি: ${sessionError.message}`);
-  if (!sessionData.session) throw new Error('ছবি আপলোডের জন্য অ্যাডমিন হিসেবে লগইন করুন।');
+  if (!sessionData.session) throw new Error('ছবি আপলোডের জন্য অনুমোদিত অ্যাকাউন্টে লগইন করুন।');
 
   const path = existingPath ?? siteMediaPath(folder, file);
   if (existingPath && (existingPath.length > 512 || existingPath.includes('..') || existingPath.startsWith('/'))) {

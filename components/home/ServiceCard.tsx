@@ -57,7 +57,7 @@ function ServiceCard({
               src={card.imageUrl}
               alt={card.title}
               fill
-              sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 20vw"
+              sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, (max-width: 1279px) 20vw, 256px"
               unoptimized={!isImageOptimizationSupported(card.imageUrl)}
               className="object-cover transition-transform duration-300 group-hover:scale-[1.05]"
               onError={() => setImgError(true)}

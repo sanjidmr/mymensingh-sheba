@@ -155,7 +155,7 @@ export default function AdminShell({ children, badges, adminName }: AdminShellPr
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const active = current?.href === item.href;
-                const visitedQueue = item.badgeKey === 'requests' || item.badgeKey === 'approvals';
+                const visitedQueue = item.badgeKey === 'approvals';
                 const queueIsOpen = visitedQueue &&
                   (pathname === item.href || pathname.startsWith(`${item.href}/`));
                 const count = item.badgeKey && !queueIsOpen ? badges?.[item.badgeKey] : undefined;

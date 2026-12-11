@@ -21,7 +21,6 @@ import type {
   TutorReview,
   ToletProfile,
   UserProfile,
-  ServiceRequestStatus,
 } from '@/lib/supabase/types';
 import type {
   AdminUserRow,
@@ -43,7 +42,6 @@ function mockDashboardStats(): AdminDashboardStats {
     pendingVerifications: 0,
     publishedDonors: 0,
     activeStaff: 0,
-    openRequests: 0,
     bloodPending: 0,
     openReports: 0,
     unreadAdminNotifs: 0,
@@ -60,11 +58,10 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
   if (!client) return mockDashboardStats();
 
   try {
-    const [profilesRes, donorsRes, staffRes, managedRes, bloodRes, reportsRes, notifsRes] = await Promise.all([
+    const [profilesRes, donorsRes, staffRes, bloodRes, reportsRes, notifsRes] = await Promise.all([
       client.from('profiles').select('id, role').order('created_at', { ascending: false }),
       client.from('blood_donor_profiles').select('id, status'),
       client.from('staff_profiles').select('id, is_active'),
-      client.from('service_requests').select('id, status').order('created_at', { ascending: false }),
       client.from('blood_requests').select('id, status'),
       Promise.all([
         client.from('listing_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
@@ -77,7 +74,6 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
     const profiles = profilesRes.data || [];
     const donorsArr = (donorsRes.data || []) as { id: string; status: string }[];
     const staffArr = (staffRes.data || []) as { id: string; is_active: boolean }[];
-    const reqArr = (managedRes.data || []) as { status: ServiceRequestStatus }[];
     const bloodArr = (bloodRes.data || []) as { status: string }[];
     const [listingCount, staffCount, donorCount] = reportsRes.map(r => r.count ?? 0);
 
@@ -90,12 +86,6 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
         (toletPendingCount.count ?? 0),
       publishedDonors: donorsArr.filter((d) => d.status === 'approved').length,
       activeStaff: staffArr.filter((s) => s.is_active).length,
-      openRequests: reqArr.filter(
-        (r) =>
-          r.status !== 'completed' &&
-          r.status !== 'cancelled' &&
-          r.status !== 'rejected'
-      ).length,
       bloodPending: bloodArr.filter((b) =>
         ['pending_review', 'approved'].includes(b.status)
       ).length,
@@ -144,9 +134,7 @@ export async function adminFetchUsers(): Promise<AdminUserRow[]> {
 
       rows.push(...profiles.map((profile: Record<string, unknown> & { id: string }) => {
         const base = toCamelObject(profile) as unknown as UserProfile;
-        const role = base.role === 'customer' || base.role === 'admin' || base.role === 'news_editor'
-          ? base.role
-          : 'customer';
+        const role = base.role === 'admin' ? 'admin' : 'customer';
         return {
           id: base.id,
           publicId: base.publicId,
@@ -303,7 +291,6 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
   if (!client) throw new Error('Supabase ক্লায়েন্ট তৈরি করা যায়নি; আবার চেষ্টা করুন।');
   const { data, error } = await client.from('platform_settings').select('key, value').in('key', [
     'service_availability',
-    'notification_settings',
   ]);
   if (error) throw new Error(`প্ল্যাটফর্ম সেটিংস লোড ব্যর্থ হয়েছে: ${error.message}`);
   const parse = (key: string, fallback: unknown) => {
@@ -314,23 +301,11 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
   };
   return {
     serviceAvailability: (parse('service_availability', {}) as Record<string, boolean>) || {},
-    notificationSettings: (parse('notification_settings', {
-      notifyOnRequestSubmitted: true,
-      notifyOnStatusChange: true,
-      notifyAdminOnNewRequest: true,
-      notifyCustomerOnStatusChange: true,
-    }) as PlatformSettings['notificationSettings']) || {
-      notifyOnRequestSubmitted: true,
-      notifyOnStatusChange: true,
-      notifyAdminOnNewRequest: true,
-      notifyCustomerOnStatusChange: true,
-    },
   };
 }
 
 export async function savePlatformSettings(patch: {
   serviceAvailability?: Record<string, boolean>;
-  notificationSettings?: PlatformSettings['notificationSettings'];
 }): Promise<{ success: boolean; error?: string }> {
   if (!isSupabaseConfigured) return { success: false, error: 'Supabase সংযুক্ত নেই' };
   const client = createClient();
@@ -340,12 +315,6 @@ export async function savePlatformSettings(patch: {
       const { error } = await client
         .from('platform_settings')
         .upsert({ key: 'service_availability', value: patch.serviceAvailability }, { onConflict: 'key' });
-      if (error) throw error;
-    }
-    if (patch.notificationSettings) {
-      const { error } = await client
-        .from('platform_settings')
-        .upsert({ key: 'notification_settings', value: patch.notificationSettings }, { onConflict: 'key' });
       if (error) throw error;
     }
     return { success: true };
@@ -379,12 +348,10 @@ export async function adminFetchNotifications(): Promise<NotificationItem[]> {
     const notification = toCamelObject(row) as unknown as NotificationItem;
     const id = notification.relatedId;
     const links: Record<string, string> = {
-      service_request: id ? `/admin/requests/${id}` : '/admin/requests',
       blood_request: '/admin/blood/donors',
       home_tutor_profile: id ? `/admin/verifications/${id}` : '/admin/verifications',
       tutor_profile: id ? `/admin/verifications/${id}` : '/admin/verifications',
       tutor_review: '/admin/approvals',
-      vehicle_request: '/admin/vehicle-requests',
       community_post: '/admin/posts',
       community_post_report: '/admin/reports',
       contact_message: '/admin/messages',

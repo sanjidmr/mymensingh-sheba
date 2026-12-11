@@ -10,7 +10,6 @@ export const runtime = 'nodejs';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_TYPES = new Set<string>([
-  'service_request',
   'tolet_listing',
   'tolet_listing_deleted',
   'blood_donor_reports',
@@ -23,8 +22,6 @@ const ALLOWED_TYPES = new Set<string>([
   'account_created',
   'account_deleted',
   'blood_request',
-  'vehicle_request',
-  'vehicle_booking',
   'community_post',
   'service_listing',
   'tolet_profile',

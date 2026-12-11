@@ -79,12 +79,6 @@ export default function AboutHero({
           >
             সেবা খুঁজুন
           </Link>
-          <Link
-            href="/how-it-works"
-            className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-brand-600 px-5 text-sm font-bold text-white transition-colors hover:bg-brand-900 sm:w-auto ${DARK_FOCUS}`}
-          >
-            কীভাবে কাজ করে
-          </Link>
         </div>
 
         <ul

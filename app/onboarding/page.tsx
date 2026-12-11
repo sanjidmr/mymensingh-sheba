@@ -26,10 +26,6 @@ export default function OnboardingPage() {
       router.replace('/admin');
       return;
     }
-    if (user.role === 'news_editor') {
-      router.replace('/news/editor');
-      return;
-    }
     if (isOnboardingComplete(user)) {
       router.replace('/welcome');
     }
@@ -39,7 +35,7 @@ export default function OnboardingPage() {
     return <AuthVerificationRetry />;
   }
 
-  if (isLoading || !user || user.role === 'admin' || user.role === 'news_editor' || isOnboardingComplete(user)) {
+  if (isLoading || !user || user.role === 'admin' || isOnboardingComplete(user)) {
     return <SplashScreen />;
   }
 

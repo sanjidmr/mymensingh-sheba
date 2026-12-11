@@ -72,7 +72,7 @@ export default function NotificationsPage() {
               নোটিফিকেশন ও আপডেট
             </h1>
             <p className="text-xs sm:text-sm text-ink-500 mt-0.5">
-              আপনার রিকোয়েস্ট, প্রোফাইল ও নিরাপত্তা সংক্রান্ত বার্তা
+              আপনার অনুরোধ, প্রোফাইল ও নিরাপত্তা সংক্রান্ত বার্তা
             </p>
           </div>
           {unreadCount > 0 && (

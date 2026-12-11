@@ -2,22 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bookmark,
   BookOpen,
   CalendarDays,
   Camera,
   Check,
   CheckCircle2,
   CircleAlert,
-  ClipboardList,
   Clock,
   Eye,
   FileText,
   GraduationCap,
   Heart,
   Loader2,
+  LogOut,
   MapPin,
   MessageCircle,
   Pencil,
@@ -26,6 +26,7 @@ import {
   PlusCircle,
   RefreshCw,
   ShieldCheck,
+  Settings,
   UserRound,
   Wifi,
 } from 'lucide-react';
@@ -39,6 +40,7 @@ import {
 import { fetchMyListings } from '@/lib/tolet-service';
 import {
   bnRelativeTime,
+  customerServiceCategoryForListing,
   SERVICE_LISTING_STATUS_META,
   toBn,
   type CommunityPost,
@@ -102,9 +104,11 @@ function firstError(reason: unknown, fallback: string) {
 
 export default function DashboardHome() {
   const now = useClientNow();
+  const router = useRouter();
   const {
     user,
     isLoading: authLoading,
+    logout,
     uploadAvatar,
     homeTutorProfile,
     bloodDonorProfile,
@@ -135,6 +139,8 @@ export default function DashboardHome() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarMsg, setAvatarMsg] = useState('');
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const userId = user?.id;
@@ -270,8 +276,17 @@ export default function DashboardHome() {
   };
 
   const rows = useMemo(
-    () => mergeRows(posts, listings, undefined, undefined, [], listingStats, postViews),
-    [posts, listings, listingStats, postViews]
+    () => mergeRows(
+      posts,
+      listings,
+      homeTutorProfile,
+      undefined,
+      [],
+      listingStats,
+      postViews,
+      serviceListings
+    ),
+    [posts, listings, homeTutorProfile, listingStats, postViews, serviceListings]
   );
 
   const postStats = useMemo(() => {
@@ -332,6 +347,8 @@ export default function DashboardHome() {
         tone: statusTone(homeTutorProfile.status),
         date: homeTutorProfile.updatedAt || homeTutorProfile.createdAt,
         views: profileViews[homeTutorProfile.id],
+        callClicks: profileEngagement[homeTutorProfile.id]?.callClicks,
+        whatsappClicks: profileEngagement[homeTutorProfile.id]?.whatsappClicks,
         tracked: true,
       });
     }
@@ -353,25 +370,39 @@ export default function DashboardHome() {
         statusLabel: meta.labelBn,
         tone: statusTone(bloodDonorProfile.status),
         date: bloodDonorProfile.updatedAt || bloodDonorProfile.createdAt,
-        tracked: false,
+        views: profileEngagement[bloodDonorProfile.id]?.views ?? profileViews[bloodDonorProfile.id],
+        callClicks: profileEngagement[bloodDonorProfile.id]?.callClicks,
+        whatsappClicks: profileEngagement[bloodDonorProfile.id]?.whatsappClicks,
+        tracked: true,
       });
     }
 
     for (const listing of serviceListings) {
       const meta = SERVICE_LISTING_STATUS_META[listing.status ?? 'draft'];
+      const customerCategory = customerServiceCategoryForListing(listing.category, listing.tags);
+      const isExistingDirectory = listing.category === 'coaching' || listing.category === 'wifi';
+      const categoryLabel: Record<string, string> = {
+        gari: 'গাড়ি', auto: 'অটো', cng: 'CNG', electrician: 'ইলেকট্রিশিয়ান',
+        plumber: 'প্লাম্বার', ac_repair: 'AC মেরামত', fridge_repair: 'ফ্রিজ মেরামত',
+        home_moving: 'বাসা পাল্টানো', coaching: 'কোচিং', wifi: 'WiFi',
+      };
       next.push({
         key: `service-${listing.id}`,
         icon: listing.category === 'wifi' ? Wifi : BookOpen,
-        typeLabel: listing.category === 'wifi' ? 'WiFi' : 'কোচিং',
+        typeLabel: customerCategory ? categoryLabel[customerCategory] : listing.category,
         title: listing.titleBn,
         image: listing.imageUrl || listing.logoUrl,
-        meta: listing.category === 'wifi' ? 'ইন্টারনেট সেবা' : 'কোচিং সেন্টার',
+        meta: listing.subtitleBn || categoryLabel[customerCategory ?? ''] || 'সেবা তালিকা',
         viewHref: listing.status === 'approved'
-          ? listing.category === 'wifi'
-            ? `/wifi/${listing.slug}`
-            : `/coaching/${listing.slug}`
-          : `/dashboard/${listing.category}/${listing.id}/edit`,
-        editHref: `/dashboard/${listing.category}/${listing.id}/edit`,
+          ? isExistingDirectory
+            ? listing.category === 'wifi' ? `/wifi/${listing.slug}` : `/coaching/${listing.slug}`
+            : `/service-listings/${customerCategory}/${listing.slug}`
+          : isExistingDirectory
+            ? `/dashboard/${listing.category}/${listing.id}/edit`
+            : `/dashboard/service-listings/${listing.id}/edit`,
+        editHref: isExistingDirectory
+          ? `/dashboard/${listing.category}/${listing.id}/edit`
+          : `/dashboard/service-listings/${listing.id}/edit`,
         statusLabel: meta.labelBn,
         tone: statusTone(listing.status ?? 'draft'),
         date: listing.updatedAt || listing.createdAt,
@@ -414,6 +445,19 @@ export default function DashboardHome() {
   const completedProfileItems = profileChecklist.filter((item) => item.done).length;
 
   const reload = () => setReloadKey((key) => key + 1);
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await logout();
+      router.replace('/');
+      router.refresh();
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : 'লগআউট করা যায়নি। আবার চেষ্টা করুন।');
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -536,21 +580,38 @@ export default function DashboardHome() {
               </div>
             </div>
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto">
-              <Link
-                href="/dashboard/profile"
-                className={cn(SECONDARY_BUTTON, 'w-full justify-center sm:w-auto')}
-              >
-                <UserRound className="h-4 w-4" aria-hidden="true" />
-                প্রোফাইল সম্পাদনা
-              </Link>
-              <div className="grid grid-cols-1 gap-2">
+            <div className="flex w-full flex-col gap-2 sm:w-[18rem]">
+              <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2">
                 <Link
                   href="/dashboard/new"
                   className={cn(PRIMARY_BUTTON, 'min-w-0 justify-center px-2 text-center text-[12px] leading-tight')}
                 >
                   <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="break-words">নতুন পোস্ট</span>
+                </Link>
+                <Link
+                  href="/dashboard/profile"
+                  aria-label="সেটিংস"
+                  title="সেটিংস"
+                  className={cn(SECONDARY_BUTTON, 'justify-center px-0')}
+                >
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/dashboard/posts"
+                  className={cn(SECONDARY_BUTTON, 'min-w-0 justify-center px-2 text-center text-[11px] leading-tight sm:text-xs')}
+                >
+                  <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  আমার পোস্ট
+                </Link>
+                <Link
+                  href="/dashboard/messages"
+                  className={cn(SECONDARY_BUTTON, 'min-w-0 justify-center px-2 text-center text-[11px] leading-tight sm:text-xs')}
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  বার্তা ও অভিযোগ
                 </Link>
               </div>
             </div>
@@ -644,7 +705,7 @@ export default function DashboardHome() {
         >
           <SectionHeader
             id="my-posts-heading"
-            title="আপনার পোস্টসমূহ"
+            title="আপনার পোস্ট সমূহ"
             action={
               <Link href="/dashboard/posts" className={TEXT_LINK}>
                 সব পোস্ট
@@ -694,12 +755,6 @@ export default function DashboardHome() {
                 icon={FileText}
                 title="এখনো কোনো পোস্ট নেই"
                 body="বাসা ভাড়া, চাকরি বা কেনাবেচা—আপনার প্রথম পোস্ট তৈরি করুন।"
-                action={
-                  <Link href="/dashboard/new" className={PRIMARY_BUTTON}>
-                    <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                    নতুন পোস্ট করুন
-                  </Link>
-                }
               />
             ) : visiblePosts.length === 0 ? (
               <div className="px-3 py-7 text-center">
@@ -735,6 +790,11 @@ export default function DashboardHome() {
                           <Link href={row.viewHref} className={cn('mt-1 block break-words text-[13px] font-semibold leading-snug text-ink-900 hover:underline', LIGHT_FOCUS)}>
                             {row.title}
                           </Link>
+                          {row.rejectionReason && (
+                            <span className="mt-1 block text-[11px] leading-relaxed text-rose-700">
+                              কারণ: {row.rejectionReason}
+                            </span>
+                          )}
                           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-500">
                             <span>{bnRelativeTime(row.date, now) ?? 'তারিখ নেই'}</span>
                             {typeof views === 'number' && (
@@ -805,71 +865,9 @@ export default function DashboardHome() {
               </button>
             </div>
           )}
-        {serviceRows.length > 0 && (
-          <>
-            <p className="border-t border-ink-900/[0.06] px-4 pt-3 text-[10px] font-semibold text-ink-400 sm:px-5">
-              আপনার সেবা প্রোফাইল
-            </p>
-            <ul className="divide-y divide-ink-900/[0.05]">
-              {serviceRows.map((row) => {
-                  const Icon = row.icon;
-                  return (
-                    <li key={row.key}>
-                      <div className="flex min-w-0 items-start gap-3 px-4 py-3 transition-colors hover:bg-mist-50/70 sm:px-5">
-                        <span className="mt-0.5 h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-ink-900/[0.05] bg-mist-50 text-ink-500">
-                          <ListingMedia src={row.image} alt={row.title} label={row.title} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <StatusBadge label={row.statusLabel} tone={row.tone} />
-                            <span className="text-[11.5px] font-medium text-ink-500">
-                              {row.typeLabel}
-                            </span>
-                          </span>
-                          <Link href={row.viewHref} className={cn('mt-1 block break-words text-[12.5px] font-semibold leading-snug text-ink-900 hover:underline', LIGHT_FOCUS)}>
-                            {row.title}
-                          </Link>
-                          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-500">
-                            {typeof row.views === 'number' ? (
-                              <span className="inline-flex items-center gap-1">
-                                <Eye className="h-3 w-3" aria-hidden="true" />
-                                {toBn(row.views)} ভিউ
-                              </span>
-                            ) : !row.tracked ? (
-                              <span>ভিউ গণনা নেই</span>
-                            ) : null}
-                            {row.meta && <span className="break-words">{row.meta}</span>}
-                            {typeof row.callClicks === 'number' && (
-                              <span className="inline-flex items-center gap-1"><PhoneCall className="h-3 w-3" aria-hidden="true" />{toBn(row.callClicks)} কল</span>
-                            )}
-                            {typeof row.whatsappClicks === 'number' && (
-                              <span className="inline-flex items-center gap-1"><MessageCircle className="h-3 w-3" aria-hidden="true" />{toBn(row.whatsappClicks)} WhatsApp</span>
-                            )}
-                            <span>{bnRelativeTime(row.date, now) ?? ''}</span>
-                          </span>
-                        </span>
-                        <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
-                          <Link href={row.viewHref} title="দেখুন" aria-label={`${row.title} দেখুন`} className={cn('inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-ink-900/10 px-2 text-[10px] font-semibold text-ink-600 hover:bg-white', LIGHT_FOCUS)}>
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span className="sr-only sm:not-sr-only">দেখুন</span>
-                          </Link>
-                          {row.editHref && (
-                            <Link href={row.editHref} title="সম্পাদনা" aria-label={`${row.title} সম্পাদনা`} className={cn('inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-ink-900/10 px-2 text-[10px] font-semibold text-ink-600 hover:bg-white', LIGHT_FOCUS)}>
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span className="sr-only sm:not-sr-only">সম্পাদনা</span>
-                            </Link>
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-            </ul>
-          </>
-        )}
         {serviceError && (
           <div role="status" className="border-t border-amber-200/70 bg-amber-50/50 px-4 py-2.5 text-[11.5px] leading-relaxed text-amber-900 sm:px-5">
-            WiFi ও কোচিং তালিকা লোড করা যায়নি।{' '}
+            সেবা পোস্ট লোড করা যায়নি।{' '}
             <button type="button" onClick={reload} className={cn('font-semibold underline underline-offset-2 hover:text-amber-950', LIGHT_FOCUS)}>
               আবার চেষ্টা করুন
             </button>
@@ -921,39 +919,47 @@ export default function DashboardHome() {
               </p>
             )}
 
-            <Link
-              href="/dashboard/profile"
-              className={cn(SECONDARY_BUTTON, 'mt-4 w-full')}
-            >
-              <UserRound className="h-4 w-4" aria-hidden="true" />
-              প্রোফাইল সম্পাদনা
-            </Link>
-            <div className="mt-2 grid grid-cols-1 gap-2">
-              <Link
-                href="/dashboard/new"
-                className={cn(PRIMARY_BUTTON, 'min-w-0 justify-center px-2 text-center text-[12px] leading-tight')}
-              >
-                <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="break-words">নতুন পোস্ট</span>
-              </Link>
-            </div>
           </div>
         </SectionCard>
 
-        {/* Shortcuts */}
         <SectionCard
-          labelledBy="quick-heading"
+          labelledBy="account-actions-heading"
           className="order-5 xl:order-none xl:col-start-2 xl:row-start-3"
         >
-          <SectionHeader id="quick-heading" title="দ্রুত কাজ" />
-          <div className="grid grid-cols-2 gap-1.5 px-4 pb-4 sm:grid-cols-3 sm:px-5 sm:pb-5">
-            <QuickAction href="/dashboard/new" icon={PlusCircle} label="নতুন পোস্ট" />
-            <QuickAction href="/dashboard/posts" icon={FileText} label="আমার পোস্ট" />
-            <QuickAction href="/dashboard/profiles" icon={UserRound} label="সেবা প্রোফাইল" />
-            <QuickAction href="/profile/requests" icon={ClipboardList} label="আমার রিকোয়েস্ট" />
-            <QuickAction href="/profile/saved" icon={Bookmark} label="সংরক্ষিত পোস্ট" />
-            <QuickAction href="/dashboard/messages" icon={MessageCircle} label="বার্তা ও অভিযোগ" />
+          <SectionHeader id="account-actions-heading" title="অ্যাকাউন্ট" />
+          <div className="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-3 sm:px-5 sm:pb-5">
+            <Link
+              href="/dashboard/posts"
+              className={cn(SECONDARY_BUTTON, 'min-w-0 justify-center')}
+            >
+              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+              আমার পোস্ট
+            </Link>
+            <Link
+              href="/dashboard/profile"
+              className={cn(SECONDARY_BUTTON, 'min-w-0 justify-center')}
+            >
+              <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+              সেটিংস
+            </Link>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={loggingOut}
+              className={cn(
+                SECONDARY_BUTTON,
+                'min-w-0 justify-center border-rose-200 text-rose-700 hover:border-rose-300 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-60'
+              )}
+            >
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {loggingOut ? 'লগআউট হচ্ছে…' : 'লগআউট'}
+            </button>
           </div>
+          {logoutError && (
+            <p role="alert" className="px-4 pb-4 text-xs font-semibold text-rose-700 sm:px-5">
+              {logoutError}
+            </p>
+          )}
         </SectionCard>
       </div>
     </div>
@@ -1038,29 +1044,6 @@ function FilterChip({
         {toBn(count)}
       </span>
     </button>
-  );
-}
-
-function QuickAction({
-  href,
-  icon: Icon,
-  label,
-}: {
-  href: string;
-  icon: LucideIcon;
-  label: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        'flex min-h-12 min-w-0 items-center gap-2 rounded-lg border border-ink-900/[0.07] px-2.5 py-2 text-[12px] font-semibold text-ink-700 transition-colors hover:border-ink-900/15 hover:bg-mist-50',
-        LIGHT_FOCUS
-      )}
-    >
-      <Icon className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
-      <span className="min-w-0 break-words">{label}</span>
-    </Link>
   );
 }
 

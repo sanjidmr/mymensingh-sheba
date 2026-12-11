@@ -33,11 +33,11 @@ import { normalizePhone as normalizeBangladeshMobile } from './phone';
 import { DEMO_MARKET_POSTS, getDemoMarketPost } from './market-demo-data';
 import {
   COACHING_WEEKDAYS,
+  CUSTOMER_SERVICE_CATEGORIES,
   isCoachingCategory,
   JOB_TYPES,
   MARKET_CATEGORIES,
   MARKET_CONDITIONS,
-  NEWS_CATEGORIES,
 } from './catalog-types';
 import type {
   CoachingBatch,
@@ -47,6 +47,7 @@ import type {
   CommunityPost,
   CommunityPostInput,
   CustomerServiceCategory,
+  CustomerListingCategory,
   CustomerServiceListingInput,
   DirectoryReview,
   DirectoryReviewCategory,
@@ -61,12 +62,10 @@ import type {
   ServiceListingInput,
   ServiceListingStatus,
   VehicleKind,
-  VehicleRequest,
-  VehicleRequestInput,
-  VehicleRequestStatus,
   WifiPackage,
   WifiPackageInput,
 } from './catalog-types';
+import { VEHICLE_KINDS } from './catalog-types';
 
 const NOT_CONFIGURED =
   'সেবাটি এই মুহূর্তে চালু নেই। কিছুক্ষণ পরে আবার চেষ্টা করুন।';
@@ -82,14 +81,10 @@ function communityPostWriteError(
   if ((input.titleBn?.length ?? 0) > 120) return 'শিরোনাম ১২০ অক্ষরের মধ্যে লিখুন।';
   const category = input.category?.trim() ?? '';
   if (category.length > 100) return 'ক্যাটাগরি ১০০ অক্ষরের মধ্যে লিখুন।';
-  if (input.kind === 'news') {
-    if (category && !NEWS_CATEGORIES.some((item) => item.id === category) && category !== existingCategory) {
-      return 'সংবাদের সঠিক বিভাগ বেছে নিন।';
-    }
-    if ((requireComplete || input.bodyBn !== undefined) && (input.bodyBn?.trim().length ?? 0) < 40) {
-      return 'সংবাদের মূল বিষয়বস্তু কমপক্ষে ৪০ অক্ষরের হতে হবে।';
-    }
-  } else if (input.kind === 'job') {
+  if (input.kind && !['job', 'buy_sell'].includes(input.kind)) {
+    return 'এই ধরনের পোস্ট আর চালু নেই।';
+  }
+  if (input.kind === 'job') {
     if ((requireComplete || input.category !== undefined) && !category) return 'চাকরির ক্যাটাগরি লিখুন।';
     if ((requireComplete || input.summaryBn !== undefined) && !input.summaryBn?.trim()) return 'চাকরির সংক্ষিপ্ত বিবরণ লিখুন।';
     if ((requireComplete || input.organizationBn !== undefined) && !input.organizationBn?.trim()) return 'প্রতিষ্ঠানের নাম লিখুন।';
@@ -163,22 +158,18 @@ function communityPostWriteError(
  * directory-catalog migration must be applied before this query runs — PostgREST
  * errors on an unknown column rather than ignoring it.
  *
- * `owner_id` and the customer-owned columns (`contact_phone_public`,
- * `admission_info_bn`, `admission_fee`, `connection_fee`, `terms_bn`) are public: the first is
- * how the detail page tells a member submission from an admin one, the rest are
- * exactly what the public card/detail must show. `status` is deliberately NOT
- * here — the public policy already guarantees `approved`, so the reader never
- * needs the field, and the owner path reads it through `fn_my_service_listings`.
+ * `owner_id` and customer-facing details are public listing fields. Phone
+ * numbers are deliberately excluded and resolved only through the contact RPC,
+ * which applies category-specific privacy rules. `status` is also excluded:
+ * the public policy guarantees `approved`, while owners read it through RPCs.
  */
 const PUBLIC_LISTING_COLUMNS =
   'id, public_id, public_code, category, coaching_category, slug, title_bn, subtitle_bn, summary_bn, description_bn, image_url, logo_url, area_ids, tags, monthly_fee_min, monthly_fee_max, price_min, price_max, speed_mbps, fare_min, fare_max, origin_bn, destination_bn, operator_bn, address_bn, rating_avg, rating_count, seat_count, photos, travel_days, stops_bn, journey_duration_bn, model_name_bn, model_year, has_ac, driver_included, driver_name_bn, available_time_bn, price_note_bn, rate_per_km, minimum_fare, additional_fee, additional_fee_note_bn, available_facilities, unavailable_facilities, owner_id, admission_info_bn, admission_fee, connection_fee, terms_bn, is_active, is_featured, created_at, updated_at';
 
 /**
- * `author_name` is public — a buyer has to know who is selling. `author_phone`
- * and `whatsapp_number` are NOT here even though they are readable on an
- * approved row, because `community_posts` also backs news articles where an
- * author's number must never surface, and omitting a column from a PostgREST `select` is
- * a convention rather than a boundary. `fetchMarketContact` is the boundary.
+ * `author_name` is public — a buyer has to know who is selling. Contact numbers
+ * are deliberately omitted because omitting a column from a PostgREST `select`
+ * is a convention rather than a boundary. `fetchMarketContact` is the boundary.
  */
 const PUBLIC_POST_COLUMNS =
   'id, kind, slug, author_id, author_name, title_bn, summary_bn, body_bn, cover_image_url, gallery, category, area_id, tags, salary_min, salary_max, price, job_type, deadline, condition_label, organization_bn, status, marketplace_status, is_featured, published_at, created_at, updated_at';
@@ -271,6 +262,7 @@ function mapListing(row: Record<string, unknown>, admin: boolean): ServiceListin
     rejectionReason: optStr(c.rejectionReason),
     publishedAt: optStr(c.publishedAt),
     contactPhonePublic: optStr(c.contactPhonePublic),
+    experienceYears: optNum(c.experienceYears),
     admissionInfoBn: optStr(c.admissionInfoBn),
     admissionFee: optNum(c.admissionFee),
     connectionFee: optNum(c.connectionFee),
@@ -388,42 +380,6 @@ function mapContact(row: Record<string, unknown>): EmergencyContact {
     sourceNote: optStr(c.sourceNote),
     isActive: c.isActive !== false,
     sortOrder: typeof c.sortOrder === 'number' ? c.sortOrder : 0,
-    createdAt: str(c.createdAt),
-    updatedAt: str(c.updatedAt),
-  };
-}
-
-function mapVehicleRequest(row: Record<string, unknown>): VehicleRequest {
-  const c = toCamelObject(row) as Record<string, unknown>;
-  return {
-    id: str(c.id),
-    referenceCode: optStr(c.referenceCode),
-    vehicleListingId: optStr(c.vehicleListingId),
-    vehicleKind: c.vehicleKind as VehicleKind,
-    vehicleName: optStr(c.vehicleName),
-    customerId: optStr(c.customerId),
-    contactName: str(c.contactName),
-    contactPhone: str(c.contactPhone),
-    pickupAreaId: optStr(c.pickupAreaId),
-    destinationAreaId: optStr(c.destinationAreaId),
-    travelDate: optStr(c.travelDate),
-    travelTime: optStr(c.travelTime),
-    passengerCount: optNum(c.passengerCount),
-    tripDuration: optStr(c.tripDuration),
-    budget: optNum(c.budget),
-    notes: optStr(c.notes),
-    estimatedDistanceKm: optNum(c.estimatedDistanceKm),
-    distanceSource: c.distanceSource === 'road_route' || c.distanceSource === 'manual_estimate' ? c.distanceSource : undefined,
-    ratePerKm: optNum(c.ratePerKm),
-    minimumFare: optNum(c.minimumFare),
-    estimatedFare: optNum(c.estimatedFare),
-    additionalFee: optNum(c.additionalFee),
-    additionalFeeNoteBn: optStr(c.additionalFeeNoteBn),
-    assignedVehicleListingId: optStr(c.assignedVehicleListingId),
-    assignedDriverName: optStr(c.assignedDriverName),
-    assignedDriverPhone: optStr(c.assignedDriverPhone),
-    adminNotes: optStr(c.adminNotes),
-    status: (c.status as VehicleRequestStatus) || 'new',
     createdAt: str(c.createdAt),
     updatedAt: str(c.updatedAt),
   };
@@ -642,6 +598,7 @@ export type AckResult =
 export async function fetchServiceListings(
   category: ServiceCategory,
   strict = false,
+  vehicleKind?: VehicleKind,
 ): Promise<ServiceListing[]> {
   if (!isSupabaseConfigured) {
     if (strict) throw new Error(NOT_CONFIGURED);
@@ -662,7 +619,7 @@ export async function fetchServiceListings(
     .eq('status', 'approved')
     .order('is_featured', { ascending: false })
     .order('created_at', { ascending: false });
-  if (category === 'vehicle') query = query.contains('tags', ['গাড়ি']);
+  if (category === 'vehicle' && vehicleKind) query = query.contains('tags', [vehicleKind]);
   const { data, error } = await query;
   // With Supabase configured the page shows real curated listings only; a
   // query error or an empty category is an honest empty state, not a sample.
@@ -670,13 +627,16 @@ export async function fetchServiceListings(
     if (strict) throw new Error(error?.message ?? 'ডিরেক্টরি লোড করা যায়নি।');
     return [];
   }
-  return (data as Record<string, unknown>[]).map((row) => mapListing(row, false));
+  return (data as Record<string, unknown>[])
+    .filter((row) => row.category !== 'worker')
+    .map((row) => mapListing(row, false));
 }
 
 /** A single listing by slug, public read (active only). */
 export async function fetchServiceListingBySlug(
   category: ServiceCategory,
-  slug: string
+  slug: string,
+  vehicleKind?: VehicleKind,
 ): Promise<ServiceListing | null> {
   if (!isSupabaseConfigured) {
     return null;
@@ -690,8 +650,8 @@ export async function fetchServiceListingBySlug(
     .eq('slug', slug)
     .eq('is_active', true)
     .eq('status', 'approved');
-  const filteredQuery = category === 'vehicle'
-    ? query.contains('tags', ['গাড়ি'])
+  const filteredQuery = category === 'vehicle' && vehicleKind
+    ? query.contains('tags', [vehicleKind])
     : query;
   const { data, error } = await filteredQuery.maybeSingle();
   if (error || !data) return null;
@@ -705,7 +665,8 @@ export async function fetchServiceListingBySlug(
  */
 export async function fetchServiceListingForContact(
   category: ServiceCategory,
-  slug: string
+  slug: string,
+  vehicleKind?: VehicleKind
 ): Promise<ServiceListing | null> {
   if (!isSupabaseConfigured) {
     return null;
@@ -714,9 +675,8 @@ export async function fetchServiceListingForContact(
   if (!client) return null;
   const isAdmin = await currentUserIsAdmin();
   if (!isAdmin) {
-    const { data: authData, error: authError } = await client.auth.getUser();
-    const listing = await fetchServiceListingBySlug(category, slug);
-    if (!listing || authError || !authData.user) return listing;
+    const listing = await fetchServiceListingBySlug(category, slug, vehicleKind);
+    if (!listing) return null;
 
     const { data: contact, error: contactError } = await client
       .rpc('fn_authenticated_service_listing_contact', {
@@ -748,8 +708,11 @@ export async function fetchServiceListingForContact(
     .maybeSingle();
   if (error || !data) return null;
   const listing = mapListing(data as Record<string, unknown>, true);
-  if (category === 'vehicle' && !listing.tags.includes('গাড়ি')) return null;
-  return listing;
+  if (category === 'vehicle' && !listing.tags.some((tag) => VEHICLE_KINDS.includes(tag as VehicleKind))) return null;
+  return {
+    ...listing,
+    contactPhonePublic: listing.contactPhonePublic ?? listing.contactPhonePrivate,
+  };
 }
 
 /** Every listing in a category, including inactive — admin only. */
@@ -763,17 +726,18 @@ export async function adminFetchServiceListings(
   const { data, error } = await client.rpc('fn_admin_service_listings', { p_category: category });
   if (error || !data) return [];
   const listings = (data as Record<string, unknown>[]).map((row) => mapListing(row, true));
-  return category === 'vehicle'
-    ? listings.filter((listing) => listing.tags.includes('গাড়ি'))
-    : listings;
+  return listings;
 }
 
 export async function adminCreateServiceListing(
   input: ServiceListingInput
 ): Promise<WriteResult<ServiceListing | undefined>> {
   if (!isSupabaseConfigured) return { success: false, error: NOT_CONFIGURED };
-  if (input.category === 'vehicle' && !input.tags.includes('গাড়ি')) {
-    return { success: false, error: 'এখানে শুধু গাড়ির তালিকা যোগ করা যাবে।' };
+  if (
+    input.category === 'vehicle' &&
+    input.tags.filter((tag) => VEHICLE_KINDS.includes(tag as VehicleKind)).length !== 1
+  ) {
+    return { success: false, error: 'একটি যানবাহনের ধরন বেছে নিন।' };
   }
   if (!(await currentUserIsAdmin())) return { success: false, error: NOT_ALLOWED };
   const client = createClient();
@@ -821,13 +785,13 @@ export async function adminUpdateServiceListing(
     .maybeSingle();
   if (lookupError) return { success: false, error: `তালিকা যাচাই করা যায়নি: ${lookupError.message}` };
   if (!existing) return { success: false, error: 'তালিকাটি পাওয়া যায়নি।' };
-  if (existing.category === 'vehicle' && !existing.tags.includes('গাড়ি')) {
-    return { success: false, error: 'শুধু গাড়ির তালিকা সম্পাদনা করা যাবে।' };
-  }
   const nextCategory = patch.category ?? existing.category;
   const nextTags = patch.tags ?? existing.tags;
-  if (nextCategory === 'vehicle' && !nextTags.includes('গাড়ি')) {
-    return { success: false, error: 'এখানে শুধু গাড়ির তালিকা সংরক্ষণ করা যাবে।' };
+  if (
+    nextCategory === 'vehicle' &&
+    nextTags.filter((tag: string) => VEHICLE_KINDS.includes(tag as VehicleKind)).length !== 1
+  ) {
+    return { success: false, error: 'একটি যানবাহনের ধরন বেছে নিন।' };
   }
 
   const payload = toSnakeObject(patch as Record<string, unknown>);
@@ -868,8 +832,8 @@ export async function adminDeleteServiceListing(
     .maybeSingle();
   if (lookupError) return { success: false, error: `তালিকা যাচাই করা যায়নি: ${lookupError.message}` };
   if (!listing) return { success: false, error: 'তালিকাটি পাওয়া যায়নি।' };
-  if (listing.category === 'vehicle' && !listing.tags.includes('গাড়ি')) {
-    return { success: false, error: 'শুধু গাড়ির তালিকা মুছে ফেলা যাবে।' };
+  if (listing.category === 'vehicle') {
+    return { success: false, error: 'যানবাহনের ইতিহাস অক্ষত রাখতে তালিকাটি মুছবেন না; অপ্রকাশিত করুন।' };
   }
   const { error } = await client.from('service_listings').delete().eq('id', id);
   if (error) return { success: false, error: error.message };
@@ -886,21 +850,31 @@ export async function adminDeleteServiceListing(
 // member can save a `draft` or send a row to `pending`, never to `approved`.
 
 /** Columns the owner may read back after a write (no private contact column). */
-const OWNER_LISTING_COLUMNS = `${PUBLIC_LISTING_COLUMNS}, contact_phone_public, status, rejection_reason, published_at`;
+const OWNER_LISTING_COLUMNS = `${PUBLIC_LISTING_COLUMNS}, status, rejection_reason, published_at`;
 
 /** Labels used in the "which category" copy and notification text. */
-const CUSTOMER_CATEGORY_LABEL: Record<CustomerServiceCategory, string> = {
+const CUSTOMER_CATEGORY_LABEL: Record<CustomerListingCategory, string> = {
   coaching: 'কোচিং সেন্টার',
   wifi: 'WiFi প্রদানকারী',
+  gari: 'গাড়ি',
+  auto: 'অটো',
+  cng: 'CNG',
+  electrician: 'ইলেকট্রিশিয়ান',
+  plumber: 'প্লাম্বার',
+  ac_repair: 'AC মেরামত',
+  fridge_repair: 'ফ্রিজ মেরামত',
+  home_moving: 'বাসা পাল্টানো',
 };
 
-export function customerCategoryLabel(category: CustomerServiceCategory): string {
+export function customerCategoryLabel(category: CustomerListingCategory): string {
   return CUSTOMER_CATEGORY_LABEL[category];
 }
 
 /** The category page a customer-owned listing belongs to. */
-export function customerCategoryRoute(category: CustomerServiceCategory): string {
-  return category === 'coaching' ? '/coaching' : '/wifi';
+export function customerCategoryRoute(category: CustomerListingCategory): string {
+  if (category === 'coaching') return '/coaching';
+  if (category === 'wifi') return '/wifi';
+  return '/service-listings';
 }
 
 /**
@@ -911,7 +885,7 @@ export function customerCategoryRoute(category: CustomerServiceCategory): string
  * short random suffix. The `(category, slug)` unique constraint plus this
  * suffix makes a collision effectively impossible for a manual post.
  */
-function makeServiceSlug(category: CustomerServiceCategory, title: string): string {
+function makeServiceSlug(category: CustomerListingCategory, title: string): string {
   const readable = title
     .toLowerCase()
     .normalize('NFKD')
@@ -938,20 +912,30 @@ export function normalizeBdPhone(input: string): string | null {
 function customerListingPayload(
   input: CustomerServiceListingInput
 ): Record<string, unknown> {
-  return {
-    category: input.category,
+  const isVehicle = input.category === 'gari' || input.category === 'auto' || input.category === 'cng';
+  const payload: Record<string, unknown> = {
+    category: isVehicle ? 'vehicle' : input.category,
     coaching_category: input.category === 'coaching' ? input.coachingCategory ?? null : null,
     title_bn: input.titleBn.trim(),
     subtitle_bn: input.subtitleBn?.trim() || null,
     summary_bn: input.summaryBn?.trim() || null,
     description_bn: input.descriptionBn?.trim() || null,
-    image_url: input.imageUrl?.trim() || null,
+    image_url: input.imageUrl?.trim() || input.photos?.[0] || null,
     logo_url: input.logoUrl?.trim() || null,
-    photos: input.photos?.slice(0, 4) ?? [],
+    photos: input.photos?.slice(0, isVehicle ? 10 : 4) ?? [],
     area_ids: input.areaIds ?? [],
-    tags: input.tags ?? [],
+    tags: isVehicle ? [input.category === 'gari' ? 'গাড়ি' : input.category === 'auto' ? 'অটো' : 'CNG'] : input.tags ?? [],
     address_bn: input.addressBn?.trim() || null,
-    contact_phone_public: input.contactPhonePublic?.trim() || null,
+    operator_bn: input.contactName?.trim() || null,
+    model_name_bn: input.modelNameBn?.trim() || null,
+    model_year: input.modelYear ?? null,
+    seat_count: input.seatCount ?? null,
+    has_ac: input.hasAc ?? null,
+    driver_included: input.driverIncluded ?? null,
+    driver_name_bn: input.driverNameBn?.trim() || null,
+    available_time_bn: input.availableInfo?.trim() || null,
+    destination_bn: input.coverageArea?.trim() || null,
+    contact_phone_public: normalizeBdPhone(input.contactPhonePublic ?? '') ?? (input.contactPhonePublic?.trim() || null),
     monthly_fee_min: input.monthlyFeeMin ?? null,
     monthly_fee_max: input.monthlyFeeMax ?? null,
     admission_info_bn: input.admissionInfoBn?.trim() || null,
@@ -962,19 +946,24 @@ function customerListingPayload(
     connection_fee: input.connectionFee ?? null,
     terms_bn: input.termsBn?.trim() || null,
   };
+  if (input.experienceYears !== undefined) {
+    payload.experience_years = input.experienceYears;
+  }
+  return payload;
 }
 
 /**
- * Validation shared by create and edit. A draft only needs a title (the DB
- * requires one); a submission must also carry a reachable number and at least
- * one service area, since that is what a reader relies on.
+ * Validation shared by create and edit. A published provider needs a name and
+ * reachable number; repair-service area, photo, and description are optional.
  */
 function validateCustomerListing(
   input: CustomerServiceListingInput,
   mode: 'draft' | 'submit'
 ): string | null {
-  if (input.category !== 'coaching' && input.category !== 'wifi') return 'ক্যাটাগরি সঠিক নয়।';
-  if (input.titleBn.trim().length < 2 || input.titleBn.trim().length > 160) return 'প্রতিষ্ঠানের নাম ২ থেকে ১৬০ অক্ষরের মধ্যে লিখুন।';
+  if (!CUSTOMER_SERVICE_CATEGORIES.includes(input.category)) return 'ক্যাটাগরি সঠিক নয়।';
+  if (input.titleBn.trim().length < 2 || input.titleBn.trim().length > 160) {
+    return 'নাম ২ থেকে ১৬০ অক্ষরের মধ্যে লিখুন।';
+  }
   if ((input.subtitleBn?.length ?? 0) > 240 || (input.summaryBn?.length ?? 0) > 800 ||
       (input.descriptionBn?.length ?? 0) > 10_000 || (input.addressBn?.length ?? 0) > 400 ||
       (input.admissionInfoBn?.length ?? 0) > 2000 || (input.termsBn?.length ?? 0) > 2000) {
@@ -983,6 +972,21 @@ function validateCustomerListing(
   if (!Array.isArray(input.areaIds) || input.areaIds.length > 100 ||
       input.areaIds.some((area) => typeof area !== 'string' || !area.trim() || area.length > 100)) {
     return 'এলাকার তালিকা সঠিক নয়।';
+  }
+  const vehicle = input.category === 'gari' || input.category === 'auto' || input.category === 'cng';
+  const isGari = input.category === 'gari';
+  const isDriverVehicle = input.category === 'auto' || input.category === 'cng';
+  if ((input.modelNameBn?.length ?? 0) > 160 || (input.driverNameBn?.length ?? 0) > 120 ||
+      (input.availableInfo?.length ?? 0) > 240) {
+    return 'যানবাহনের মডেল, চালকের নাম বা সময় অনুমোদিত অক্ষরসীমার মধ্যে লিখুন।';
+  }
+  if (input.modelYear !== undefined &&
+      (!Number.isInteger(input.modelYear) || input.modelYear < 1950 || input.modelYear > new Date().getFullYear() + 1)) {
+    return 'গাড়ির মডেল সাল সঠিকভাবে লিখুন।';
+  }
+  if (input.seatCount !== undefined &&
+      (!Number.isInteger(input.seatCount) || input.seatCount < 1 || input.seatCount > 100)) {
+    return 'যাত্রী ধারণক্ষমতা ১ থেকে ১০০ জনের মধ্যে লিখুন।';
   }
   if (input.category === 'coaching' &&
       (!isCoachingCategory(input.coachingCategory) ||
@@ -993,15 +997,22 @@ function validateCustomerListing(
       input.tags.some((tag) => typeof tag !== 'string' || !tag.trim() || tag.length > 120)) {
     return 'বিষয়, ক্লাস বা সুবিধার তালিকা সঠিক নয়।';
   }
-  const imageUrl = input.imageUrl?.trim() ?? '';
-  if (!imageUrl || imageUrl.length > 2000 || !(imageUrl.startsWith('/') || /^https:\/\//i.test(imageUrl))) {
-    return 'প্রতিষ্ঠানের একটি সঠিক ছবি যোগ করুন।';
+  const imageUrl = input.imageUrl?.trim() || input.photos?.[0] || '';
+  if (imageUrl.length > 2000 || (imageUrl && !(imageUrl.startsWith('/') || /^https:\/\//i.test(imageUrl)))) {
+    return 'ছবির লিংক সঠিক নয়।';
   }
-  if (input.photos !== undefined && (!Array.isArray(input.photos) || input.photos.length > 4 ||
+  if (input.photos !== undefined && (!Array.isArray(input.photos) || input.photos.length > (vehicle ? 10 : 4) ||
       input.photos.some((photo) => typeof photo !== 'string' || photo.length > 2000 ||
         !(photo.startsWith('/') || /^https:\/\//i.test(photo))))) {
-    return 'প্রতিষ্ঠানের অতিরিক্ত ছবির তালিকা সঠিক নয়। সর্বোচ্চ ৪টি ছবি যোগ করা যাবে।';
+    return 'ছবির তালিকা সঠিক নয়।';
   }
+  if (isGari && (!input.modelNameBn?.trim() || !input.contactName?.trim() ||
+      !imageUrl || !input.descriptionBn?.trim())) {
+    return 'গাড়ির মডেল, ছবি, যোগাযোগ ব্যক্তির নাম এবং বিস্তারিত লিখুন।';
+  }
+  if (isGari && input.seatCount == null) return 'গাড়ির যাত্রী ধারণক্ষমতা লিখুন।';
+  if (isDriverVehicle && !input.driverNameBn?.trim()) return 'ড্রাইভারের নাম লিখুন।';
+  if (input.experienceYears !== undefined && (!Number.isInteger(input.experienceYears) || input.experienceYears < 0 || input.experienceYears > 80)) return 'অভিজ্ঞতা ০ থেকে ৮০ বছরের মধ্যে লিখুন।';
   const amounts = [input.monthlyFeeMin, input.monthlyFeeMax, input.admissionFee, input.priceMin, input.priceMax, input.connectionFee];
   if (amounts.some((amount) => amount !== undefined &&
       (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000))) {
@@ -1014,7 +1025,6 @@ function validateCustomerListing(
     if (!normalizeBdPhone(input.contactPhonePublic ?? '')) {
       return 'সঠিক ১১-ডিজিটের মোবাইল নম্বর লিখুন (যেমন ০১৭xxxxxxxx)।';
     }
-    if (!input.addressBn?.trim()) return 'প্রতিষ্ঠানের সম্পূর্ণ ঠিকানা লিখুন।';
     if (input.category === 'coaching' && input.monthlyFeeMin == null) return 'মাসিক ফি লিখুন।';
     if (input.category === 'coaching' && input.monthlyFeeMin !== input.monthlyFeeMax) {
       return 'একটি নির্দিষ্ট মাসিক ফি লিখুন।';
@@ -1075,16 +1085,6 @@ export async function createCustomerServiceListing(
   const invalid = validateCustomerListing(input, mode);
   if (invalid) return { success: false, error: invalid };
 
-  const { data: existing, error: existingError } = await client
-    .from('service_listings')
-    .select('id')
-    .eq('owner_id', userId)
-    .eq('category', input.category)
-    .limit(1)
-    .maybeSingle();
-  if (existingError) return { success: false, error: `প্রোফাইল যাচাই করা যায়নি: ${existingError.message}` };
-  if (existing) return { success: false, error: 'এই সেবার প্রোফাইল আগে থেকেই আছে। সেটি সম্পাদনা করুন।' };
-
   const payload = {
     ...customerListingPayload(input),
     slug: makeServiceSlug(input.category, input.titleBn),
@@ -1101,7 +1101,13 @@ export async function createCustomerServiceListing(
   if (error || !data) {
     return { success: false, error: error?.message || 'সংরক্ষণ ব্যর্থ হয়েছে।' };
   }
-  return { success: true, data: mapListing(data as Record<string, unknown>, false) };
+  return {
+    success: true,
+    data: {
+      ...mapListing(data as Record<string, unknown>, false),
+      contactPhonePublic: normalizeBdPhone(input.contactPhonePublic) ?? input.contactPhonePublic.trim(),
+    },
+  };
 }
 
 export async function updateCustomerServiceListing(
@@ -1138,7 +1144,13 @@ export async function updateCustomerServiceListing(
     .maybeSingle();
   if (error) return { success: false, error: error.message || 'আপডেট ব্যর্থ হয়েছে।' };
   if (!data) return { success: false, error: 'তালিকাটি পাওয়া যায়নি বা সম্পাদনার অনুমতি নেই।' };
-  return { success: true, data: mapListing(data as Record<string, unknown>, false) };
+  return {
+    success: true,
+    data: {
+      ...mapListing(data as Record<string, unknown>, false),
+      contactPhonePublic: normalizeBdPhone(input.contactPhonePublic) ?? input.contactPhonePublic.trim(),
+    },
+  };
 }
 
 export async function deleteCustomerServiceListing(id: string): Promise<WriteResult> {
@@ -2377,15 +2389,14 @@ export async function adminDeleteDirectoryReview(id: string): Promise<WriteResul
 }
 
 // ---------------------------------------------------------------------------
-// Community posts (user-authored: news / jobs / buy-sell)
+// Community posts (user-authored: jobs / buy-sell)
 // ---------------------------------------------------------------------------
 
 /**
  * Approved posts of one kind, newest first.
  *
- * Only `buy_sell` has a showcase. News and jobs are local reporting and real
- * vacancies — inventing either would put a fabricated headline or a fake job in
- * front of a reader, so an empty table there stays genuinely empty.
+ * The marketplace may use sample rows only when its live directory is empty;
+ * job listings remain strictly database-backed.
  */
 export async function fetchApprovedPosts(kind: PostKind): Promise<CommunityPost[]> {
   if (!isSupabaseConfigured) {
@@ -2424,6 +2435,25 @@ export async function fetchApprovedPostsByKind(
   return attachPublicPostContacts((data as Record<string, unknown>[]).map((row) => mapPost(row)));
 }
 
+/** Minimal approved job/market fields used by homepage cards; no contact data is fetched. */
+export async function fetchApprovedPostPreviewsByKind(
+  kinds: PostKind[]
+): Promise<CommunityPost[]> {
+  if (!isSupabaseConfigured || kinds.length === 0) return [];
+  const client = createClient();
+  if (!client) throw new Error(NOT_CONFIGURED);
+  const { data, error } = await client
+    .from('community_posts')
+    .select('id, kind, slug, title_bn, summary_bn, cover_image_url, category, area_id, tags, salary_min, salary_max, price, job_type, status, marketplace_status, is_featured, published_at, created_at')
+    .in('kind', kinds)
+    .eq('status', 'approved')
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`অনুমোদিত পোস্ট লোড করা যায়নি: ${error.message}`);
+  if (!data) return [];
+  return (data as Record<string, unknown>[]).map((row) => mapPost(row));
+}
+
 export async function fetchApprovedPostBySlug(
   kind: PostKind,
   slug: string
@@ -2453,10 +2483,9 @@ export async function fetchApprovedPostBySlug(
  *
  * Why an RPC instead of just reading `author_phone`:
  *
- * `community_posts` is one table serving three very different surfaces. A
+ * `community_posts` is one table serving different public post types. A
  * marketplace buyer or job applicant must be able to contact the poster, but
- * the same table stores news articles, where the author's number must never appear. RLS
- * operates on rows, not columns, and PostgREST will happily serve `select=*`, so
+ * RLS operates on rows, not columns, and PostgREST will happily serve `select=*`, so
  * "the public column list does not include it" is a habit rather than a
  * boundary — one careless `select('*')` anywhere in the codebase would leak it.
  *
@@ -2467,7 +2496,7 @@ export async function fetchApprovedPostBySlug(
  * is not reachable by any future role that has not been thought about.
  *
  * It returns `null` — never a fabricated number — when the row is absent, the
- * post is still in moderation, an item is unavailable, or the post is news. Database/RPC
+ * post is still in moderation or an item is unavailable. Database/RPC
  * failures are thrown so a missing migration cannot masquerade as no contact.
  */
 export async function fetchMarketContact(
@@ -2501,8 +2530,7 @@ export async function fetchMarketContact(
  * Guests can report, and that is not an oversight: a fake listing is precisely
  * the case where the person who spotted it has no account. RLS allows the
  * INSERT for `anon` and creates no SELECT policy at all, so success is keyed on
- * the absence of an insert error rather than on re-reading the row — the same
- * reasoning as `createVehicleRequest`.
+ * the absence of an insert error rather than on re-reading the row.
  */
 export async function createCommunityPostReport(input: {
   postId: string;
@@ -2684,8 +2712,8 @@ export interface CustomerContentEngagementCounts {
 
 /**
  * Read the signed-in member's classified views and contact-button presses for
- * their own job/marketplace posts and WiFi/coaching listings. The RPC applies
- * ownership checks in SQL and returns aggregates only, never visitor rows.
+ * their own posts, service listings, tutor profiles, and donor profiles. The RPC
+ * applies ownership checks in SQL and returns aggregates only, never visitor rows.
  */
 export async function fetchMyContentEngagement(): Promise<CustomerContentEngagementCounts> {
   const empty: CustomerContentEngagementCounts = { posts: {}, profiles: {} };
@@ -2708,7 +2736,7 @@ export async function fetchMyContentEngagement(): Promise<CustomerContentEngagem
   }[]) {
     if (
       typeof row.content_id !== 'string' ||
-      (row.content_type !== 'post' && row.content_type !== 'service')
+      (row.content_type !== 'post' && row.content_type !== 'service' && row.content_type !== 'profile')
     ) continue;
     const values = [row.view_count, row.call_clicks, row.whatsapp_clicks].map(Number);
     if (values.some((value) => !Number.isSafeInteger(value) || value < 0)) continue;
@@ -2734,16 +2762,6 @@ export async function createCommunityPost(
   const client = createClient();
   if (!client) return { success: false, error: NOT_CONFIGURED };
 
-  if (input.kind === 'news') {
-    const { data: profile, error: profileError } = await client
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .maybeSingle();
-    if (profileError || !profile || !['admin', 'news_editor'].includes(profile.role)) {
-      return { success: false, error: 'শুধুমাত্র অ্যাডমিন বা নিউজ এডিটররা সংবাদ প্রকাশ করতে পারেন।' };
-    }
-  }
   // Resolve the display name from the authenticated profile instead of trusting
   // the optional authorName supplied by a specific form.
   const { data: profile, error: profileError } = await client
@@ -2818,15 +2836,8 @@ export async function updateCommunityPost(
     .maybeSingle();
   if (currentError) return { success: false, error: currentError.message };
   if (!current) return { success: false, error: 'পোস্টটি পাওয়া যায়নি অথবা এটি আপনার নয়।' };
-  if (current.kind === 'news') {
-    const { data: profile, error: profileError } = await client
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .maybeSingle();
-    if (profileError || !profile || !['admin', 'news_editor'].includes(profile.role)) {
-      return { success: false, error: 'নিউজ সম্পাদক ছাড়া কোনো ব্যবহারকারী সংবাদ সম্পাদনা করতে পারবে না।' };
-    }
+  if (current.kind !== 'job' && current.kind !== 'buy_sell') {
+    return { success: false, error: 'এই ধরনের পোস্ট আর চালু নেই।' };
   }
   const validationError = communityPostWriteError(
     {
@@ -2939,15 +2950,8 @@ export async function deleteCommunityPost(id: string): Promise<WriteResult> {
     .eq('author_id', userId)
     .maybeSingle();
   if (currentError) return { success: false, error: currentError.message };
-  if (current?.kind === 'news') {
-    const { data: profile, error: profileError } = await client
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .maybeSingle();
-    if (profileError || !profile || !['admin', 'news_editor'].includes(profile.role)) {
-      return { success: false, error: 'নিউজ পোস্ট মুছে ফেলার জন্য অ্যাডমিন বা নিউজ এডিটর হওয়া আবশ্যক।' };
-    }
+  if (current && current.kind !== 'job' && current.kind !== 'buy_sell') {
+    return { success: false, error: 'এই ধরনের পোস্ট আর চালু নেই।' };
   }
 
   const { error } = await client
@@ -2969,6 +2973,7 @@ export async function adminFetchPosts(kind?: PostKind): Promise<CommunityPost[]>
   // `fn_admin_posts` is the only path that may read author_phone /
   // whatsapp_number / rejection_reason after the column REVOKEs.
   let q = client.rpc('fn_admin_posts');
+  q = q.in('kind', ['job', 'buy_sell']);
   if (kind) q = q.eq('kind', kind);
   const { data, error } = await q;
   if (error) throw new Error(`অ্যাডমিন পোস্ট লোড করা যায়নি: ${error.message}`);
@@ -2993,7 +2998,11 @@ export async function adminSetPostStatus(
     patch.published_at = new Date().toISOString();
   }
 
-  const { error } = await client.from('community_posts').update(patch).eq('id', id);
+  const { error } = await client
+    .from('community_posts')
+    .update(patch)
+    .eq('id', id)
+    .in('kind', ['job', 'buy_sell']);
   if (error) return { success: false, error: error.message };
   return { success: true, data: undefined };
 }
@@ -3003,7 +3012,11 @@ export async function adminDeletePost(id: string): Promise<WriteResult> {
   if (!(await currentUserIsAdmin())) return { success: false, error: NOT_ALLOWED };
   const client = createClient();
   if (!client) return { success: false, error: NOT_CONFIGURED };
-  const { error } = await client.from('community_posts').delete().eq('id', id);
+  const { error } = await client
+    .from('community_posts')
+    .delete()
+    .eq('id', id)
+    .in('kind', ['job', 'buy_sell']);
   if (error) return { success: false, error: error.message };
   return { success: true, data: undefined };
 }
@@ -3106,7 +3119,7 @@ export async function adminDeleteEmergencyContact(id: string): Promise<WriteResu
 // Post image upload
 // ---------------------------------------------------------------------------
 
-/** Storage bucket for news / job / marketplace cover images. */
+/** Storage bucket for job and marketplace cover images. */
 const POST_IMAGE_BUCKET = 'posts';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -3142,79 +3155,4 @@ export async function uploadPostImage(
 
   const { data } = client.storage.from(POST_IMAGE_BUCKET).getPublicUrl(path);
   return { success: true, data: data.publicUrl };
-}
-
-// ---------------------------------------------------------------------------
-// Vehicle requests
-// ---------------------------------------------------------------------------
-
-/**
- * Submit a public rental request through the server endpoint. The endpoint
- * validates the request and invokes the database function that snapshots the
- * active listing's pricing and calculates the final estimate; browser-side
- * inserts are intentionally not permitted.
- */
-export async function createVehicleRequest(
-  input: VehicleRequestInput
-): Promise<AckResult> {
-  if (!isSupabaseConfigured) return { success: false, error: NOT_CONFIGURED };
-  try {
-    const response = await apiFetch('/api/vehicle-requests', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const result = await response.json() as { error?: string; requestId?: string; referenceCode?: string; warning?: string };
-    if (!response.ok) {
-      return { success: false, error: result.error || 'যানবাহনের অনুরোধ পাঠানো যায়নি।' };
-    }
-    return { success: true, requestId: result.requestId, referenceCode: result.referenceCode, warning: result.warning };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'যানবাহনের অনুরোধ পাঠানো যায়নি।',
-    };
-  }
-}
-
-export async function adminFetchVehicleRequests(): Promise<VehicleRequest[]> {
-  if (!isSupabaseConfigured) return [];
-  if (!(await currentUserIsAdmin())) return [];
-  const client = createClient();
-  if (!client) return [];
-  const { data, error } = await client
-    .from('vehicle_requests')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error || !data) return [];
-  return (data as Record<string, unknown>[]).map(mapVehicleRequest);
-}
-
-export async function fetchVehicleRequestsForCustomer(customerId: string): Promise<VehicleRequest[]> {
-  if (!isSupabaseConfigured) return [];
-  const client = createClient();
-  if (!client) throw new Error('ডেটাবেজ সংযোগ তৈরি করা যায়নি।');
-  const { data, error } = await client
-    .from('vehicle_requests')
-    .select('*')
-    .eq('customer_id', customerId)
-    .order('created_at', { ascending: false });
-  if (error) throw new Error(`যানবাহন অনুরোধ লোড করা যায়নি: ${error.message}`);
-  return (data ?? []).map((row: Record<string, unknown>) => mapVehicleRequest(row));
-}
-
-export async function adminSetVehicleRequestStatus(
-  id: string,
-  status: VehicleRequestStatus
-): Promise<WriteResult> {
-  if (!isSupabaseConfigured) return { success: false, error: NOT_CONFIGURED };
-  if (!(await currentUserIsAdmin())) return { success: false, error: NOT_ALLOWED };
-  const client = createClient();
-  if (!client) return { success: false, error: NOT_CONFIGURED };
-  const { error } = await client
-    .from('vehicle_requests')
-    .update({ status })
-    .eq('id', id);
-  if (error) return { success: false, error: error.message };
-  return { success: true, data: undefined };
 }

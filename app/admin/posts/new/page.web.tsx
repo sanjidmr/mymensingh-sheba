@@ -7,7 +7,6 @@ import type { PostKind } from '@/lib/catalog-types';
 export const dynamic = 'force-dynamic';
 
 const LABEL: Record<PostKind, string> = {
-  news: 'সংবাদ',
   job: 'চাকরি',
   buy_sell: 'কেনাবেচা',
 };
@@ -19,7 +18,7 @@ export default async function NewAdminPostPage({
 }) {
   const resolved = await searchParams;
   const rawKind = Array.isArray(resolved.kind) ? resolved.kind[0] : resolved.kind;
-  const kind: PostKind | undefined = rawKind === 'news' || rawKind === 'job' || rawKind === 'buy_sell'
+  const kind: PostKind | undefined = rawKind === 'job' || rawKind === 'buy_sell'
     ? rawKind
     : undefined;
   const admin = await getAdminDataClient();

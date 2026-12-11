@@ -11,7 +11,6 @@ type SearchParams = Promise<{ from?: string; to?: string }>;
 
 function displayLabel(key: string): string {
   const directLabels: Record<string, string> = {
-    'news': 'সংবাদ',
     'job': 'চাকরি',
     'buy_sell': 'কেনাবেচা',
     'active': 'সক্রিয়',
@@ -27,7 +26,7 @@ function displayLabel(key: string): string {
     'coaching': 'কোচিং',
     'wifi': 'WiFi',
     'vehicle': 'যানবাহন',
-    'home-tutor': 'গৃহশিক্ষক অনুরোধ',
+    'home-tutor': 'গৃহশিক্ষক',
     'pending': 'অপেক্ষমাণ',
     'approved': 'অনুমোদিত',
     'rejected': 'প্রত্যাখ্যাত',
@@ -177,10 +176,8 @@ function AnalyticsSections({ data }: { data: AdminAnalytics }) {
         <CustomerTrend rows={data.newCustomersByDay} />
         <MetricList title="To-Let তালিকা" description="property type ও সংরক্ষিত publication status; নির্বাচিত সময়ে তৈরি হয়েছে।" rows={data.toletListings} />
         <MetricList title="সার্ভিস ক্যাটালগ" description="কোচিং, WiFi, বাস ও যানবাহনের তালিকা; সক্রিয়/নিষ্ক্রিয়।" rows={data.serviceListings} />
-        <MetricList title="কমিউনিটি পোস্ট" description="বাস্তব news, job ও buy & sell রেকর্ড; status অনুযায়ী।" rows={data.communityPosts} />
-        <MetricList title="সার্ভিস অনুরোধ" description="service_slug ও সংরক্ষিত বর্তমান status অনুযায়ী জমা হওয়া অনুরোধ।" rows={data.serviceRequests} />
+        <MetricList title="কমিউনিটি পোস্ট" description="বাস্তব চাকরি ও কেনাবেচার পোস্ট; status অনুযায়ী।" rows={data.communityPosts} />
         <MetricList title="To-Let অনুসন্ধান" rows={data.toletRequests} />
-        <MetricList title="যানবাহন অনুরোধ" description="এগুলো অনুরোধের রেকর্ড; completed booking নির্দেশ করে না।" rows={data.vehicleRequests} />
         <MetricList title="রক্তদাতা (বর্তমান অবস্থা)" description="তারিখ-ফিল্টারবিহীন বর্তমান profile status; দ্বিতীয় সংখ্যা অনুমোদিত ও উপলভ্য হিসেবে চিহ্নিত দাতা।" rows={data.bloodDonors} secondaryLabel="উপলভ্য" />
         <MetricList title="রিপোর্ট ও অভিযোগ" rows={data.reports} />
         <MetricList title="To-Let engagement events" description="রেকর্ডকৃত view ও button click; এগুলো বাস্তব ফোনকল, বুকিং বা সেবা সম্পন্ন হওয়ার প্রমাণ নয়।" rows={data.toletEvents} />

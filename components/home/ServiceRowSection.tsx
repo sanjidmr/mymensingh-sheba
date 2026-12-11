@@ -10,13 +10,11 @@ import {
   loadTutorCards,
   loadVehicleCards,
   loadMarketCards,
-  loadNewsCards,
   loadCommunityPostCards,
 } from '@/components/home/section-loaders';
 import type { HomePreviewCard } from '@/lib/home-preview';
 import { QueryCacheRestoringContext } from '@/lib/query-cache-context';
 import { useNearViewport } from '@/hooks/use-near-viewport';
-import VehicleCategoryCards from '@/components/vehicle-booking/VehicleCategoryCards';
 import DonorCard from '@/components/blood-donor/DonorCard';
 import TutorCard from '@/components/home-tutor/TutorCard';
 import { fetchPublishedDonors } from '@/lib/blood-donor-service';
@@ -31,7 +29,6 @@ export type ServiceRowSource =
   | 'tutor'
   | 'vehicle'
   | 'market'
-  | 'news'
   | 'posts';
 
 const ROW_LOADERS = {
@@ -40,7 +37,6 @@ const ROW_LOADERS = {
   tutor: loadTutorCards,
   vehicle: loadVehicleCards,
   market: loadMarketCards,
-  news: loadNewsCards,
   posts: loadCommunityPostCards,
 } satisfies Record<ServiceRowSource, () => Promise<HomePreviewCard[]>>;
 
@@ -87,9 +83,9 @@ export default function ServiceRowSection({
 }: ServiceRowSectionProps) {
   const isRestoring = useContext(QueryCacheRestoringContext);
   const { ref, isNearViewport } = useNearViewport<HTMLElement>();
-  const imageMode = withImage && !hideImage;
+  const imageMode =
+    (withImage || source === 'vehicle' || source === 'posts') && !hideImage;
 
-  const isVehicleRental = source === 'vehicle';
   const load = source ? ROW_LOADERS[source] : undefined;
   const query = useQuery({
     queryKey: ['home-preview', source],
@@ -98,7 +94,6 @@ export default function ServiceRowSection({
       return load();
     },
     enabled:
-      !isVehicleRental &&
       source !== 'donor' &&
       source !== 'tutor' &&
       Boolean(load) &&
@@ -116,7 +111,7 @@ export default function ServiceRowSection({
     queryFn: () => fetchPublishedTutors({ throwOnError: true }),
     enabled: source === 'tutor' && !isRestoring && isNearViewport,
   });
-  const items = isVehicleRental ? [] : cards ?? query.data ?? null;
+  const items = cards ?? query.data ?? null;
   const activeError = query.error;
   const error = activeError
     ? activeError instanceof Error
@@ -147,6 +142,8 @@ export default function ServiceRowSection({
     return '';
   };
 
+  if (source === 'posts' && !loading && !error && shown.length === 0) return null;
+
   return (
     <section
       ref={ref}
@@ -170,9 +167,7 @@ export default function ServiceRowSection({
         </div>
 
         {/* Cards */}
-        {isVehicleRental ? (
-          <VehicleCategoryCards className="mt-4" />
-        ) : source === 'donor' ? (
+        {source === 'donor' ? (
           directoryLoading ? (
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {[0, 1, 2].map((i) => (
@@ -247,7 +242,7 @@ export default function ServiceRowSection({
                     }
                     imageless={!imageMode}
                     compact
-                    hideImage={imageMode ? false : hideImage}
+                    hideImage={imageMode ? source === 'vehicle' && !card.imageUrl : hideImage}
                     tone={cardTone}
                     className={visibilityAt(index)}
                   />
@@ -262,16 +257,14 @@ export default function ServiceRowSection({
         )}
 
         {/* See-more — bottom of every row */}
-        {source !== 'vehicle' && (
-          <div className="mt-5 flex justify-center">
-            <Link
-              href={href}
-              className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-6 py-2.5 text-sm font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-mist-50"
-            >
-              আরও দেখুন
-            </Link>
-          </div>
-        )}
+        <div className="mt-5 flex justify-center">
+          <Link
+            href={href}
+            className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-6 py-2.5 text-sm font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-mist-50"
+          >
+            {source === 'vehicle' ? 'সবগুলো দেখুন' : 'আরও দেখুন'}
+          </Link>
+        </div>
       </div>
     </section>
   );

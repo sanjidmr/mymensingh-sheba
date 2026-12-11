@@ -32,7 +32,6 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    ".next-copilot-verify-80e7e42a/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
     ".next-dev/types/**/*.ts"

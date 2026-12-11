@@ -89,7 +89,7 @@ function EmptyState({ onReset, noun }: { onReset: () => void; noun: string }) {
 
 /**
  * Honest empty state for a directory that is not populated yet. Used by the
- * bus timetable, news desk and any other page where fabricating rows would
+ * bus timetable and any other page where fabricating rows would
  * mean inventing facts the platform cannot stand behind.
  */
 export function ComingSoonState({

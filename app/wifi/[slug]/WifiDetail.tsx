@@ -83,7 +83,7 @@ export default function WifiDetail({ slug }: { slug: string }) {
           termsBn={listing.termsBn}
         />
       }
-      action={<ContactBlock phone={contactPhone} hideRequestFallback analyticsCategory="wifi" contentId={listing.slug} />}
+      action={<ContactBlock phone={contactPhone} hideRequestFallback listingId={listing.id} />}
       reviews={
         <DirectoryReviews
           category="wifi"

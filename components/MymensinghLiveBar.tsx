@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  CalendarDays,
   Droplet,
   Gauge,
   Moon,
@@ -397,16 +398,13 @@ export default function MymensinghLiveBar() {
               <span className="font-bold text-accent-300">—</span>
             )}
           </button>
-          <a
-            href={PUBLIC_WHATSAPP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="WhatsApp মেসেজ"
-            className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-accent-400/40 bg-accent-400/10 px-1 text-[9px] font-bold text-accent-300"
+          <div
+            aria-label={today ? `আজ ${formatBanglaDate(today)}` : 'আজকের তারিখ লোড হচ্ছে'}
+            className="flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/5 px-1 text-[8px] font-semibold text-brand-100 min-[380px]:text-[9px]"
           >
-            <MessageCircle className="h-3 w-3" aria-hidden="true" />
-            <span className="truncate">WhatsApp</span>
-          </a>
+            <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{today ? formatBanglaDate(today) : 'তারিখ'}</span>
+          </div>
           </div>
       </div>
 

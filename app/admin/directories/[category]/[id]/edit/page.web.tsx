@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import ServiceListingForm from '@/components/admin/ServiceListingForm';
+import AdminCustomerServiceListingForm from '@/components/admin/AdminCustomerServiceListingForm';
 import ListingSubEntities from '@/components/admin/ListingSubEntities';
 import { AdminError } from '@/components/admin/States';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -7,7 +8,8 @@ import { fetchAdminServiceListing } from '@/lib/admin/queries';
 import type { ServiceCategory } from '@/lib/catalog-types';
 
 type FormServiceCategory = Exclude<ServiceCategory, 'bus'>;
-const CATEGORIES: FormServiceCategory[] = ['wifi', 'coaching'];
+const CATEGORIES: FormServiceCategory[] = ['wifi', 'coaching', 'vehicle', 'electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving'];
+const CUSTOMER_CATEGORIES = ['electrician', 'plumber', 'ac_repair', 'fridge_repair', 'home_moving'] as const;
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +36,9 @@ export default async function EditServiceListingPage({
     );
   }
   if (!listing || listing.category !== category) notFound();
+  if (CUSTOMER_CATEGORIES.includes(category as (typeof CUSTOMER_CATEGORIES)[number])) {
+    return <AdminCustomerServiceListingForm category={category as (typeof CUSTOMER_CATEGORIES)[number]} listing={listing} />;
+  }
   return (
     <div className="space-y-6">
       <ServiceListingForm category={category as FormServiceCategory} listing={listing} />

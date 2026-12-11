@@ -53,7 +53,7 @@ export async function completeOnboarding(input: {
   if (!profile) {
     return { success: false, error: 'আপনার প্রোফাইল পাওয়া যায়নি। সহায়তার জন্য যোগাযোগ করুন।' };
   }
-  if (profile.role === 'admin' || profile.role === 'news_editor') {
+  if (profile.role === 'admin') {
     return { success: false, error: 'এই অ্যাকাউন্টের জন্য গ্রাহক সেটআপ প্রয়োজন নেই।' };
   }
 

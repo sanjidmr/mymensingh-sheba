@@ -169,7 +169,6 @@ export async function createPaymentReceipt(input: ReceiptInput): Promise<CreateR
   if (!receipt) return { ok: false, error: 'রসিদ সংরক্ষণ সম্পন্ন হয়েছে কি না নিশ্চিত করা যায়নি। ইতিহাস পেজে যাচাই করুন।' };
 
   revalidatePath('/admin/receipts');
-  revalidatePath('/admin/requests');
   revalidatePath('/admin/tutor-requests');
   revalidatePath('/admin/vehicle-requests');
   return {

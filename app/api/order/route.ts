@@ -8,6 +8,29 @@ export const runtime = 'nodejs';
 
 type OrderPayload = Record<string, unknown>;
 
+const RETIRED_SERVICE_REQUEST_SLUGS = new Set([
+  'home-tutor',
+  'home_tutor',
+  'electrician',
+  'plumber',
+  'ac-fridge',
+  'ac_fridge',
+  'ac-repair',
+  'ac_repair',
+  'fridge-repair',
+  'fridge_repair',
+  'basha-paltano',
+  'home-moving',
+  'home_moving',
+  'gari',
+  'auto',
+  'cng',
+  'car',
+  'vehicle',
+  'gari-auto-cng',
+  'gari_auto_cng',
+]);
+
 function optionalText(value: unknown): string | null | undefined {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string') return undefined;
@@ -39,6 +62,12 @@ export async function POST(request: Request) {
 
   const serviceType = typeof payload.service_type === 'string' ? payload.service_type.trim() : '';
   const slug = typeof payload.service_slug === 'string' ? payload.service_slug.trim() : serviceType;
+  if (RETIRED_SERVICE_REQUEST_SLUGS.has(slug.toLowerCase())) {
+    return NextResponse.json(
+      { error: 'এই সেবায় অনুরোধ জমা নেওয়া হয় না। সরাসরি সেবাদাতার সঙ্গে যোগাযোগ করুন।' },
+      { status: 410 }
+    );
+  }
   const areaId = optionalText(payload.area_id);
   const address = optionalText(payload.address_line);
   const name = optionalText(payload.contact_name);
@@ -100,7 +129,7 @@ export async function POST(request: Request) {
     console.error('Service request account status could not be checked.', { code: profileError.code });
     return NextResponse.json({ error: 'অ্যাকাউন্ট যাচাই করা যায়নি। আবার চেষ্টা করুন।' }, { status: 503 });
   }
-  if (!profile || profile.status !== 'active' || profile.role === 'news_editor') {
+  if (!profile || profile.status !== 'active') {
     return NextResponse.json({ error: 'এই অ্যাকাউন্ট থেকে অনুরোধ পাঠানো যাবে না।' }, { status: 403 });
   }
 

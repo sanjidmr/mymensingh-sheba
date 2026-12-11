@@ -60,9 +60,7 @@ export async function GET(request: NextRequest) {
   const role =
     profile.role === 'admin'
       ? 'admin'
-      : profile.role === 'news_editor'
-        ? 'news_editor'
-        : 'customer';
+      : 'customer';
   const needsOnboarding =
     role === 'customer' &&
     !isOnboardingComplete({

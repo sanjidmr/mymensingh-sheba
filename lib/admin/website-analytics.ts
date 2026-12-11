@@ -25,12 +25,6 @@ export interface WebsiteAnalyticsContentRow extends WebsiteAnalyticsRow {
   contentId?: string | null;
 }
 
-export interface WebsiteAnalyticsServiceCtaRow {
-  key: string;
-  count: number;
-  category?: string | null;
-}
-
 export interface WebsiteAnalyticsTrendPoint {
   key: string;
   pageViews: number;
@@ -82,7 +76,6 @@ export interface WebsiteAnalyticsData {
   topCategories: WebsiteAnalyticsRow[];
   ctaClicks: WebsiteAnalyticsRow[];
   formSubmits: WebsiteAnalyticsRow[];
-  serviceCtas: WebsiteAnalyticsServiceCtaRow[];
   devices: WebsiteAnalyticsRow[];
   referrers: WebsiteAnalyticsRow[];
   tolet: {
@@ -94,10 +87,6 @@ export interface WebsiteAnalyticsData {
     uniqueVisitors: number;
     topListings: WebsiteToletTopListing[];
   };
-  requests: {
-    serviceRequests: WebsiteAnalyticsRow[];
-    vehicleRequests: number;
-  };
 }
 
 export interface WebsiteBusinessAnalyticsData {
@@ -108,7 +97,6 @@ export interface WebsiteBusinessAnalyticsData {
   };
   profiles: WebsiteAnalyticsRow[];
   posts: WebsiteAnalyticsRow[];
-  requests: WebsiteAnalyticsRow[];
   finance: {
     income: number;
     due: number;
@@ -177,15 +165,6 @@ function isValidTrendList(value: unknown): boolean {
   );
 }
 
-function isValidServiceCtaList(value: unknown): boolean {
-  return Array.isArray(value) && value.every((item) =>
-    isRecord(item) &&
-    typeof item.key === 'string' &&
-    isFiniteNumber(item.count) &&
-    (item.category === undefined || item.category === null || typeof item.category === 'string')
-  );
-}
-
 function toContentRowList(value: unknown): WebsiteAnalyticsContentRow[] {
   if (!Array.isArray(value)) return [];
   const rows: WebsiteAnalyticsContentRow[] = [];
@@ -196,25 +175,6 @@ function toContentRowList(value: unknown): WebsiteAnalyticsContentRow[] {
       ...base,
       kind: toNullableString(item.kind),
       contentId: toNullableString(item.contentId),
-    });
-  }
-  return rows;
-}
-
-function toServiceCtaList(value: unknown): WebsiteAnalyticsServiceCtaRow[] {
-  if (!Array.isArray(value)) return [];
-  const rows: WebsiteAnalyticsServiceCtaRow[] = [];
-  for (const item of value) {
-    if (
-      !isRecord(item) ||
-      typeof item.key !== 'string' ||
-      typeof item.count !== 'number' ||
-      !Number.isFinite(item.count)
-    ) continue;
-    rows.push({
-      key: item.key,
-      count: item.count,
-      category: toNullableString(item.category),
     });
   }
   return rows;
@@ -315,13 +275,11 @@ function parseWebsiteAnalytics(value: unknown): WebsiteAnalyticsData | null {
     !isValidRowList(value.topCategories) ||
     !isValidRowList(value.ctaClicks) ||
     !isValidRowList(value.formSubmits) ||
-    !isValidServiceCtaList(value.serviceCtas) ||
     !isValidRowList(value.devices) ||
     !isValidRowList(value.referrers)
   ) return null;
 
   const tolet = value.tolet;
-  const requests = value.requests;
   if (
     !isRecord(tolet) ||
     !isFiniteNumber(tolet.views) ||
@@ -338,10 +296,7 @@ function parseWebsiteAnalytics(value: unknown): WebsiteAnalyticsData | null {
       isFiniteNumber(item.callClicks) &&
       isFiniteNumber(item.whatsappClicks) &&
       isFiniteNumber(item.contactClicks)
-    ) ||
-    !isRecord(requests) ||
-    !isFiniteNumber(requests.vehicleRequests) ||
-    !isValidRowList(requests.serviceRequests)
+    )
   ) return null;
 
   return {
@@ -373,9 +328,10 @@ function parseWebsiteAnalytics(value: unknown): WebsiteAnalyticsData | null {
     landingPages: toRowList(value.landingPages),
     topContent: toContentRowList(value.topContent),
     topCategories: toRowList(value.topCategories),
-    ctaClicks: toRowList(value.ctaClicks),
-    formSubmits: toRowList(value.formSubmits),
-    serviceCtas: toServiceCtaList(value.serviceCtas),
+    ctaClicks: toRowList(value.ctaClicks).filter((row) => row.key !== 'get_service'),
+    formSubmits: toRowList(value.formSubmits).filter(
+      (row) => !['service_request', 'vehicle_request', 'home_moving_request', 'staff_request'].includes(row.key),
+    ),
     devices: toRowList(value.devices),
     referrers: toRowList(value.referrers),
     tolet: {
@@ -386,10 +342,6 @@ function parseWebsiteAnalytics(value: unknown): WebsiteAnalyticsData | null {
       shares: toNumber(tolet.shares),
       uniqueVisitors: toNumber(tolet.uniqueVisitors),
       topListings: toToletListings(tolet.topListings),
-    },
-    requests: {
-      serviceRequests: toRowList(requests.serviceRequests),
-      vehicleRequests: toNumber(requests.vehicleRequests),
     },
   };
 }
@@ -475,15 +427,13 @@ export async function fetchWebsiteBusinessAnalytics(
     !byService ||
     !isValidRowList(data.accounts.byRole) ||
     !isValidRowList(data.profiles) ||
-    !isValidRowList(data.posts) ||
-    !isValidRowList(data.requests)
+    !isValidRowList(data.posts)
   ) {
     return { data: null, unavailable: false, error: 'আর্থিক রেকর্ডের ডেটা ফরম্যাট সঠিক নয়।' };
   }
   const byRole = toRowList(data.accounts.byRole);
   const profiles = toRowList(data.profiles);
   const posts = toRowList(data.posts);
-  const requests = toRowList(data.requests);
   return {
     data: {
       accounts: {
@@ -493,7 +443,6 @@ export async function fetchWebsiteBusinessAnalytics(
       },
       profiles,
       posts,
-      requests,
       finance: {
         income: data.finance.income,
         due: data.finance.due,
@@ -515,17 +464,12 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export const CTA_TYPE_LABELS: Record<string, string> = {
-  get_service: '“সেবা নিন” বাটন',
   call: '“কল করুন” বাটন',
   whatsapp: 'WhatsApp বাটন',
   contact_request: 'যোগাযোগের অনুরোধ',
   apply: 'আবেদন',
   other: 'অন্যান্য বাটন',
-  service_request: 'সেবা অনুরোধ (নিশ্চিত)',
-  vehicle_request: 'যানবাহন অনুরোধ (নিশ্চিত)',
   buy_sell_request: 'কেনাবেচা অনুরোধ (নিশ্চিত)',
-  home_moving_request: 'বাসা পাল্টানোর অনুরোধ (নিশ্চিত)',
-  staff_request: 'কর্মীর অনুরোধ (নিশ্চিত)',
   contact_message: 'বার্তা (নিশ্চিত)',
 };
 
@@ -535,7 +479,6 @@ export const SERVICE_LABELS: Record<string, string> = {
   'basha-paltano': 'বাসা পাল্টানো',
   'ac-fridge': 'এসি ও ফ্রিজ',
   'home-moving': 'বাসা পাল্টানো',
-  news: 'সংবাদ',
   job: 'চাকরি',
   jobs: 'চাকরি',
   buy_sell: 'কেনাবেচা',

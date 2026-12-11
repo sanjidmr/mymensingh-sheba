@@ -19,7 +19,6 @@ const PRIVATE_PAGE_PATHS = [
   '/profile',
   '/onboarding',
   '/welcome',
-  '/news/editor',
 ];
 
 function isPrivatePath(pathname: string): boolean {

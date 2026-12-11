@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Archive, Eye, Loader2, MessageCircle, Pencil, PhoneCall, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import ProfileManager from '@/app/dashboard/profiles/ProfileManager';
 import {
+  deleteCustomerServiceListing,
   deleteCommunityPost,
   deleteCommunityPostDraft,
   fetchMyContentEngagement,
   fetchMyPosts,
+  fetchMyServiceListings,
   loadCommunityPostDraft,
   setMyMarketplaceStatus,
 } from '@/lib/catalog-service';
@@ -20,7 +21,7 @@ import {
   permanentlyDeleteOwnListing,
   restoreOwnListing,
 } from '@/lib/tolet-service';
-import type { CommunityPost, MarketplaceStatus, PostKind } from '@/lib/catalog-types';
+import type { CommunityPost, MarketplaceStatus, PostKind, ServiceListing } from '@/lib/catalog-types';
 import type { ToletListing, ToletListingStats } from '@/lib/tolet-types';
 import { fetchOwnListingStats } from '@/lib/tolet-tracking';
 import { communityDraftRow, mergeRows, type DashboardRow } from '@/lib/dashboard';
@@ -49,6 +50,16 @@ const CATEGORY_FILTERS = [
   { id: 'donor', label: 'রক্তদাতা' },
   { id: 'job', label: 'চাকরি' },
   { id: 'buy_sell', label: 'কেনাবেচা' },
+  { id: 'gari', label: 'গাড়ি' },
+  { id: 'auto', label: 'অটো' },
+  { id: 'cng', label: 'CNG' },
+  { id: 'electrician', label: 'ইলেকট্রিশিয়ান' },
+  { id: 'plumber', label: 'প্লাম্বার' },
+  { id: 'ac_repair', label: 'AC মেরামত' },
+  { id: 'fridge_repair', label: 'ফ্রিজ মেরামত' },
+  { id: 'home_moving', label: 'বাসা পাল্টানো' },
+  { id: 'coaching', label: 'কোচিং' },
+  { id: 'wifi', label: 'WiFi' },
 ];
 
 const DRAFT_KINDS: PostKind[] = ['job', 'buy_sell'];
@@ -81,7 +92,7 @@ function displayDate(value: string): string {
 }
 
 export default function DashboardPosts() {
-  const { user } = useAuth();
+  const { user, homeTutorProfile, bloodDonorProfile } = useAuth();
   const params = useSearchParams();
   const draftCleanupValue = params.get('draftCleanup');
   const draftCleanupKind: PostKind | null =
@@ -96,6 +107,7 @@ export default function DashboardPosts() {
   const [search, setSearch] = useState('');
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [listings, setListings] = useState<ToletListing[]>([]);
+  const [serviceListings, setServiceListings] = useState<ServiceListing[]>([]);
   const [listingStats, setListingStats] = useState<Record<string, ToletListingStats>>({});
   const [postViews, setPostViews] = useState<Record<string, number>>({});
   const [postEngagement, setPostEngagement] = useState<Record<string, {
@@ -118,9 +130,10 @@ export default function DashboardPosts() {
     let active = true;
     (async () => {
       try {
-        const [userPosts, userListings, engagement, ...draftResults] = await Promise.all([
+        const [userPosts, userListings, userServiceListings, engagement, ...draftResults] = await Promise.all([
           fetchMyPosts(true),
           fetchMyListings(user.id, true),
+          fetchMyServiceListings(true),
           fetchMyContentEngagement(),
           ...DRAFT_KINDS.map((kind) => loadCommunityPostDraft(kind)),
         ]);
@@ -138,8 +151,9 @@ export default function DashboardPosts() {
             ),
           ];
         });
-        setPosts(userPosts.filter((post) => post.kind !== 'news'));
+        setPosts(userPosts);
         setListings(userListings);
+        setServiceListings(userServiceListings);
         setPostViews(Object.fromEntries(
           Object.entries(engagement.posts).map(([slug, stats]) => [slug, stats.views])
         ));
@@ -164,6 +178,7 @@ export default function DashboardPosts() {
         if (active) {
           setPosts([]);
           setListings([]);
+          setServiceListings([]);
           setDraftRows([]);
           setLoadError(cause instanceof Error ? cause.message : 'পোস্ট লোড করা যায়নি।');
         }
@@ -177,8 +192,17 @@ export default function DashboardPosts() {
   }, [user]);
 
   const rows = useMemo(
-    () => mergeRows(posts, listings, undefined, undefined, draftRows, listingStats, postViews),
-    [posts, listings, draftRows, listingStats, postViews]
+    () => mergeRows(
+      posts,
+      listings,
+      homeTutorProfile,
+      undefined,
+      draftRows,
+      listingStats,
+      postViews,
+      serviceListings
+    ),
+    [posts, listings, homeTutorProfile, draftRows, listingStats, postViews, serviceListings]
   );
   const shown = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
@@ -300,6 +324,10 @@ export default function DashboardPosts() {
         const result = await deleteCommunityPost(row.id);
         if (!result.success) throw new Error(result.error);
         setPosts((current) => current.filter((post) => post.id !== row.id));
+      } else if (row.source === 'service_listing') {
+        const result = await deleteCustomerServiceListing(row.id);
+        if (!result.success) throw new Error(result.error);
+        setServiceListings((current) => current.filter((listing) => listing.id !== row.id));
       } else if (row.source === 'draft' && row.draftKind) {
         const result = await deleteCommunityPostDraft(row.draftKind);
         if (!result.success) throw new Error(result.error);
@@ -324,7 +352,7 @@ export default function DashboardPosts() {
       <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-ink-900">আপনার পোস্টসমূহ</h1>
+          <h1 className="text-xl font-extrabold text-ink-900">আপনার পোস্ট সমূহ</h1>
         </div>
       </div>
 
@@ -571,7 +599,6 @@ export default function DashboardPosts() {
       )}
       </div>
       )}
-      <ProfileManager embedded />
     </div>
   );
 }

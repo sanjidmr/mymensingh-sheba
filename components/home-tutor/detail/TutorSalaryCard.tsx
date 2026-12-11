@@ -98,7 +98,7 @@ export function TutorCtaBullets({ tutor }: { tutor: HomeTutorProfile }) {
   if (tutor.experienceYears > 0) {
     points.push(`${toBengaliDigits(tutor.experienceYears)} বছরের পড়ানোর অভিজ্ঞতা`);
   }
-  points.push('অনুরোধ পাঠালে অ্যাডমিন সরাসরি যোগাযোগ করিয়ে দেবে');
+  points.push('প্রোফাইলের কল বা WhatsApp বাটন দিয়ে সরাসরি যোগাযোগ করুন');
 
   return (
     <ul className="mt-3 space-y-1.5">

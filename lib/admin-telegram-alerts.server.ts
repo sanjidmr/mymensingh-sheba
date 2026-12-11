@@ -79,10 +79,6 @@ function alertStyle(eventType: string): { emoji: string; label: string } {
     case 'donor_profile':
     case 'service_listing':
       return { emoji: '👤', label: 'নতুন প্রোফাইল' };
-    case 'service_request':
-    case 'vehicle_request':
-    case 'vehicle_booking':
-      return { emoji: '🛠️', label: 'নতুন সার্ভিস রিকোয়েস্ট' };
     case 'blood_request':
       return { emoji: '🩸', label: 'নতুন রক্তের অনুরোধ' };
     case 'blood_donor_reports':

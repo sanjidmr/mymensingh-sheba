@@ -15,7 +15,7 @@ import { Panel } from '@/components/admin/PageHeader';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { cn } from '@/lib/utils';
 
-const LABEL: Record<Exclude<ServiceCategory, 'bus'>, string> = {
+const LABEL: Partial<Record<Exclude<ServiceCategory, 'bus'>, string>> = {
   vehicle: 'যানবাহন',
   wifi: 'WiFi প্রদানকারী',
   coaching: 'কোচিং সেন্টার',
@@ -103,8 +103,9 @@ function initialForm(category: ServiceCategory, row?: AdminServiceListingRow): S
     additionalFeeNoteBn: row?.additional_fee_note_bn ?? '',
     availableFacilities: row?.available_facilities ?? [],
     unavailableFacilities: row?.unavailable_facilities ?? [],
+    contactPhonePublic: row?.contact_phone_public ?? '',
     contactPhonePrivate: row?.contact_phone_private ?? '',
-    isActive: category === 'vehicle' ? true : row?.is_active ?? false,
+    isActive: row?.is_active ?? category === 'vehicle',
     isFeatured: row?.is_featured ?? false,
   };
 }
@@ -385,7 +386,7 @@ export default function ServiceListingForm({
         </button>
       </div>
       {values.areaIds.length === 0 ? (
-        <p className="text-xs text-admin-muted">কোনো নির্দিষ্ট এলাকা না বাছাই করলে পেজের বর্তমান নিয়ম অনুযায়ী city-wide হিসেবে বিবেচিত হতে পারে। কভারেজ যাচাই ছাড়া সক্রিয় করবেন না।</p>
+        <p className="text-xs font-semibold text-rose-700">অন্তত একটি সার্ভিস এলাকা বেছে নিন।</p>
       ) : (
         <div className="flex flex-wrap gap-2">{values.areaIds.map((id) => <button key={id} type="button" onClick={() => set('areaIds', values.areaIds.filter((area) => area !== id))} className="rounded-md border border-admin-border px-2 py-1 text-xs">{areas.find((area) => area.id === id)?.nameBn ?? id} ×</button>)}</div>
       )}
@@ -395,7 +396,7 @@ export default function ServiceListingForm({
   return (
     <>
       <PageHeader
-        title={`${listing ? 'তালিকা সম্পাদনা' : 'নতুন তালিকা'} · ${LABEL[category]}`}
+        title={`${listing ? 'তালিকা সম্পাদনা' : 'নতুন তালিকা'} · ${LABEL[category] ?? category}`}
         description={isVehicle
           ? 'গাড়ির নাম, ধরন, ছবি ও প্রতি কিলোমিটার ভাড়া দিন। বিস্তারিত ও সুবিধাগুলো লিখলে ভাড়া নিতে আগ্রহীরা দ্রুত সিদ্ধান্ত নিতে পারে।'
           : 'শুধু সরবরাহ করা তথ্য লিখুন। তথ্য যাচাইয়ের আলাদা ডেটাবেস ক্ষেত্র নেই; প্রকাশনার অবস্থা তথ্য-যাচাইয়ের প্রমাণ নয়।'}
@@ -421,7 +422,7 @@ export default function ServiceListingForm({
                 <div className="min-w-0 sm:col-span-2">
                   <span className="mb-1 block text-xs font-semibold text-admin-text">যানের ধরন *</span>
                   <div role="radiogroup" aria-label="যানের ধরন" className="flex flex-wrap gap-2">
-                    {(['গাড়ি'] as const).map((kind) => {
+                    {VEHICLE_KINDS.map((kind) => {
                       const selected = values.tags.includes(kind);
                       return (
                         <button
@@ -442,7 +443,7 @@ export default function ServiceListingForm({
                       );
                     })}
                   </div>
-                  <span className="mt-1 block text-xs leading-relaxed text-admin-muted">এই তালিকায় শুধু গাড়ির তথ্য যোগ করা যাবে। অটো ও CNG বুকিং আলাদা অনুরোধ হিসেবে জমা হবে।</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-admin-muted">যানবাহনের সঠিক ধরন বেছে নিন।</span>
                 </div>
                 {field(
                   'মডেল',
@@ -463,6 +464,18 @@ export default function ServiceListingForm({
                     placeholder="যেমন: মো. রহিম"
                   />,
                   'চালকের তথ্য জানা থাকলে দিন; এটি যানবাহনের বিস্তারিত পাতায় দেখানো হবে।',
+                )}
+                {field(
+                  'যোগাযোগ ব্যক্তির নাম *',
+                  <input required maxLength={160} value={values.operatorBn ?? ''} onChange={(e) => set('operatorBn', e.target.value)} className={inputClass} />,
+                )}
+                {field(
+                  'নির্দিষ্ট অবস্থান *',
+                  <input required maxLength={400} value={values.addressBn ?? ''} onChange={(e) => set('addressBn', e.target.value)} className={inputClass} />,
+                )}
+                {field(
+                  'কখন পাওয়া যাবে *',
+                  <input required maxLength={240} value={values.availableTimeBn ?? ''} onChange={(e) => set('availableTimeBn', e.target.value)} className={inputClass} placeholder="যেমন: সকাল ৭টা – রাত ১০টা" />,
                 )}
               </div>
             </Panel>
@@ -534,7 +547,7 @@ export default function ServiceListingForm({
             <Panel title="বিস্তারিত পরিচয়">
               {field(
                 'বিস্তারিত',
-                <textarea rows={6} maxLength={10_000} value={values.descriptionBn ?? ''} onChange={(e) => set('descriptionBn', e.target.value)} className={textAreaClass} placeholder="গাড়ির অবস্থা, মডেলের বৈশিষ্ট্য, ভাড়ার শর্ত, অতিরিক্ত তথ্য — যা জানানো দরকার।" />,
+                <textarea required rows={6} maxLength={10_000} value={values.descriptionBn ?? ''} onChange={(e) => set('descriptionBn', e.target.value)} className={textAreaClass} placeholder="গাড়ির অবস্থা, মডেলের বৈশিষ্ট্য, ভাড়ার শর্ত, অতিরিক্ত তথ্য — যা জানানো দরকার।" />,
                 'ভাড়া নিতে ইচ্ছুক ব্যক্তি যেন বুঝতে পারেন গাড়িটি আসলে কেমন — সংক্ষেপে কিন্তু নির্দিষ্টভাবে লিখুন।',
               )}
             </Panel>
@@ -568,9 +581,11 @@ export default function ServiceListingForm({
             <Panel title="প্রকাশনা">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {field(
-                  'অ্যাডমিন-শুধু যোগাযোগ নম্বর',
-                  <input value={values.contactPhonePrivate ?? ''} onChange={(e) => set('contactPhonePrivate', e.target.value)} className={inputClass} inputMode="tel" />,
-                  'ফোন নম্বর পাবলিক লিস্টিং query-তে অন্তর্ভুক্ত নয়।',
+                  listing?.owner_id ? 'যোগাযোগ নম্বর * (পাবলিকভাবে লুকানো)' : 'অ্যাডমিন-শুধু যোগাযোগ নম্বর *',
+                  listing?.owner_id
+                    ? <input required value={values.contactPhonePublic ?? ''} onChange={(e) => set('contactPhonePublic', e.target.value)} className={inputClass} inputMode="tel" />
+                    : <input required value={values.contactPhonePrivate ?? ''} onChange={(e) => set('contactPhonePrivate', e.target.value)} className={inputClass} inputMode="tel" />,
+                  'গাড়ির কার্ড বা বিস্তারিত পাতায় নম্বর দেখানো হবে না; শুধু যোগাযোগ বাটনে ব্যবহৃত হবে।',
                 )}
                 <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-admin-text">
                   <input type="checkbox" checked={values.isActive} onChange={(e) => set('isActive', e.target.checked)} className="h-4 w-4 accent-admin-navy" />
@@ -617,16 +632,9 @@ export default function ServiceListingForm({
                     <option value="no">চালক ছাড়া (সেলফ ড্রাইভ)</option>
                   </select>,
                 )}
-                {field(
-                  'উপলভ্য সময়',
-                  <input value={values.availableTimeBn ?? ''} onChange={(e) => set('availableTimeBn', e.target.value)} className={inputClass} placeholder="যেমন: সকাল ৭টা – রাত ১০টা" />,
-                )}
-                <div className="min-w-0 sm:col-span-2">
-                  <span className="mb-1 block text-xs font-semibold text-admin-text">সার্ভিস এলাকা</span>
-                  {areaPicker}
-                </div>
               </div>
             </details>
+            <Panel title="সার্ভিস এলাকা *">{areaPicker}</Panel>
           </>
         ) : (
           <>

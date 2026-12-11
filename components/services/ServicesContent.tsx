@@ -12,14 +12,13 @@ import type { ServiceCategory } from '@/lib/services-data';
  * Community categories whose catalog slug is not their route.
  *
  * `buysell` is the catalog id but the public listing page is `/buy-sell`;
- * without this map the tile linked to `/buysell` and 404'd. Jobs and news are
+ * without this map the tile linked to `/buysell` and 404'd. Jobs are
  * kept explicit too, so each tile opens the directory that queries ONLY its own
  * post kind instead of the mixed `/posts` feed.
  */
 const COMMUNITY_ROUTES: Record<string, string> = {
   buysell: '/buy-sell',
   jobs: '/jobs',
-  news: '/news',
   wifi: '/wifi',
   coaching: '/coaching',
 };

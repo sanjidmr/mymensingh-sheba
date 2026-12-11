@@ -9,7 +9,7 @@ import type { ServiceSeoEntry } from '@/lib/site-content';
  * Platform settings.
  *
  * `platform_settings` is a key/value JSONB table that holds the per-service
- * availability switches and notification preferences. New admin-editable site settings go in as new keys rather than
+ * availability switches. New admin-editable site settings go in as new keys rather than
  * as new tables — a second settings store would immediately disagree with the
  * first about what "the settings" are.
  *
@@ -76,25 +76,6 @@ export async function saveServiceAvailability(
     revalidatePath('/admin/settings');
     revalidatePath('/admin/website');
     return { ok: true, message: 'সেবার উপলব্ধতা সংরক্ষিত হয়েছে।' };
-  });
-}
-
-export async function saveNotificationSettings(settings: {
-  notifyOnRequestSubmitted: boolean;
-  notifyOnStatusChange: boolean;
-  notifyAdminOnNewRequest: boolean;
-  notifyCustomerOnStatusChange: boolean;
-}): Promise<ActionResult> {
-  return runAdminAction(async (client) => {
-    const { error } = await client.from('platform_settings').upsert({
-      key: 'notification_settings',
-      value: settings as unknown as Record<string, unknown>,
-    });
-
-    if (error) return { ok: false, error: error.message };
-
-    revalidatePath('/admin/settings');
-    return { ok: true, message: 'নোটিফিকেশন সেটিংস সংরক্ষিত হয়েছে।' };
   });
 }
 

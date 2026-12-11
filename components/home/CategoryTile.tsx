@@ -55,12 +55,12 @@ export default function CategoryTile({
           label, so the tile's accessible name is the name and nothing else. */}
       <span
         aria-hidden="true"
-        className="relative block aspect-square w-full overflow-hidden rounded-lg bg-mist-100 ring-1 ring-brand-900/[0.07] motion-safe:group-hover:ring-brand-900/[0.14] sm:rounded-xl"
+        className={`relative block aspect-square w-full overflow-hidden bg-mist-100 ring-1 ring-brand-900/[0.07] motion-safe:group-hover:ring-brand-900/[0.14] ${compact ? 'rounded-md sm:rounded-xl' : 'rounded-lg sm:rounded-xl'}`}
       >
         {media}
       </span>
       <span
-        className={`mt-1.5 line-clamp-2 break-words text-center text-[12px] font-bold leading-[1.4] tracking-normal transition-colors sm:mt-2 sm:text-[13.5px] lg:text-sm ${
+        className={`mt-1 line-clamp-2 break-words text-center font-bold leading-[1.35] tracking-normal transition-colors sm:mt-2 sm:text-[13.5px] lg:text-sm ${compact ? 'text-[10px] sm:text-[13.5px]' : 'text-[12px]'} ${
           red ? 'text-red-700 group-hover:text-red-800' : 'text-ink-900 group-hover:text-brand-700'
         }`}
       >

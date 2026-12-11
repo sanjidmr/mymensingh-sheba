@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import {
   Loader2,
   Settings,
-  Bell,
   Save,
   CheckCircle2,
   AlertCircle,
@@ -59,13 +58,6 @@ export default function AdminSettingsPage() {
     }));
   };
 
-  const handleToggleNotification = (key: keyof PlatformSettings['notificationSettings'], enabled: boolean) => {
-    setSettings((prev) => ({
-      ...prev!,
-      notificationSettings: { ...prev!.notificationSettings, [key]: enabled },
-    }));
-  };
-
   const handleSave = async () => {
     if (!settings) return;
     setSaving(true);
@@ -73,7 +65,6 @@ export default function AdminSettingsPage() {
     setSuccess('');
     const res = await savePlatformSettings({
       serviceAvailability: settings.serviceAvailability,
-      notificationSettings: settings.notificationSettings,
     });
     setSaving(false);
     if (res.success) {
@@ -201,18 +192,11 @@ export default function AdminSettingsPage() {
     { key: 'plumber', label: 'প্লাম্বার' },
   ] as const;
 
-  const notificationConfig = [
-    { key: 'notifyOnRequestSubmitted', label: 'নতুন রিকোয়েস্ট জমা', desc: 'গ্রাহক রিকোয়েস্ট জমা দিলে সতর্ক করুন' },
-    { key: 'notifyOnStatusChange', label: 'স্ট্যাটাস পরিবর্তন', desc: 'রিকোয়েস্ট স্ট্যাটাস বদলে সতর্ক করুন' },
-    { key: 'notifyAdminOnNewRequest', label: 'অ্যাডমিনকে নতুন রিকোয়েস্ট', desc: 'নতুন রিকোয়েস্টে অ্যাডমিনকে নোটিফাই করুন' },
-    { key: 'notifyCustomerOnStatusChange', label: 'গ্রাহকে স্ট্যাটাস আপডেট', desc: 'স্ট্যাটাস বদলে গ্রাহককে নোটিফাই করুন' },
-  ] as const;
-
   return (
     <div>
       <PageHeader
         title="প্ল্যাটফর্ম সেটিংস"
-        description="ব্যবসায়িক নিয়ম, সার্ভিস উপলব্ধতা ও নোটিফিকেশন কনফিগারেশন"
+        description="সেবা উপলভ্যতা ও অ্যাকাউন্ট নিরাপত্তা"
       />
 
         {error && (
@@ -360,43 +344,6 @@ export default function AdminSettingsPage() {
                     <span
                       className={`absolute top-0.5 transition-transform w-5 h-5 rounded-full bg-white shadow ${
                         settings?.serviceAvailability[key] ? 'translate-x-5' : 'translate-x-0.5'
-                      }`}
-                    />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Notification Settings */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
-                <Bell className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">নোটিফিকেশন সেটিংস</h2>
-                <p className="text-xs text-slate-500">কোন ইভেন্টে কোন কার্যকর্তাকে নোটিফাই করা হবে তা নির্ধারণ করুন।</p>
-              </div>
-            </div>
-            <div className="space-y-3">
-              {notificationConfig.map(({ key, label, desc }) => (
-                <div key={key} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <div>
-                    <p className="font-medium text-slate-900 text-sm">{label}</p>
-                    <p className="text-[11px] text-slate-500">{desc}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleNotification(key, !settings?.notificationSettings[key])}
-                    className={`relative w-12 h-7 rounded-full transition-colors ${
-                      settings?.notificationSettings[key] ? 'bg-sky-600' : 'bg-slate-300'
-                    }`}
-                    aria-label={settings?.notificationSettings[key] ? 'বন্ধ করুন' : 'চালু করুন'}
-                  >
-                    <span
-                      className={`absolute top-0.5 transition-transform w-5 h-5 rounded-full bg-white shadow ${
-                        settings?.notificationSettings[key] ? 'translate-x-5' : 'translate-x-0.5'
                       }`}
                     />
                   </button>

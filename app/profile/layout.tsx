@@ -31,16 +31,15 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
       !isLoading &&
       user &&
       user.role !== 'admin' &&
-      user.role !== 'news_editor' &&
       !isOnboardingComplete(user)
     ) {
       router.replace('/onboarding');
       return;
     }
-    // A verified admin or news editor belongs in their own area, never in the
+    // A verified admin belongs in their own area, never in the
     // customer account flow. This also covers a page refresh on /profile or /dashboard.
-    if (!isLoading && user && (user.role === 'admin' || user.role === 'news_editor')) {
-      router.replace(user.role === 'admin' ? ADMIN_HOME : '/news/editor');
+    if (!isLoading && user && user.role === 'admin') {
+      router.replace(ADMIN_HOME);
     }
   }, [authRestoreError, devOpened, isLoading, user, router, pathname]);
 
@@ -56,7 +55,6 @@ export default function ProfileLayout({ children }: { children: React.ReactNode 
     isLoading ||
     !user ||
     user.role === 'admin' ||
-    user.role === 'news_editor' ||
     !isOnboardingComplete(user)
   ) {
     return <SplashScreen />;

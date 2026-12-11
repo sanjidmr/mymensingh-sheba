@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowUpRight, GraduationCap, Inbox } from 'lucide-react';
+import { ArrowUpRight, GraduationCap } from 'lucide-react';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { AdminTable, type AdminColumn } from '@/components/admin/AdminTable';
 import { TablePager } from '@/components/admin/TablePager';
@@ -102,9 +102,6 @@ export default async function AdminTutorVerificationsPage({
         count={`মোট ${result.total.toLocaleString('bn-BD')} টি প্রোফাইল`}
         actions={
           <>
-            <Link href="/admin/tutor-requests" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-admin-border bg-white px-3 text-xs font-semibold text-admin-text hover:bg-admin-page">
-              <Inbox className="h-4 w-4" aria-hidden="true" /> টিউটর অনুরোধ
-            </Link>
             <Link href="/home-tutor" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-admin-navy px-3 text-xs font-semibold text-white hover:bg-admin-navy/90">
               <GraduationCap className="h-4 w-4" aria-hidden="true" /> পাবলিক ডিরেক্টরি
             </Link>
@@ -120,7 +117,6 @@ export default async function AdminTutorVerificationsPage({
             <StatCard label="গৃহশিক্ষক পেজ ভিজিট" value={analytics.error ? '—' : analytics.directoryVisits} />
             <StatCard label="শিক্ষক প্রোফাইল ভিজিট" value={analytics.error ? '—' : analytics.profileViews} />
             <StatCard label="যোগাযোগ বাটন চাপ" value={analytics.error ? '—' : analytics.otherClicks} tone="good" />
-            <StatCard label="শিক্ষক আবেদন জমা" value={analytics.error ? '—' : analytics.formSubmits} tone="good" />
           </section>
           <section aria-label="টিউটর প্রোফাইলের অবস্থা" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <Link href="/admin/verifications" className="rounded-admin-card border border-admin-border bg-white p-3 hover:border-admin-navy/30">

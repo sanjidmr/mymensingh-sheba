@@ -105,7 +105,6 @@ export const DEFAULT_FOOTER_CONTENT = {
   companyLinks: [
     { label: 'ময়মনসিংহ পরিচিতি', href: '/mymensingh' },
     { label: 'আমাদের সম্পর্কে', href: '/about' },
-    { label: 'কিভাবে সেবা নেবো/দেবো', href: '/#how-it-works' },
     { label: 'যোগাযোগ ও ফিডব্যাক', href: '/contact' },
     { label: 'নিরাপত্তা নীতি', href: '/safety' },
   ],
@@ -143,8 +142,7 @@ export const HOMEPAGE_SECTIONS = [
   { key: 'community', label: 'কমিউনিটি' },
   { key: 'row_donor', label: 'রক্তদাতা' },
   { key: 'row_kenabecha', label: 'WiFi ও কোচিং' },
-  { key: 'row_news', label: 'স্থানীয় খবর ও ঘোষণা' },
-  { key: 'steps', label: 'কিভাবে সেবা নেবো/দেবো' },
+  { key: 'steps', label: 'সেবা ব্যবহারের ধাপ' },
   { key: 'testimonials', label: 'টেস্টিমোনিয়াল' },
   { key: 'reviews', label: 'রিভিউ' },
   { key: 'why', label: 'কেন আমরা' },

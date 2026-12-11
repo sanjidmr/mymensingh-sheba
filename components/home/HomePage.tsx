@@ -22,17 +22,15 @@ const WifiCoachingSection = dynamic(() => import('@/components/home/WifiCoaching
 /**
  * ময়মনসিংহ সেবা — হোমপেজ
  *
- * Desktop narrative flow:
+ * Homepage flow:
  *   ট্রান্সপারেন্ট ন্যাভবার
  *   → প্রিমিয়াম ইমেজ ক্যারোসেল
  *   → সহায়ক টেক্সট + সার্চ
- *   → ক্যাটাগরি ০১ (দৈনন্দিন সেবা, white)
- *   → ক্যাটাগরি ০২ (কেনাকাটা, যাতায়াত ও তথ্য, mist)
- *   → জরুরি অ্যাম্বুলেন্স ও পুলিশসহ প্রয়োজনীয় সেবা
+ *   → সেবাসমূহ
  *   → সার্ভিস রো: বাসা ভাড়া → গাড়ি ভাড়া
  *   → ময়মনসিংহ কমিউনিটির জন্য
- *   → সার্ভিস রো: রক্তদাতা → WiFi ও কোচিং → স্থানীয় খবর ও ঘোষণা
- *   → কীভাবে কাজ করে → রিভিউ → কেন আমরা → শেষ কল-টু-অ্যাকশন
+ *   → সার্ভিস রো: রক্তদাতা → কেনাবেচা ও চাকরি → WiFi ও কোচিং
+ *   → রিভিউ → কেন আমরা → শেষ কল-টু-অ্যাকশন
  *
  * This is a Server Component so it can read the admin's homepage overrides
  * (section visibility, card order, card titles) from `platform_settings` before
@@ -46,6 +44,21 @@ export default async function HomePage() {
   const categories = mergeHomepageCategories(overrides);
   const visible = (key: Parameters<typeof isHomepageSectionVisible>[0]) =>
     isHomepageSectionVisible(key, overrides);
+  const serviceItems = [
+    ...(visible('category_daily') ? categories.daily.items : []),
+    ...(visible('category_shop')
+      ? categories.shopTravel.items.filter((item) => item.id !== 'buy-sell' && item.id !== 'jobs')
+      : []),
+  ];
+  const servicesCategory = {
+    ...categories.daily,
+    id: 'services',
+    title: 'সেবাসমূহ',
+    description: '',
+    tone: 'white' as const,
+    grid: 'grid-cols-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7',
+    items: serviceItems,
+  };
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -75,11 +88,9 @@ export default async function HomePage() {
         {/* Supporting editorial copy + product search */}
         {visible('search') && <SearchSection />}
 
-        {/* ক্যাটাগরি ০১ */}
-        {visible('category_daily') && <CategorySection category={categories.daily} />}
-
-        {/* ক্যাটাগরি ০২ */}
-        {visible('category_shop') && <CategorySection category={categories.shopTravel} />}
+        {servicesCategory.items.length > 0 && (
+          <CategorySection category={servicesCategory} />
+        )}
 
         {/* সার্ভিস রো — বাসা ভাড়া */}
         {visible('row_tolet') && (
@@ -117,8 +128,6 @@ export default async function HomePage() {
             href="/gari-auto-cng"
             source="vehicle"
             tone="mist"
-            withImage
-            demoImages={['/carrent.webp', '/auto.jpg', '/cng.jpg']}
           />
         )}
 
@@ -139,21 +148,18 @@ export default async function HomePage() {
           />
         )}
 
-        {/* WiFi ও কোচিং — প্রকাশিত প্রোভাইডার/সেন্টারের কার্ড */}
-        {visible('row_kenabecha') && <WifiCoachingSection />}
-
-        {/* সার্ভিস রো — স্থানীয় খবর */}
-        {visible('row_news') && (
+        {visible('category_shop') && (
           <ServiceRowSection
-            kicker="সম্প্রতি"
-            hideKickerOnMobile
-            title="স্থানীয় খবর ও ঘোষণা"
+            kicker="সাম্প্রতিক পোস্ট"
+            title="কেনাবেচা ও চাকরি"
             href="/posts"
             source="posts"
             tone="white"
-            withImage
           />
         )}
+
+        {/* WiFi ও কোচিং — প্রকাশিত প্রোভাইডার/সেন্টারের কার্ড */}
+        {visible('row_kenabecha') && <WifiCoachingSection />}
 
         {visible('steps') && <StepsSection />}
         {visible('reviews') && <ReviewSection />}

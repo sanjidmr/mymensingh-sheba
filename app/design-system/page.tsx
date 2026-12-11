@@ -534,7 +534,7 @@ export default function DesignSystemShowcasePage() {
                   variant="primary"
                   onClick={() => {
                     setIsModalOpen(false);
-                    setToastMessage('আপনার সেবা অনুরোধ সফলভাবে জমা হয়েছে!');
+                    setToastMessage('আপনার পোস্ট সফলভাবে জমা হয়েছে!');
                   }}
                 >
                   কনফার্ম করুন

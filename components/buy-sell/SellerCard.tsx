@@ -13,7 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import { LIGHT_FOCUS } from '@/components/about/AboutSectionBits';
-import { trackCtaClick } from '@/lib/site-analytics';
+import { trackProviderContact } from '@/lib/site-analytics';
 import { resolveBangladeshContact } from '@/lib/bangladesh-phone';
 import type { CommunityPost } from '@/lib/catalog-types';
 
@@ -45,12 +45,7 @@ export function SellerCard({
   const sellerName = contact?.authorName || post.authorName;
 
   const trackContact = (ctaType: 'call' | 'whatsapp') => {
-    trackCtaClick({
-      ctaType,
-      category: 'buy_sell',
-      contentId: post.slug,
-      routeKind: 'post',
-    });
+    trackProviderContact('community_post', post.slug, ctaType);
   };
 
   return (

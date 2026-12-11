@@ -1,24 +1,15 @@
 ﻿import type { ToletListing } from '@/lib/tolet-types';
-import type { StaffProfile } from '@/lib/staff-types';
 import type { BloodDonorProfile } from '@/lib/supabase/types';
 import type { HomeTutorProfile } from '@/lib/supabase/types';
 import type { ServiceListing, CommunityPost } from '@/lib/catalog-types';
 import { areaNames, bnTakaRange, tagLabels, toBn } from '@/lib/catalog-types';
-import {
-  STAFF_SERVICE_UI,
-  STAFF_AVAILABILITY_LABELS,
-  formatExperienceBn,
-  formatSalaryBn,
-} from '@/lib/staff-types';
 import { DONOR_AVAILABILITY_LABELS, formatLastDonation } from '@/lib/blood-donor-types';
 import { getAreaById } from '@/lib/locations';
 import { getToletAreaById } from '@/lib/tolet-areas';
-import { resolveStaffImageUrl } from '@/lib/staff-service';
 import { resolveListingPhotoUrl } from '@/lib/tolet-service';
 import { resolveDonorPhotoUrl } from '@/lib/blood-donor-service';
 import { resolveTutorPhotoUrl } from '@/lib/home-tutor-service';
 import { TUTOR_AVAILABILITY_LABELS, TUTOR_TEACHING_MODE_LABELS, formatTutorFee } from '@/lib/home-tutor-types';
-import { staffWorkTypeLabels } from '@/lib/staff-labels';
 import { TOLET_PROPERTY_TYPE_INFO } from '@/lib/tolet-types';
 
 export interface HomePreviewCard {
@@ -43,12 +34,6 @@ export interface HomePreviewCard {
   verified?: boolean;
   footer?: string;
 }
-
-const STAFF_AVAILABILITY_TONE: Record<string, 'green' | 'amber' | 'slate'> = {
-  available: 'green',
-  limited: 'amber',
-  busy: 'slate',
-};
 
 export function toletToPreviewCard(listing: ToletListing): HomePreviewCard {
   const area = getToletAreaById(listing.areaId);
@@ -84,38 +69,6 @@ export function toletToPreviewCard(listing: ToletListing): HomePreviewCard {
         ? { label: 'সরাসরি মালিকের সাথে যোগাযোগ', tone: 'green' }
         : { label: 'অনুপলব্ধ', tone: 'slate' },
     verified: listing.isVerified || listing.ownerVerified,
-  };
-}
-
-export function staffToPreviewCard(profile: StaffProfile): HomePreviewCard {
-  const ui = STAFF_SERVICE_UI[profile.serviceSlug];
-  const labels = staffWorkTypeLabels(profile.serviceSlug, profile.workTypes);
-  const areas = profile.areaIds
-    .map((id) => getAreaById(id)?.nameBn)
-    .filter((n): n is string => Boolean(n));
-  const rate =
-    ui.usesSalary && (profile.salaryMin != null || profile.salaryMax != null)
-      ? formatSalaryBn(profile.salaryMin, profile.salaryMax)
-      : profile.rateLabel;
-  const workHeadline = labels.slice(0, 3).join(' · ');
-  return {
-    id: profile.id,
-    href: `${ui.route}/${profile.id}`,
-    imageUrl: profile.imageUrl
-      ? resolveStaffImageUrl(profile.imageUrl)
-      : undefined,
-    avatarLabel: profile.nameBn.charAt(0) || '?',
-    avatarTone: 'green',
-    title: profile.nameBn,
-    subtitle: workHeadline || profile.titleBn,
-    location: areas.length ? areas.slice(0, 2).join(', ') : 'ময়মনসিংহ সিটি কর্পোরেশন',
-    metaChips: [formatExperienceBn(profile.experienceYears)],
-    availability: {
-      label: STAFF_AVAILABILITY_LABELS[profile.availability] || 'সীমিত সময়ে',
-      tone: STAFF_AVAILABILITY_TONE[profile.availability] || 'slate',
-    },
-    verified: profile.isVerified,
-    footer: rate,
   };
 }
 
@@ -188,6 +141,12 @@ function formatPostSalaryBn(min: number | undefined, max: number | undefined): s
 }
 
 export function vehicleToPreviewCard(listing: ServiceListing): HomePreviewCard {
+  const kind =
+    listing.tags.find((tag) => tag === 'গাড়ি' || tag === 'অটো' || tag === 'CNG') ?? 'গাড়ি';
+  const area = areaNames(listing.areaIds) || listing.addressBn;
+  const driver = listing.driverNameBn && listing.driverNameBn !== listing.titleBn
+    ? `চালক: ${listing.driverNameBn}`
+    : undefined;
   return {
     id: listing.id,
     href: `/gari-auto-cng/${listing.slug}`,
@@ -195,7 +154,12 @@ export function vehicleToPreviewCard(listing: ServiceListing): HomePreviewCard {
     avatarLabel: listing.titleBn.charAt(0) || '?',
     avatarTone: 'green',
     title: listing.titleBn,
-    subtitle: listing.modelNameBn || listing.subtitleBn,
+    subtitle: [kind, listing.modelNameBn, driver, listing.seatCount ? `${toBn(listing.seatCount)} সিট` : undefined]
+      .filter(Boolean)
+      .join(' · '),
+    mobileSubtitle: listing.descriptionBn,
+    mobileMeta: area ? [area] : undefined,
+    location: area,
     metaChips: [],
     availability: undefined,
     footer: undefined,
@@ -248,14 +212,11 @@ export function listingToPreviewCard(listing: ServiceListing): HomePreviewCard {
 
 export function postToPreviewCard(post: CommunityPost): HomePreviewCard {
   const area = post.areaId ? getAreaById(post.areaId) : undefined;
-  const kindLabel =
-    post.kind === 'buy_sell' ? 'কেনাবেচা' : post.kind === 'job' ? 'চাকরি' : 'খবর';
+  const kindLabel = post.kind === 'buy_sell' ? 'কেনাবেচা' : 'চাকরি';
   const href =
     post.kind === 'buy_sell'
       ? `/buy-sell/${post.slug}`
-      : post.kind === 'job'
-        ? `/jobs/${post.slug}`
-        : `/news/${post.slug}`;
+      : `/jobs/${post.slug}`;
   const price =
     post.kind === 'buy_sell' && post.price != null
       ? `৳${post.price.toLocaleString('bn-BD')}`
@@ -265,12 +226,10 @@ export function postToPreviewCard(post: CommunityPost): HomePreviewCard {
       ? price
         ? [price]
         : (post.tags || []).slice(0, 2)
-      : post.kind === 'job'
-        ? [
-            formatPostSalaryBn(post.salaryMin, post.salaryMax) || '',
-            post.jobType || '',
-          ].filter(Boolean)
-        : (post.tags || []).slice(0, 2);
+      : [
+          formatPostSalaryBn(post.salaryMin, post.salaryMax) || '',
+          post.jobType || '',
+        ].filter(Boolean);
   return {
     id: post.id,
     href,
@@ -285,8 +244,6 @@ export function postToPreviewCard(post: CommunityPost): HomePreviewCard {
     footer:
       post.kind === 'buy_sell'
         ? price
-        : post.kind === 'job'
-          ? post.organizationBn || 'পূর্ণ বিজ্ঞাপন দেখুন'
-          : 'পূর্ণ খবর পড়ুন',
+        : post.organizationBn || 'পূর্ণ বিজ্ঞাপন দেখুন',
   };
 }

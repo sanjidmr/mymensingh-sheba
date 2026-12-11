@@ -1,5 +1,4 @@
 export type AdminTelegramAlertType =
-  | 'service_request'
   | 'tolet_listing'
   | 'tolet_listing_deleted'
   | 'blood_donor_reports'
@@ -12,8 +11,6 @@ export type AdminTelegramAlertType =
   | 'account_created'
   | 'account_deleted'
   | 'blood_request'
-  | 'vehicle_request'
-  | 'vehicle_booking'
   | 'community_post'
   | 'service_listing'
   | 'tolet_profile'

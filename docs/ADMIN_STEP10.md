@@ -12,7 +12,7 @@ rows are not sent to the page.
 The aggregates use these existing sources:
 
 - `profiles`: all-time customer total and date-bounded new customer counts.
-- `community_posts`: news, job, and buy/sell counts by moderation status.
+- `community_posts`: job and buy/sell counts by moderation status.
 - `tolet_listings`: date-bounded property-type and status counts.
 - `service_listings`: date-bounded category and active/inactive counts.
 - `service_requests`: counts by `service_slug` and status. Tutor enquiries use

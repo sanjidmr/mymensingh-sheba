@@ -16,8 +16,8 @@ export const ACCOUNT_LINKS = [
   { href: '/dashboard/complaints', label: 'অভিযোগ', shortLabel: 'অভিযোগ', icon: CircleAlert },
   {
     href: '/profile/requests',
-    label: 'আমার রিকোয়েস্ট',
-    shortLabel: 'আমার রিকোয়েস্ট',
+    label: 'বাসা দেখার অনুরোধ',
+    shortLabel: 'বাসা দেখার অনুরোধ',
     icon: ClipboardList,
   },
   { href: '/dashboard/profile', label: 'প্রোফাইল সেটিংস', shortLabel: 'প্রোফাইল সেটিংস', icon: Settings },

@@ -10,7 +10,6 @@ import {
   ClipboardList,
   ClipboardCheck,
   Home,
-  Car,
   Coins,
   MessageSquare,
   Flag,
@@ -33,7 +32,7 @@ import {
  *
  * Every entry maps to a route that exists and does something real. There is
  * a dedicated receipt history for immutable payment receipts; it does not
- * replace the existing request or financial-ledger workflows.
+ * replace the existing financial-ledger workflows.
  *
  * `badgeKey` lets a screen publish a live count into the sidebar. The counts
  * come from `AdminBadgeCounts`, which the layout fills from the database — the
@@ -52,7 +51,6 @@ export type AdminBadgeKey =
   | 'messages'
   | 'posts'
   | 'reports'
-  | 'requests'
   | 'approvals'
   | 'notifications';
 
@@ -132,47 +130,47 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: GraduationCap,
         description: 'গ্রাহক-জমা কোচিং তথ্য ও অনুমোদন',
       },
-    ],
-  },
-  {
-    title: 'News Management',
-    items: [
       {
-        href: '/admin/news',
-        label: 'সংবাদ ম্যানেজমেন্ট',
-        icon: FileText,
-        description: 'প্রধান সংবাদ, বিভাগ ও প্রকাশনার অবস্থা পরিচালনা',
+        href: '/admin/directories/vehicle',
+        label: 'গাড়ি, অটো ও CNG তালিকা',
+        icon: Wrench,
+        description: 'যানবাহনের সব গ্রাহক ও অ্যাডমিন তালিকা পরিচালনা',
       },
       {
-        href: '/admin/news/editors',
-        label: 'নিউজ এডিটর ম্যানেজমেন্ট',
-        icon: Users,
-        description: 'এডিটর অ্যাকাউন্ট, অনুমতি ও অ্যাক্টিভেশন পরিচালনা',
+        href: '/admin/directories/electrician',
+        label: 'ইলেকট্রিশিয়ান তালিকা',
+        icon: Wrench,
+        description: 'গ্রাহক ও অ্যাডমিন পোস্ট অনুমোদন এবং সম্পাদনা',
+      },
+      {
+        href: '/admin/directories/plumber',
+        label: 'প্লাম্বার তালিকা',
+        icon: Wrench,
+        description: 'গ্রাহক ও অ্যাডমিন পোস্ট অনুমোদন এবং সম্পাদনা',
+      },
+      {
+        href: '/admin/directories/ac_repair',
+        label: 'AC মেরামত তালিকা',
+        icon: Wrench,
+        description: 'গ্রাহক ও অ্যাডমিন পোস্ট অনুমোদন এবং সম্পাদনা',
+      },
+      {
+        href: '/admin/directories/fridge_repair',
+        label: 'ফ্রিজ মেরামত তালিকা',
+        icon: Wrench,
+        description: 'গ্রাহক ও অ্যাডমিন পোস্ট অনুমোদন এবং সম্পাদনা',
+      },
+      {
+        href: '/admin/directories/home_moving',
+        label: 'বাসা পাল্টানো তালিকা',
+        icon: Wrench,
+        description: 'গ্রাহক ও অ্যাডমিন পোস্ট অনুমোদন এবং সম্পাদনা',
       },
     ],
   },
   {
     title: 'Business & Analytics',
     items: [
-      {
-        href: '/admin/requests',
-        label: 'সেবা অনুরোধ',
-        icon: ClipboardList,
-        badgeKey: 'requests',
-        description: 'সেবা গ্রহণের অনুরোধ পরিচালনা',
-      },
-      {
-        href: '/admin/tutor-requests',
-        label: 'গৃহশিক্ষক অনুরোধ',
-        icon: GraduationCap,
-        description: 'শিক্ষার্থী ও অভিভাবকদের গৃহশিক্ষক খোঁজার অনুরোধ',
-      },
-      {
-        href: '/admin/vehicle-bookings/car',
-        label: 'গাড়ি / অটো / CNG বুকিং',
-        icon: Car,
-        description: 'গাড়ি, অটো ও CNG ভাড়ার সব বুকিং অনুরোধ একসঙ্গে পরিচালনা',
-      },
       {
         href: '/admin/analytics',
         label: 'অ্যানালিটিক্স',
@@ -304,7 +302,7 @@ export function findAdminNavItem(pathname: string): AdminNavItem | null {
  * honest than leaving three fakes side by side.
  */
 export const ADMIN_REDIRECTS: Record<string, string> = {
-  '/admin/home-moving': '/admin/requests',
+  '/admin/home-moving': '/admin/directories/home_moving',
   '/admin/kajer-bua': '/admin/services',
   '/admin/electrician': '/admin/services',
   '/admin/locations': '/admin/website',

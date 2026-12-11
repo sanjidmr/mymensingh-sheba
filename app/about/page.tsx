@@ -8,7 +8,6 @@ import AboutStory from '@/components/about/AboutStory';
 import FounderSection from '@/components/about/FounderSection';
 import WhyUsSection from '@/components/about/WhyUsSection';
 import MissionVisionSection from '@/components/about/MissionVisionSection';
-import AboutHowItWorks from '@/components/about/AboutHowItWorks';
 import AboutServices from '@/components/about/AboutServices';
 import AboutValues from '@/components/about/AboutValues';
 import AboutTrust from '@/components/about/AboutTrust';
@@ -22,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
   title: 'আমাদের সম্পর্কে — Mymensingh Sheba',
   description: description ||
-    'ময়মনসিংহের মানুষের জন্য তৈরি Mymensingh Sheba — কেন তৈরি হয়েছে, কে তৈরি করেছেন, কীভাবে কাজ করে, কোন কোন সেবা পাওয়া যায় এবং কীভাবে নিজের সেবা পোস্ট করবেন।',
+    'ময়মনসিংহের মানুষের জন্য তৈরি Mymensingh Sheba — কেন তৈরি হয়েছে, কে তৈরি করেছেন, কোন কোন সেবা পাওয়া যায় এবং কীভাবে নিজের সেবা পোস্ট করবেন।',
   };
 }
 
@@ -54,7 +53,6 @@ export default async function AboutPage() {
         <FounderSection content={overrides.founder_content} />
         <WhyUsSection />
         <MissionVisionSection />
-        <AboutHowItWorks />
         <AboutServices />
         <AboutValues />
         <AboutTrust />

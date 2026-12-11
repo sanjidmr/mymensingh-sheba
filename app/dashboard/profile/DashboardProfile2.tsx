@@ -243,7 +243,7 @@ function NotificationPreferencesCard() {
   };
   const options: { key: keyof typeof preferences; label: string }[] = [
     { key: 'postUpdates', label: 'আমার পোস্টের সিদ্ধান্ত ও পরিবর্তন' },
-    { key: 'requestUpdates', label: 'সেবা অনুরোধের আপডেট' },
+    { key: 'requestUpdates', label: 'সেবা, বাসা ভাড়া ও রক্তের অনুরোধের আপডেট' },
     { key: 'supportReplies', label: 'অ্যাডমিনের বার্তা ও সহায়তার উত্তর' },
   ];
   return (
@@ -278,7 +278,7 @@ function AccountLinksCard() {
     { href: '/dashboard/notifications', label: 'নোটিফিকেশন', detail: 'পোস্ট ও অ্যাকাউন্ট আপডেট', icon: Bell },
     { href: '/dashboard/messages', label: 'বার্তা', detail: 'সাপোর্ট টিমের সাথে কথোপকথন', icon: MessageCircle },
     { href: '/dashboard/complaints', label: 'অভিযোগ', detail: 'অভিযোগ জানান ও ফলো করুন', icon: CircleAlert },
-    { href: '/profile/requests', label: 'সেবা অনুরোধ', detail: 'আপনার জমা দেওয়া অনুরোধ', icon: FileText },
+    { href: '/profile/requests', label: 'বাসা ভাড়ার অনুরোধ', detail: 'আপনার জমা দেওয়া ভাড়ার অনুরোধ', icon: FileText },
   ];
   return (
     <section className="rounded-2xl border border-brand-100 bg-white p-4" aria-labelledby="account-links-heading">

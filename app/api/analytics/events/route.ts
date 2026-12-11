@@ -10,19 +10,13 @@ import { isAnalyticsEnabled } from '@/lib/analytics/enabled';
 const EVENT_TYPES = new Set(['page_view', 'session_start', 'cta_click', 'form_submit']);
 const ROUTE_KINDS = new Set(['home', 'service', 'tolet', 'post', 'directory', 'auth', 'other']);
 const CTA_TYPES = new Set([
-  'get_service',
   'call',
   'whatsapp',
   'contact_request',
   'tutor_contact',
   'apply',
   'other',
-  'service_request',
-  'vehicle_request',
-  'tutor_request',
   'buy_sell_request',
-  'home_moving_request',
-  'staff_request',
   'contact_message',
 ]);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,6 +51,7 @@ export async function POST(request: Request) {
     !UUID_PATTERN.test(body.eventId) ||
     typeof body.eventType !== 'string' ||
     !EVENT_TYPES.has(body.eventType) ||
+    (body.eventType === 'cta_click' && (body.ctaType === 'call' || body.ctaType === 'whatsapp')) ||
     typeof body.path !== 'string' ||
     !body.path.startsWith('/') ||
     body.path.includes('?') ||

@@ -21,9 +21,6 @@ const columns: AdminColumn<AdminStaffListRow>[] = [
     render: (row) => (
       <span className="block min-w-0">
         <span className="block break-words font-semibold">{row.name_bn}</span>
-        <span className="mt-0.5 block text-[11px] text-admin-muted">
-          নির্ধারিত কাজ: {Number(row.assigned_job_count ?? 0).toLocaleString('bn-BD')} টি
-        </span>
       </span>
     ),
   },

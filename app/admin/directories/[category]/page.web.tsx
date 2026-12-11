@@ -9,7 +9,12 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { StatCard, StatusPill } from '@/components/admin/StatCard';
 import { TablePager } from '@/components/admin/TablePager';
 import ServiceListingActions from '@/components/admin/ServiceListingActions';
-import { fetchServiceListings, parseListParams, type AdminServiceListingRow } from '@/lib/admin/queries';
+import {
+  fetchAdminListingContactStats,
+  fetchServiceListings,
+  parseListParams,
+  type AdminServiceListingRow,
+} from '@/lib/admin/queries';
 import { COACHING_CATEGORIES, COACHING_CLASSES, COACHING_SUBJECTS } from '@/lib/catalog-types';
 import { getAllMCCAreas } from '@/lib/locations';
 import { fetchAdminEngagementAnalytics } from '@/lib/admin/queries';
@@ -17,13 +22,25 @@ import { fetchAdminEngagementAnalytics } from '@/lib/admin/queries';
 export const dynamic = 'force-dynamic';
 
 const LABELS = {
+  vehicle: 'গাড়ি, অটো ও CNG',
   wifi: 'WiFi প্রদানকারী',
   coaching: 'কোচিং সেন্টার',
+  electrician: 'ইলেকট্রিশিয়ান',
+  plumber: 'প্লাম্বার',
+  ac_repair: 'AC মেরামত',
+  fridge_repair: 'ফ্রিজ মেরামত',
+  home_moving: 'বাসা পাল্টানো',
 } as const;
 
 const PUBLIC_PATH = {
+  vehicle: '/service-listings/gari',
   wifi: '/wifi',
   coaching: '/coaching',
+  electrician: '/service-listings/electrician',
+  plumber: '/service-listings/plumber',
+  ac_repair: '/service-listings/ac_repair',
+  fridge_repair: '/service-listings/fridge_repair',
+  home_moving: '/service-listings/home_moving',
 } as const;
 
 function categoryColumns(category: keyof typeof LABELS): AdminColumn<AdminServiceListingRow>[] {
@@ -61,12 +78,16 @@ function categoryColumns(category: keyof typeof LABELS): AdminColumn<AdminServic
       render: (row) => COACHING_CATEGORIES.find((item) => item.id === row.coaching_category)?.labelBn || 'উল্লেখ নেই',
     });
   }
+  if (category !== 'coaching' && category !== 'wifi' && category !== 'vehicle') {
+    columns.push({ key: 'contact', header: 'পাবলিক নম্বর', render: (row) => row.contact_phone_public ?? '—' });
+    columns.push({ key: 'services', header: 'সেবা', render: (row) => row.tags.join(', ') || 'উল্লেখ নেই' });
+  }
   columns.push({
     key: 'engagement',
-    header: 'ভিউ / কল চাপ',
+    header: 'ভিউ / কল / WhatsApp',
     render: (row) => (
       <span className="whitespace-nowrap text-xs text-admin-muted">
-        {row.views == null ? '—' : row.views.toLocaleString('bn-BD')} / {row.call_clicks == null ? '—' : row.call_clicks.toLocaleString('bn-BD')}
+        {row.views == null ? '—' : row.views.toLocaleString('bn-BD')} / {row.call_clicks == null ? '—' : row.call_clicks.toLocaleString('bn-BD')} / {row.whatsapp_clicks == null ? '—' : row.whatsapp_clicks.toLocaleString('bn-BD')}
       </span>
     ),
   });
@@ -112,11 +133,24 @@ export default async function AdminServiceListingsByCategoryPage({
   const { category: rawCategory } = await routeParams;
   if (!Object.prototype.hasOwnProperty.call(LABELS, rawCategory)) notFound();
   const category = rawCategory as keyof typeof LABELS;
+  const hasListingViewAnalytics = category === 'coaching' || category === 'wifi';
   const resolvedSearchParams = await searchParams;
   const params = parseListParams(resolvedSearchParams, { pageSize: 20 });
-  const [result, analytics] = await Promise.all([
+  const emptyAnalytics: Awaited<ReturnType<typeof fetchAdminEngagementAnalytics>> = {
+    directoryVisits: 0,
+    profileViews: 0,
+    callClicks: 0,
+    whatsappClicks: 0,
+    otherClicks: 0,
+    formSubmits: 0,
+    profiles: {},
+  };
+  const [result, analytics, contactStats] = await Promise.all([
     fetchServiceListings(params, category),
-    fetchAdminEngagementAnalytics(category),
+    category === 'coaching' || category === 'wifi'
+      ? fetchAdminEngagementAnalytics(category)
+      : Promise.resolve(emptyAnalytics),
+    fetchAdminListingContactStats(category),
   ]);
   if (result.unavailable) {
     return (
@@ -128,13 +162,26 @@ export default async function AdminServiceListingsByCategoryPage({
   }
   const taxonomies = category === 'coaching'
     ? [...COACHING_CLASSES, ...COACHING_SUBJECTS, ...COACHING_CATEGORIES]
-    : [];
+    : category === 'vehicle'
+      ? [{ id: 'গাড়ি', labelBn: 'গাড়ি' }, { id: 'অটো', labelBn: 'অটো' }, { id: 'CNG', labelBn: 'CNG' }]
+      : [];
   const areaOptions = getAllMCCAreas({ activeOnly: true }).map(({ id, nameBn }) => ({ value: id, label: nameBn }));
-  const rows = result.rows.map((row) => ({
-    ...row,
-    views: analytics.error ? null : analytics.profiles[row.slug]?.views ?? 0,
-    call_clicks: analytics.error ? null : analytics.profiles[row.slug]?.callClicks ?? 0,
-  }));
+  const rows = result.rows.map((row) => {
+    const slugStats = contactStats.data?.byContentId[row.slug];
+    const idStats = contactStats.data?.byContentId[row.id];
+    return {
+      ...row,
+      views: analytics.error || (category !== 'coaching' && category !== 'wifi')
+        ? null
+        : analytics.profiles[row.slug]?.views ?? 0,
+      call_clicks: contactStats.data
+        ? (slugStats?.callClicks ?? 0) + (idStats?.callClicks ?? 0)
+        : null,
+      whatsapp_clicks: contactStats.data
+        ? (slugStats?.whatsappClicks ?? 0) + (idStats?.whatsappClicks ?? 0)
+        : null,
+    };
+  });
 
   return (
     <>
@@ -150,10 +197,12 @@ export default async function AdminServiceListingsByCategoryPage({
         }
       />
       {analytics.error && <AdminError title="অ্যানালিটিক্স লোড করা যায়নি" message={analytics.error} className="mb-4" />}
+      {contactStats.error && <AdminError title="যোগাযোগের পরিসংখ্যান লোড করা যায়নি" message={contactStats.error} className="mb-4" />}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="ডিরেক্টরি ভিজিট" value={analytics.error ? '—' : analytics.directoryVisits} />
-        <StatCard label="মোট ভিউ" value={analytics.error ? '—' : analytics.profileViews} />
-        <StatCard label="কল বাটন চাপা" value={analytics.error ? '—' : analytics.callClicks} tone="good" />
+        <StatCard label="ডিরেক্টরি ভিজিট" value={!hasListingViewAnalytics || analytics.error ? '—' : analytics.directoryVisits} />
+        <StatCard label="মোট ভিউ" value={!hasListingViewAnalytics || analytics.error ? '—' : analytics.profileViews} />
+        <StatCard label="কল বাটন চাপা" value={contactStats.error ? '—' : contactStats.data?.callClicks ?? 0} tone="good" />
+        <StatCard label="WhatsApp ক্লিক" value={contactStats.error ? '—' : contactStats.data?.whatsappClicks ?? 0} />
         <StatCard label="মোট তালিকা" value={result.counts.total} />
         <StatCard label="প্রকাশিত" value={result.counts.active} tone="good" />
         <StatCard label="অপ্রকাশিত" value={result.counts.inactive} />

@@ -16,7 +16,6 @@ import { safeUUID } from './safe';
 import { toCamelObject } from './supabase/transform';
 import type {
   HomeTutorProfile,
-  ServiceRequestStatus,
   TutorAvailability,
   TutorProfileStatus,
   TutorReview,
@@ -33,33 +32,11 @@ import {
   mockAdminFetchTutorProfiles,
   mockAdminFetchTutorProfileById,
   mockAdminUpdateTutorProfile,
-  mockAdminFetchTutorRequests,
-  mockAdminUpdateTutorRequest,
 } from './home-tutor-mock';
 import { notifyCustomer, notifyAdminHub } from './notification-service';
 import { TUTOR_STATUS_META } from './home-tutor-types';
 import { DEMO_TUTOR_PROFILES, getDemoTutor as getDemoTutorProfile } from './home-tutor-demo-data';
 import { getSupabaseImageUrl } from './supabase-image';
-
-/** Normalized admin-console shape of a 'home-tutor' service request. */
-export interface AdminTutorRequest {
-  id: string;
-  customerId: string;
-  serviceSlug: 'home-tutor';
-  status: ServiceRequestStatus;
-  areaId: string;
-  addressLine: string;
-  contactName: string;
-  contactPhone: string;
-  preferredTime?: string;
-  details?: string;
-  serviceType?: string;
-  profileId?: string;
-  profileTitle?: string;
-  adminNotes?: string;
-  createdAt: string;
-  updatedAt?: string;
-}
 
 // ---------------------------------------------------------------------------
 // Mapping helpers
@@ -468,123 +445,6 @@ export async function adminUpdateTutorProfile(
   }
   const refreshed = await adminFetchTutorProfileById(id);
   return { success: true, profile: refreshed ?? undefined };
-}
-
-export async function adminFetchTutorRequests(): Promise<AdminTutorRequest[]> {
-  if (!isSupabaseConfigured) {
-    throw new Error('Supabase সংযুক্ত নেই; টিউটর রিকোয়েস্ট লোড করা যায়নি।');
-  }
-  const client = createClient();
-  if (!client) throw new Error('Supabase ক্লায়েন্ট তৈরি করা যায়নি; আবার চেষ্টা করুন।');
-  const { data, error } = await client
-    .from('service_requests')
-    .select('*')
-    .eq('service_slug', 'home-tutor')
-    .order('created_at', { ascending: false });
-  if (error) throw new Error(`টিউটর রিকোয়েস্ট লোড ব্যর্থ হয়েছে: ${error.message}`);
-  return (data || [])
-    .map((row: Record<string, unknown>) => {
-      const c = toCamelObject(row) as Record<string, unknown>;
-      return {
-        id: (c.id as string) || '',
-        customerId: (c.customerId as string) || '',
-        serviceSlug: 'home-tutor' as const,
-        status: (c.status as ServiceRequestStatus) || 'new',
-        areaId: (c.areaId as string) || '',
-        addressLine: (c.addressLine as string) || '',
-        contactName: (c.contactName as string) || '',
-        contactPhone: (c.contactPhone as string) || '',
-        preferredTime: (c.preferredTime as string) || undefined,
-        details: (c.details as string) || undefined,
-        serviceType: (c.serviceType as string) || undefined,
-        profileId: (c.profileId as string) || undefined,
-        profileTitle: (c.profileTitle as string) || undefined,
-        adminNotes: (c.adminNotes as string) || undefined,
-        createdAt: (c.createdAt as string) || '',
-        updatedAt: (c.updatedAt as string) || undefined,
-      } as AdminTutorRequest;
-    });
-}
-
-export async function adminFetchTutorRequestById(
-  id: string
-): Promise<AdminTutorRequest | null> {
-  if (!isSupabaseConfigured) {
-    throw new Error('Supabase সংযুক্ত নেই; রিকোয়েস্টের তথ্য লোড করা যায়নি।');
-  }
-  const client = createClient();
-  if (!client) throw new Error('Supabase ক্লায়েন্ট তৈরি করা যায়নি; আবার চেষ্টা করুন।');
-  const { data, error } = await client
-    .from('service_requests')
-    .select('*')
-    .eq('id', id)
-    .eq('service_slug', 'home-tutor')
-    .maybeSingle();
-  if (error) throw new Error(`রিকোয়েস্টের তথ্য লোড ব্যর্থ হয়েছে: ${error.message}`);
-  if (!data) return null;
-  const c = toCamelObject(data as Record<string, unknown>) as Record<string, unknown>;
-  return {
-    id: (c.id as string) || '',
-    customerId: (c.customerId as string) || '',
-    serviceSlug: 'home-tutor' as const,
-    status: (c.status as ServiceRequestStatus) || 'new',
-    areaId: (c.areaId as string) || '',
-    addressLine: (c.addressLine as string) || '',
-    contactName: (c.contactName as string) || '',
-    contactPhone: (c.contactPhone as string) || '',
-    preferredTime: (c.preferredTime as string) || undefined,
-    details: (c.details as string) || undefined,
-    serviceType: (c.serviceType as string) || undefined,
-    profileId: (c.profileId as string) || undefined,
-    profileTitle: (c.profileTitle as string) || undefined,
-    adminNotes: (c.adminNotes as string) || undefined,
-    createdAt: (c.createdAt as string) || '',
-    updatedAt: (c.updatedAt as string) || undefined,
-  } as AdminTutorRequest;
-}
-
-export async function adminUpdateTutorRequest(
-  id: string,
-  status: ServiceRequestStatus,
-  adminNotes?: string
-): Promise<{ success: boolean; request?: AdminTutorRequest; error?: string }> {
-  if (!isSupabaseConfigured) {
-    return { success: false, error: 'Supabase সংযুক্ত নেই; টিউটর রিকোয়েস্ট আপডেট করা যায়নি।' };
-  }
-  const client = createClient();
-  if (!client) return { success: false, error: 'Supabase সংযুক্ত নয়' };
-  const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
-  if (adminNotes !== undefined) patch.admin_notes = adminNotes;
-  const { data, error } = await client
-    .from('service_requests')
-    .update(patch)
-    .eq('id', id)
-    .eq('service_slug', 'home-tutor')
-    .select('*')
-    .single();
-  if (error || !data) {
-    return { success: false, error: error?.message || 'আপডেট ব্যর্থ হয়েছে' };
-  }
-  const c = toCamelObject(data as Record<string, unknown>) as Record<string, unknown>;
-  const request: AdminTutorRequest = {
-    id: (c.id as string) || '',
-    customerId: (c.customerId as string) || '',
-    serviceSlug: 'home-tutor',
-    status: (c.status as ServiceRequestStatus) || 'new',
-    areaId: (c.areaId as string) || '',
-    addressLine: (c.addressLine as string) || '',
-    contactName: (c.contactName as string) || '',
-    contactPhone: (c.contactPhone as string) || '',
-    preferredTime: (c.preferredTime as string) || undefined,
-    details: (c.details as string) || undefined,
-    serviceType: (c.serviceType as string) || undefined,
-    profileId: (c.profileId as string) || undefined,
-    profileTitle: (c.profileTitle as string) || undefined,
-    adminNotes: (c.adminNotes as string) || undefined,
-    createdAt: (c.createdAt as string) || '',
-    updatedAt: (c.updatedAt as string) || undefined,
-  };
-  return { success: true, request };
 }
 
 // ---------------------------------------------------------------------------

@@ -726,7 +726,7 @@ export default function HomeTutorSetupPage() {
                 required
               />
               <p className="text-[11px] text-ink-400 mt-1">
-                এই নম্বরে শুধুমাত্র ময়মনসিংহ সেবা অ্যাডমিন টিম টিউশন রিকোয়েস্ট সমন্বয় করতে যোগাযোগ করবে।
+                অনুমোদিত প্রোফাইল থেকে শিক্ষার্থী ও অভিভাবক কল বা WhatsApp বাটনে যোগাযোগ করতে পারবেন; নম্বরটি সরাসরি দেখানো হবে না।
               </p>
             </div>
             </SectionCard>

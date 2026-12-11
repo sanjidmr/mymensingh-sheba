@@ -21,19 +21,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
     if (
       user.role !== 'admin' &&
-      user.role !== 'news_editor' &&
       !isOnboardingComplete(user)
     ) {
       router.replace('/onboarding');
       return;
     }
-    // A verified admin or news editor belongs in their own area, never in the
+    // A verified admin belongs in their own area, never in the
     // customer dashboard.
     if (user.role === 'admin') {
       router.replace(ADMIN_HOME);
-    }
-    if (user.role === 'news_editor') {
-      router.replace('/news/editor');
     }
   }, [authRestoreError, isLoading, user, router]);
 
@@ -44,7 +40,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     isLoading ||
     !user ||
     user.role === 'admin' ||
-    user.role === 'news_editor' ||
     !isOnboardingComplete(user)
   ) {
     return <SplashScreen />;

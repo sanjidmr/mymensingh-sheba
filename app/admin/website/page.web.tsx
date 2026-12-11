@@ -99,7 +99,6 @@ export default async function AdminWebsitePage() {
           <div className="flex flex-wrap gap-2 text-sm">
             <Link href="/admin/hero" className="inline-flex min-h-10 items-center rounded-md border border-admin-border px-3 font-semibold text-admin-navy hover:bg-admin-page">হিরো স্লাইড পরিচালনা</Link>
             <Link href="/admin/media" className="inline-flex min-h-10 items-center rounded-md border border-admin-border px-3 font-semibold text-admin-navy hover:bg-admin-page">মিডিয়া লাইব্রেরি</Link>
-            <Link href="/admin/posts?kind=news" className="inline-flex min-h-10 items-center rounded-md border border-admin-border px-3 font-semibold text-admin-navy hover:bg-admin-page">Featured পোস্ট</Link>
           </div>
         </Panel>
       </div>

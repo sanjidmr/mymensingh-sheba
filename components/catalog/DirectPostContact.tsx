@@ -3,7 +3,7 @@
 import { Loader2, MessageCircle, Phone } from 'lucide-react';
 import { LIGHT_FOCUS } from '@/components/about/AboutSectionBits';
 import { formatPhone, resolveBangladeshContact } from '@/lib/bangladesh-phone';
-import { trackCtaClick } from '@/lib/site-analytics';
+import { trackProviderContact } from '@/lib/site-analytics';
 
 export default function DirectPostContact({
   phone,
@@ -44,7 +44,7 @@ export default function DirectPostContact({
             {callHref && (
               <a
                 href={callHref}
-                onClick={() => trackCtaClick({ ctaType: 'call', category, contentId: slug, routeKind: 'post' })}
+                onClick={() => trackProviderContact('community_post', slug, 'call')}
                 className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-3 text-sm font-bold text-white hover:bg-brand-800 ${LIGHT_FOCUS}`}
               >
                 <Phone className="h-4 w-4" aria-hidden="true" /> কল করুন
@@ -55,7 +55,7 @@ export default function DirectPostContact({
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => trackCtaClick({ ctaType: 'whatsapp', category, contentId: slug, routeKind: 'post' })}
+                onClick={() => trackProviderContact('community_post', slug, 'whatsapp')}
                 className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-brand-200 px-3 text-center text-xs font-bold leading-tight text-brand-800 hover:bg-brand-50 ${LIGHT_FOCUS}`}
               >
                 <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" /> WhatsApp-এ মেসেজ দিন

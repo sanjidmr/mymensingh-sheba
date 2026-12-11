@@ -21,7 +21,6 @@ export const SERVICE_REDIRECTS: ServiceRedirectMap[] = [
   { slug: 'ac-fridge', target: '/ac-fridge' },
   { slug: 'buysell', target: '/buy-sell' },
   { slug: 'jobs', target: '/jobs' },
-  { slug: 'news', target: '/news' },
   { slug: 'wifi', target: '/wifi' },
   { slug: 'coaching', target: '/coaching' },
   { slug: 'police', target: '/services?q=%E0%A6%AA%E0%A7%81%E0%A6%B2%E0%A6%BF%E0%A6%B6' },

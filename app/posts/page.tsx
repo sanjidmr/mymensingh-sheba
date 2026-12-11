@@ -4,7 +4,7 @@ import PostsFeed from '@/components/posts/PostsFeed';
 /**
  * `/posts` — the community feed.
  *
- * One route for everything the community published: news, jobs, buy-sell and
+ * One route for everything the community published: jobs and buy-sell and
  * the service/other desks, filterable at the top of the page. The feed itself
  * is a client component (the rows arrive from Supabase after hydration), so
  * this wrapper exists to carry the route's metadata and keep the page
@@ -14,12 +14,12 @@ import PostsFeed from '@/components/posts/PostsFeed';
  * render the Navbar alone — see `components/directory/DirectoryShell.tsx`.
  */
 export const metadata: Metadata = {
-  title: 'স্থানীয় খবর ও ঘোষণা',
+  title: 'কেনাবেচা, চাকরি, কোচিং ও WiFi সার্ভিস',
   description:
     'ময়মনসিংহের মানুষদের প্রকাশিত খবর, চাকরি, কেনাবেচা ও সেবার পোস্ট — ক্যাটাগরি অনুযায়ী সাজানো কমিউনিটি ফিড।',
   alternates: { canonical: '/posts' },
   openGraph: {
-    title: 'স্থানীয় খবর ও ঘোষণা — Mymensingh Sheba',
+    title: 'কেনাবেচা, চাকরি, কোচিং ও WiFi সার্ভিস — Mymensingh Sheba',
     description:
       'ময়মনসিংহের মানুষদের প্রকাশিত খবর, চাকরি, কেনাবেচা ও সেবার পোস্ট এক জায়গায়।',
     url: '/posts',

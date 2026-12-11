@@ -27,7 +27,6 @@ const LABELS: Record<string, string> = {
   closed: 'বন্ধ',
   customer: 'গ্রাহক',
   admin: 'অ্যাডমিন',
-  news_editor: 'নিউজ এডিটর',
   service: 'সার্ভিস',
   vehicle: 'যানবাহন',
   blood: 'রক্ত',
@@ -110,16 +109,11 @@ export default function WebsiteBusinessAnalytics({
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4">
         <BusinessMetricList
           title="কমিউনিটি পোস্ট"
           description="new: সময়সীমায় তৈরি, published: published_at সময়সীমায়, pending: সময়সীমায় তৈরি বর্তমান অপেক্ষমাণ, current: সর্বমোট বর্তমান অবস্থা।"
           rows={data.posts}
-        />
-        <BusinessMetricList
-          title="জমা হওয়া service request"
-          description="নির্বাচিত সময়ে তৈরি request; service type ও বর্তমান status অনুযায়ী।"
-          rows={data.requests}
         />
       </div>
 

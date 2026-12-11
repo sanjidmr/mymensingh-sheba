@@ -17,13 +17,12 @@ import {
   CalendarDays,
   Share2,
 } from 'lucide-react';
-import { adminFetchStaffProfileById, adminFetchStaffRequests, resolveStaffImageUrl } from '@/lib/staff-service';
+import { adminFetchStaffProfileById, resolveStaffImageUrl } from '@/lib/staff-service';
 import type { StaffProfile } from '@/lib/staff-types';
-import { STAFF_SERVICE_UI, STAFF_REQUEST_STATUS_INFO, formatExperienceBn } from '@/lib/staff-types';
+import { STAFF_SERVICE_UI, formatExperienceBn } from '@/lib/staff-types';
 import { STAFF_AVAILABILITY_LABELS, STAFF_WORK_MODE_LABELS } from '@/lib/staff-types';
 import { STAFF_ACCENT_CLASSES, staffWorkTypeLabels } from '@/lib/staff-labels';
 import { getAreaById } from '@/lib/locations';
-import type { StaffRequest } from '@/lib/staff-types';
 import { AdminError, AdminLoading } from '@/components/admin/States';
 
 interface AdminStaffProfileDetailProps {
@@ -34,7 +33,6 @@ export default function AdminStaffProfileDetailPage({ params }: AdminStaffProfil
   const { id } = use(params);
 
   const [profile, setProfile] = useState<StaffProfile | null>(null);
-  const [requests, setRequests] = useState<StaffRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -42,14 +40,10 @@ export default function AdminStaffProfileDetailPage({ params }: AdminStaffProfil
     if (!id) return;
     let active = true;
     (async () => {
-      const [profileData, reqData] = await Promise.all([
-        adminFetchStaffProfileById(id),
-        adminFetchStaffRequests(),
-      ]);
+      const profileData = await adminFetchStaffProfileById(id);
       if (!active) return;
       if (!profileData) setError('প্রোফাইল পাওয়া যায়নি।');
       setProfile(profileData);
-      setRequests(reqData.filter((r) => r.profileId === id));
       setLoading(false);
     })().catch((err: unknown) => {
       if (!active) return;
@@ -238,39 +232,6 @@ export default function AdminStaffProfileDetailPage({ params }: AdminStaffProfil
               </p>
             </div>
 
-            {/* Requests */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5">
-              <h3 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-emerald-700" />
-                সার্ভিস অনুরোধ ({requests.length})
-              </h3>
-              {requests.length === 0 ? (
-                <p className="text-xs text-slate-500">এই কর্মীর জন্য এখনও কোনো সার্ভিস অনুরোধ নেই।</p>
-              ) : (
-                <div className="space-y-3">
-                  {requests.map((req) => (
-                    <div key={req.id} className="p-3 rounded-xl border border-slate-100 bg-slate-50/50">
-                      <div className="flex flex-wrap items-center gap-2 justify-between">
-                        <span className="text-xs font-bold text-slate-900">{req.customerName}</span>
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap ${
-                            STAFF_REQUEST_STATUS_INFO[req.status]?.badgeClass || 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {STAFF_REQUEST_STATUS_INFO[req.status]?.labelBn || req.status}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-600 mt-1">
-                        {req.customerPhone} • {new Date(req.createdAt).toLocaleDateString('bn-BD')}
-                      </p>
-                      {req.description && (
-                        <p className="text-[11px] text-slate-700 mt-1">{req.description}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Contact panel */}

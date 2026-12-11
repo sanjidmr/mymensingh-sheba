@@ -64,9 +64,7 @@ export default function AuthCallbackContent() {
         const role =
           profile.role === 'admin'
             ? 'admin'
-            : profile.role === 'news_editor'
-              ? 'news_editor'
-              : 'customer';
+            : 'customer';
         const requested = isSafeInternalPath(nextParam) ? nextParam : null;
         const needsOnboarding =
           role === 'customer' &&

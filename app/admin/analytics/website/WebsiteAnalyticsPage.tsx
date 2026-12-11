@@ -15,9 +15,7 @@ import { PageHeader, Panel } from '@/components/admin/PageHeader';
 import { AdminEmpty, AdminError } from '@/components/admin/States';
 import AnalyticsAutoRefresh from '@/components/admin/AnalyticsAutoRefresh';
 import WebsiteBusinessAnalytics from '@/components/admin/WebsiteBusinessAnalytics';
-import NewsAnalyticsPanel from '@/components/admin/NewsAnalyticsPanel';
 import { resolveAnalyticsDateRange } from '@/lib/admin/analytics-date';
-import { fetchNewsAnalytics } from '@/lib/admin/news-analytics';
 import {
   CTA_TYPE_LABELS,
   DEVICE_LABELS,
@@ -29,7 +27,6 @@ import {
 import type {
   WebsiteAnalyticsData,
   WebsiteAnalyticsRow,
-  WebsiteAnalyticsServiceCtaRow,
 } from '@/lib/admin/website-analytics';
 
 export const dynamic = 'force-dynamic';
@@ -42,13 +39,6 @@ type SearchParams = Promise<{
   eventType?: string;
   range?: string;
 }>;
-
-const SERVICE_CATEGORY_SLUGS = new Set([
-  'electrician',
-  'plumber',
-  'basha-paltano',
-  'ac-fridge',
-]);
 
 function bn(value: number): string {
   return value.toLocaleString('bn-BD');
@@ -178,59 +168,6 @@ function TrendBars({
                     ভিজিটর {bn(point.visitors)}
                   </span>
                 )}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-function ServiceCtaCtr({
-  categories,
-  ctas,
-}: {
-  categories: WebsiteAnalyticsRow[];
-  ctas: WebsiteAnalyticsServiceCtaRow[];
-}) {
-  // Pair the two measured sets by category. Only service pages are used as the
-  // denominator — a "সেবা নিন" press divided by every page view on the site
-  // would be a ratio with no meaning.
-  const clickByCategory = new Map<string, number>();
-  for (const cta of ctas) {
-    if (!cta.category) continue;
-    clickByCategory.set(cta.category, (clickByCategory.get(cta.category) ?? 0) + cta.count);
-  }
-  const rows = categories
-    .filter((row) => SERVICE_CATEGORY_SLUGS.has(row.key) && row.count > 0)
-    .map((row) => ({
-      key: row.key,
-      views: row.count,
-      clicks: clickByCategory.get(row.key) ?? 0,
-    }));
-
-  return (
-    <Panel
-      title="“সেবা নিন” ক্লিক-থ্রু হার"
-      description="সার্ভিস পেজ ভিউ-এর তুলনায় বাটন চাপার হার। এটি অনুরোধ সম্পন্ন হওয়ার হার নয় — শুধু বাটন চাপা।"
-    >
-      {rows.length === 0 ? (
-        <p className="text-sm text-admin-muted">গণনার জন্য যথেষ্ট ডেটা নেই।</p>
-      ) : (
-        <div className="divide-y divide-admin-border">
-          {rows.map((row) => (
-            <div key={row.key} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-              <span className="min-w-0 break-words text-sm text-admin-text">
-                {labelFor(row.key, SERVICE_LABELS)}
-              </span>
-              <span className="shrink-0 text-right text-sm tabular-nums text-admin-navy">
-                <strong className="font-semibold">
-                  {percent(row.clicks, row.views) ?? '—'}%
-                </strong>
-                <span className="ml-1 text-xs font-normal text-admin-muted">
-                  ({bn(row.clicks)}/{bn(row.views)})
-                </span>
               </span>
             </div>
           ))}
@@ -452,40 +389,6 @@ function WebsiteAnalyticsSections({ data }: { data: WebsiteAnalyticsData }) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel
-          title="“সেবা নিন” বাটন — সর্বাধিক চাপা"
-          description="path ও ক্যাটাগরি অনুযায়ী বাটন চাপার সংখ্যা।"
-        >
-          {data.serviceCtas.length === 0 ? (
-            <p className="text-sm text-admin-muted">এই সময়সীমায় কোনো “সেবা নিন” ক্লিক নেই।</p>
-          ) : (
-            <div className="divide-y divide-admin-border">
-              {data.serviceCtas.map((row, index) => (
-                <div
-                  key={`${row.key}-${index}`}
-                  className="flex min-w-0 items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                >
-                  <span className="min-w-0 break-words text-sm text-admin-text">
-                    {row.key}
-                    {row.category && (
-                      <span className="ml-1 text-xs text-admin-muted">
-                        · {labelFor(row.category, SERVICE_LABELS)}
-                      </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-admin-navy">
-                    {bn(row.count)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Panel>
-
-        <ServiceCtaCtr categories={data.topCategories} ctas={data.serviceCtas} />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
         <RankedList
           title="ডিভাইস (সেশন অনুযায়ী)"
           description="স্ক্রিন প্রস্থ থেকে অনুমান; বন্ধনীতে ইউনিক ভিজিটর।"
@@ -502,23 +405,6 @@ function WebsiteAnalyticsSections({ data }: { data: WebsiteAnalyticsData }) {
 
       <ToLetPanel data={data} />
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <RankedList
-          title="সফল সার্ভিস অনুরোধ (তথ্যভাণ্ডারে)"
-          description="service_requests টেবিলে নির্বাচিত সময়ে জমা হওয়া প্রকৃত অনুরোধ, service slug অনুযায়ী।"
-          rows={data.requests.serviceRequests}
-          labelMap={SERVICE_LABELS}
-          emptyText="এই সময়ে কোনো সেবা অনুরোধ জমা হয়নি।"
-        />
-        <Panel
-          title="সফল যানবাহন অনুরোধ"
-          description="vehicle_requests টেবিলে নির্বাচিত সময়ে জমা হওয়া প্রকৃত অনুরোধ।"
-        >
-          <p className="text-2xl font-bold tabular-nums text-admin-text">
-            {bn(data.requests.vehicleRequests)}
-          </p>
-        </Panel>
-      </div>
     </>
   );
 }
@@ -530,10 +416,9 @@ export default async function WebsiteAnalyticsPageContent({ searchParams }: { se
   const route = params.route?.trim() || undefined;
   const eventType = params.eventType || undefined;
 
-  const [result, businessResult, newsResult] = await Promise.all([
+  const [result, businessResult] = await Promise.all([
     fetchWebsiteAnalytics({ from, to, category, route, eventType }),
     fetchWebsiteBusinessAnalytics({ from, to }),
-    fetchNewsAnalytics({ from, to }),
   ]);
   const presetHref = (range: 'today' | 'yesterday' | '7d' | '30d') => {
     const query = new URLSearchParams({ range });
@@ -624,7 +509,7 @@ export default async function WebsiteAnalyticsPageContent({ searchParams }: { se
             type="text"
             name="route"
             defaultValue={route ?? ''}
-            placeholder="যেমন: /news/my-post"
+            placeholder="যেমন: /tolet/listing-id"
             className="min-h-10 rounded-md border border-admin-border bg-white px-3 text-sm text-admin-text focus:outline-none focus:ring-2 focus:ring-admin-navy/30"
           />
         </label>
@@ -665,7 +550,6 @@ export default async function WebsiteAnalyticsPageContent({ searchParams }: { se
       ) : (
         <AdminError title="তথ্য লোড করা যায়নি" message="কোনো অ্যানালিটিক্স ডেটা ফেরত আসেনি।" />
       )}
-      <NewsAnalyticsPanel data={newsResult.data} error={newsResult.error} showArticleTable />
       {!result.error && (businessResult.error ? (
         <AdminError
           title={businessResult.unavailable ? 'ব্যবসায়িক মেট্রিক অনুপলভ্য' : 'ব্যবসায়িক তথ্য লোড করা যায়নি'}

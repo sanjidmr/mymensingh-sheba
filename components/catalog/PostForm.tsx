@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Create / edit form for a user-authored post (news, job, buy-sell).
+ * Create / edit form for a user-authored job or buy-sell post.
  *
  * One form serves all three kinds. The fields a reader must fill genuinely
  * differ per kind — a job needs a salary band, a marketplace item needs a price
@@ -42,7 +42,6 @@ import {
   JOB_TYPES,
   MARKET_CATEGORIES,
   MARKET_CONDITIONS,
-  NEWS_CATEGORIES,
   tagLabels,
   uniqueSlug,
   type CommunityPost,
@@ -50,14 +49,11 @@ import {
 } from '@/lib/catalog-types';
 
 const KIND_META: Record<PostKind, { title: string; noun: string }> = {
-  news: { title: 'সংবাদ পোস্ট', noun: 'সংবাদ' },
   job: { title: 'চাকরির খবর', noun: 'চাকরি' },
   buy_sell: { title: 'বিক্রয়ের পোস্ট', noun: 'পণ্য' },
 };
 
-/** Public route for each post kind — `news` and `job` are not the same string. */
 export const KIND_ROUTE: Record<PostKind, string> = {
-  news: '/news',
   job: '/jobs',
   buy_sell: '/buy-sell',
 };
@@ -483,13 +479,10 @@ export default function PostForm({
     const title = values.title.trim();
     if (!title) next.title = 'শিরোনাম লিখুন।';
 
-    if (kind !== 'news' && !values.summary.trim()) {
+    if (!values.summary.trim()) {
       next.summary = kind === 'job'
         ? 'চাকরির সংক্ষিপ্ত বিবরণ লিখুন।'
         : 'পণ্যের সংক্ষিপ্ত বিবরণ লিখুন।';
-    }
-    if (kind === 'news' && values.body.trim().length < 40) {
-      next.body = 'সংবাদের মূল বিষয়বস্তু কমপক্ষে ৪০ অক্ষরের হতে হবে।';
     }
     if (kind === 'buy_sell') {
       if (!values.category.trim()) next.category = 'ক্যাটাগরি লিখুন।';
@@ -509,7 +502,7 @@ export default function PostForm({
       // "Samsung phone, 45000" is indistinguishable from a scam, and it is the
       // single strongest predictor of one — a buyer cannot judge condition,
       // size or damage from a description. It is required for buy_sell only,
-      // because a news article legitimately runs without a photo.
+      // because jobs do not use product photos.
       if (photos.length === 0) next.photos = 'পণ্যের অন্তত একটি ছবি দিন।';
 
       // The seller's number is required here for the same reason: a listing a
@@ -608,14 +601,13 @@ export default function PostForm({
         kind,
         titleBn: values.title.trim(),
         summaryBn: values.summary.trim() || undefined,
-        bodyBn: kind === 'news' ? values.body.trim() || undefined : undefined,
         coverImageUrl: urls[0] || undefined,
         gallery: urls.slice(1),
         category: values.category.trim() || undefined,
         areaId: values.areaId || undefined,
         tags: allTags,
         authorName: editing?.authorName,
-        phone: contactPhone ?? (kind === 'news' ? editing?.phone : undefined),
+        phone: contactPhone ?? undefined,
         whatsappNumber:
           kind === 'buy_sell' || kind === 'job' ? whatsappPhone : undefined,
         status: 'pending' as const,
@@ -664,11 +656,7 @@ export default function PostForm({
             draftCleanupFailed = true;
           }
         }
-        if (kind === 'news') {
-          router.push(
-            `/dashboard/posts?submitted=${encodeURIComponent(result.data.slug)}${draftCleanupFailed ? `&draftCleanup=${kind}` : ''}`
-          );
-        } else {
+        {
           const submittedSummary = [
             `শিরোনাম: ${values.title.trim()}`,
             values.category ? `ক্যাটাগরি: ${
@@ -1006,9 +994,9 @@ export default function PostForm({
           <Field
             id="summary"
             label="সংক্ষিপ্ত বিবরণ"
-            required={kind !== 'news'}
+            required
             error={errors.summary}
-            hint={kind !== 'news' ? 'পোস্টের বিবরণ লিখুন।' : undefined}
+            hint="পোস্টের বিবরণ লিখুন।"
           >
             <textarea
               id="field-summary"
@@ -1016,59 +1004,19 @@ export default function PostForm({
               onChange={(e) => set('summary', e.target.value)}
               rows={2}
               maxLength={300}
-              required={kind !== 'news'}
+              required
               aria-invalid={Boolean(errors.summary)}
               className={inputClass(Boolean(errors.summary))}
             />
           </Field>
 
-          {/*
-            Only news carries a long body now. A job or a marketplace item is a
-            short set of facts, and the old "বিস্তারিত" box on the job form was
-            the field members filled last and least usefully — the vacancy text
-            belongs in the summary and the facts. News keeps its article body.
-          */}
-          {kind === 'news' && (
-            <Field id="body" label="সংবাদের বিষয়বস্তু" required error={errors.body}>
-              <textarea
-                id="field-body"
-                value={values.body}
-                onChange={(e) => set('body', e.target.value)}
-                rows={6}
-                maxLength={6000}
-                aria-invalid={Boolean(errors.body)}
-                className={inputClass(Boolean(errors.body))}
-              />
-            </Field>
-          )}
-
-          {/* News and marketplace categories use the same identifiers as their directory filters. */}
           <Field
             id="category"
-            label={kind === 'news' ? 'বিভাগ' : 'ক্যাটাগরি'}
-            required={kind !== 'news'}
+            label="ক্যাটাগরি"
+            required
             error={errors.category}
           >
-            {kind === 'news' ? (
-              <select
-                id="field-category"
-                value={values.category}
-                onChange={(e) => set('category', e.target.value)}
-                aria-invalid={Boolean(errors.category)}
-                className={inputClass(Boolean(errors.category))}
-              >
-                <option value="">বেছে নিন</option>
-                {values.category &&
-                  !NEWS_CATEGORIES.some((category) => category.id === values.category) && (
-                    <option value={values.category}>{values.category} (বর্তমান)</option>
-                  )}
-                {NEWS_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.labelBn}
-                  </option>
-                ))}
-              </select>
-            ) : kind === 'buy_sell' ? (
+            {kind === 'buy_sell' ? (
               <select
                 id="field-category"
                 value={values.category}
@@ -1461,11 +1409,6 @@ export default function PostForm({
               )}
               <h2 className="text-base font-extrabold text-ink-900">{values.title.trim() || 'আপনার শিরোনাম'}</h2>
               {values.summary.trim() && <p className="mt-1 text-sm text-ink-600">{values.summary}</p>}
-              {kind === 'news' && (
-                <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-700">
-                  {values.body || 'সংবাদের বিষয়বস্তু এখানে দেখা যাবে।'}
-                </p>
-              )}
               {values.price && <p className="mt-2 font-extrabold text-brand-700">৳ {values.price}</p>}
               {values.organization && <p className="mt-2 text-xs text-ink-500">{values.organization}</p>}
             </section>

@@ -1,19 +1,15 @@
 import type { Metadata } from 'next';
-import ServiceRequestPage from '@/components/service-request/ServiceRequestPage';
-import { SERVICE_REQUEST_PAGES } from '@/lib/service-request-pages';
-import { getServiceRequestPageConfig } from '@/lib/service-request-pages.server';
+import { redirect } from 'next/navigation';
 import { resolveServiceMetadata } from '@/lib/service-seo';
-
-const config = SERVICE_REQUEST_PAGES['basha-paltano'];
 
 export async function generateMetadata(): Promise<Metadata> {
   return resolveServiceMetadata('home-moving', {
-    title: config.metaTitle,
-    description: config.metaDescription,
+    title: 'বাসা পাল্টানো — ময়মনসিংহ শেবা',
+    description: 'ময়মনসিংহের বাসা স্থানান্তর সেবাদাতাদের তালিকা দেখুন এবং সরাসরি যোগাযোগ করুন।',
     canonical: '/basha-paltano',
   });
 }
 
-export default async function BashaPaltanoRequestPage() {
-  return <ServiceRequestPage config={await getServiceRequestPageConfig('basha-paltano')} />;
+export default function BashaPaltanoPage() {
+  redirect('/service-listings/home_moving');
 }

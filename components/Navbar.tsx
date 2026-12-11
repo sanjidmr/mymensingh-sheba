@@ -57,7 +57,7 @@ export default function Navbar({ hideOnScroll = false }: { hideOnScroll?: boolea
   // The homepage navbar is transparent at the top and adapts to a soft cream
   // blur after scrolling so content never collides with the links.
   const onHome = pathname === '/';
-  const showUtilityBar = ['/','/about','/contact','/how-it-works','/mymensingh'].includes(pathname);
+  const showUtilityBar = ['/','/about','/contact','/mymensingh'].includes(pathname);
   useEffect(() => {
     const onScroll = () => {
       const currentY = window.scrollY;
@@ -176,7 +176,7 @@ export default function Navbar({ hideOnScroll = false }: { hideOnScroll?: boolea
               {!isAdmin && <PostMenuButton />}
               {!isAdmin && <NotificationBell />}
               <Link
-                href={isAdmin ? '/admin' : '/profile'}
+                href={isAdmin ? '/admin' : '/dashboard'}
                 aria-label={isAdmin ? 'অ্যাডমিন প্যানেল' : 'আমার প্রোফাইল'}
                 className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-200 bg-white py-1.5 pl-1.5 pr-2 transition-colors hover:bg-brand-100/40 xl:gap-2 xl:pr-3"
               >

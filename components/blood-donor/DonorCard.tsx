@@ -33,7 +33,7 @@ import { formatLastDonation } from '@/lib/blood-donor-types';
 import { getAreaById } from '@/lib/locations';
 import type { BloodDonorProfile } from '@/lib/supabase/types';
 import { useAuth } from '@/lib/auth-context';
-import { trackCtaClick, trackProfileView } from '@/lib/site-analytics';
+import { trackProviderContact, trackProfileView } from '@/lib/site-analytics';
 
 export interface DonorCardProps {
   donor: BloodDonorProfile;
@@ -173,12 +173,7 @@ export default function DonorCard({ donor }: DonorCardProps) {
       aria-label={`${donor.fullName} (${donor.bloodGroup}) — কল করুন`}
       onClick={() => {
         if (!donor.isDemo) {
-          trackCtaClick({
-            ctaType: 'call',
-            category: 'blood-donor',
-            contentId: donor.id,
-            routeKind: 'directory',
-          });
+          trackProviderContact('blood_donor', donor.id, 'call');
         }
       }}
       className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 text-sm font-extrabold text-white transition-colors hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2"

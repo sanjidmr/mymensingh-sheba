@@ -1,4 +1,10 @@
-import { fetchAdminEngagementAnalytics, fetchPosts, fetchPostCounts, parseListParams } from '@/lib/admin/queries';
+import {
+  fetchAdminEngagementAnalytics,
+  fetchAdminListingContactStats,
+  fetchPosts,
+  fetchPostCounts,
+  parseListParams,
+} from '@/lib/admin/queries';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { AdminTable, type AdminColumn } from '@/components/admin/AdminTable';
 import { TablePager } from '@/components/admin/TablePager';
@@ -14,25 +20,28 @@ import { JOB_TYPES } from '@/lib/catalog-types';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowUpRight, Plus } from 'lucide-react';
-import { MARKET_CATEGORIES, NEWS_CATEGORIES, bnTaka, tagLabel } from '@/lib/catalog-types';
+import { MARKET_CATEGORIES, bnTaka, tagLabel } from '@/lib/catalog-types';
 import { getAllMCCAreas } from '@/lib/locations';
 
 export const dynamic = 'force-dynamic';
 
 const KIND_LABEL: Record<AdminPostRow['kind'], string> = {
-  news: 'খবর',
   job: 'চাকরি',
   buy_sell: 'কেনাবেচা',
 };
 
 const KIND_ROUTES = [
   { value: '', label: 'সব পোস্ট', href: '/admin/posts' },
-  { value: 'news', label: 'সংবাদ', href: '/admin/posts?kind=news' },
   { value: 'job', label: 'চাকরি', href: '/admin/posts?kind=job' },
   { value: 'buy_sell', label: 'কেনাবেচা', href: '/admin/posts?kind=buy_sell' },
 ];
 
-const columns: AdminColumn<AdminPostRow>[] = [
+type AdminPostTableRow = AdminPostRow & {
+  call_clicks: number | null;
+  whatsapp_clicks: number | null;
+};
+
+const columns: AdminColumn<AdminPostTableRow>[] = [
   {
     key: 'image',
     header: 'ছবি',
@@ -133,6 +142,17 @@ const columns: AdminColumn<AdminPostRow>[] = [
     ),
   },
   {
+    key: 'engagement',
+    header: 'কল / WhatsApp',
+    render: (row) => (
+      <span className="whitespace-nowrap text-xs tabular-nums text-admin-muted">
+        {row.call_clicks == null ? '—' : row.call_clicks.toLocaleString('bn-BD')}
+        {' / '}
+        {row.whatsapp_clicks == null ? '—' : row.whatsapp_clicks.toLocaleString('bn-BD')}
+      </span>
+    ),
+  },
+  {
     key: 'actions',
     header: '',
     headerClassName: 'w-1 text-right',
@@ -148,25 +168,51 @@ export default async function AdminPostsPage({
 }) {
   const resolvedSearchParams = await searchParams;
   const params = parseListParams(resolvedSearchParams, { pageSize: 20 });
-  const selectedKind = (['news', 'job', 'buy_sell'] as const).find((kind) => kind === params.kind);
-  const [result, summary, analytics] = await Promise.all([
+  const selectedKind = (['job', 'buy_sell'] as const).find((kind) => kind === params.kind);
+  const [result, summary, analytics, jobContactStats, buySellContactStats] = await Promise.all([
     fetchPosts(params),
     fetchPostCounts(selectedKind),
     fetchAdminEngagementAnalytics(selectedKind ?? 'posts'),
+    fetchAdminListingContactStats('job'),
+    fetchAdminListingContactStats('buy_sell'),
   ]);
-  const categoryOptions = selectedKind === 'news'
-    ? NEWS_CATEGORIES
-    : selectedKind === 'buy_sell'
-      ? MARKET_CATEGORIES
-      : [];
+  const categoryOptions = selectedKind === 'buy_sell' ? MARKET_CATEGORIES : [];
   const pageTitle = selectedKind ? KIND_LABEL[selectedKind] : 'পোস্ট';
+  const selectedContactStats = selectedKind === 'job'
+    ? jobContactStats
+    : selectedKind === 'buy_sell'
+      ? buySellContactStats
+      : null;
+  const contactStatsUnavailable = selectedContactStats
+    ? !selectedContactStats.data
+    : !jobContactStats.data || !buySellContactStats.data;
+  const contactStatsError = selectedContactStats?.error ??
+    jobContactStats.error ??
+    buySellContactStats.error;
+  const totalCallClicks = selectedContactStats?.data?.callClicks ??
+    (jobContactStats.data?.callClicks ?? 0) + (buySellContactStats.data?.callClicks ?? 0);
+  const totalWhatsappClicks = selectedContactStats?.data?.whatsappClicks ??
+    (jobContactStats.data?.whatsappClicks ?? 0) + (buySellContactStats.data?.whatsappClicks ?? 0);
+  const rows: AdminPostTableRow[] = result.rows.map((row) => ({
+    ...row,
+    call_clicks: contactStatsUnavailable ? null : (
+      row.kind === 'job'
+        ? jobContactStats.data?.byContentId[row.slug]?.callClicks
+        : buySellContactStats.data?.byContentId[row.slug]?.callClicks
+    ) ?? 0,
+    whatsapp_clicks: contactStatsUnavailable ? null : (
+      row.kind === 'job'
+        ? jobContactStats.data?.byContentId[row.slug]?.whatsappClicks
+        : buySellContactStats.data?.byContentId[row.slug]?.whatsappClicks
+    ) ?? 0,
+  }));
 
   if (result.unavailable) {
     return (
       <>
         <PageHeader
           title={pageTitle}
-          description="সংবাদ, চাকরি ও কেনাবেচা পোস্ট পরিচালনা করুন।"
+          description="চাকরি ও কেনাবেচার পোস্ট পরিচালনা করুন।"
         />
         <AdminError
           title={result.error ? 'পোস্ট লোড করা যায়নি' : 'ডেটাবেজ সংযুক্ত নেই'}
@@ -219,15 +265,16 @@ export default async function AdminPostsPage({
           <StatCard label="প্রত্যাখ্যাত" value={summary.counts.rejected} tone="alert" />
         </div>
       )}
-      {analytics.error ? (
-        <AdminError title="পোস্ট ভিজিট ও কলের সংখ্যা লোড করা যায়নি" message={analytics.error} className="mb-4" />
+      {analytics.error || contactStatsError ? (
+        <AdminError title="পোস্ট ভিজিট ও যোগাযোগের সংখ্যা লোড করা যায়নি" message={analytics.error ?? contactStatsError} className="mb-4" />
       ) : (
-        <section aria-label="পোস্টের ভিজিট ও কল পরিসংখ্যান" className="mb-4 grid grid-cols-2 gap-3">
+        <section aria-label="পোস্টের ভিজিট ও যোগাযোগ পরিসংখ্যান" className="mb-4 grid grid-cols-2 gap-3">
           <StatCard
-            label={selectedKind ? `${KIND_LABEL[selectedKind]} পেজ ভিজিট` : 'সংবাদ, চাকরি ও কেনাবেচা পেজ ভিজিট'}
+            label={selectedKind ? `${KIND_LABEL[selectedKind]} পেজ ভিজিট` : 'চাকরি ও কেনাবেচা পেজ ভিজিট'}
             value={analytics.directoryVisits}
           />
-          <StatCard label="কল বাটনে মোট চাপ" value={analytics.callClicks} tone="good" />
+          <StatCard label="কল বাটনে মোট চাপ" value={totalCallClicks} tone="good" />
+          <StatCard label="WhatsApp বাটনে মোট চাপ" value={totalWhatsappClicks} />
         </section>
       )}
 
@@ -274,7 +321,6 @@ export default async function AdminPostsPage({
             value={String(params.kind ?? '')}
             placeholder="সব ধরন"
             options={[
-              { value: 'news', label: 'খবর' },
               { value: 'job', label: 'চাকরি' },
               { value: 'buy_sell', label: 'কেনাবেচা' },
             ]}
@@ -321,7 +367,7 @@ export default async function AdminPostsPage({
 
       <AdminTable
         columns={columns}
-        rows={result.rows}
+        rows={rows}
         getKey={(row) => String(row.id)}
         compact
         caption={`${pageTitle} তালিকা`}

@@ -25,7 +25,7 @@
  * ----------------
  * Every profile is fictional. No profile carries a phone number, an email
  * address, a NID or a home address — contact happens through the tracked
- * request flow in `components/home-tutor/TutorRequestForm.tsx`, exactly as it
+ * private-phone contact flow, exactly as it
  * does for a real tutor. `isVerified` is `false` across the board and
  * `privatePhone` is the same `__protected__` sentinel the public mapper writes,
  * because demo content must never render a verification badge or a dialler it

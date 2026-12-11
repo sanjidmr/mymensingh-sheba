@@ -5,7 +5,7 @@ export default function VehicleDirectory() {
   return (
     <DirectoryShell
       title="গাড়ি, অটো ও CNG ভাড়া"
-      subtitle="আপনার যাত্রার জন্য যানবাহন বেছে নিয়ে ভাড়ার অনুরোধ পাঠান।"
+      subtitle="যানবাহনের তালিকা দেখুন এবং চালক বা মালিকের সঙ্গে সরাসরি যোগাযোগ করুন।"
       breadcrumbs={[{ label: 'গাড়ি, অটো ও CNG ভাড়া' }]}
     >
       <VehicleCategoryCards className="mt-5" />

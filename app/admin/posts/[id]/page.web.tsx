@@ -12,13 +12,11 @@ import { fetchAdminPostById } from '@/lib/admin/queries';
 export const dynamic = 'force-dynamic';
 
 const KIND_LABEL = {
-  news: 'সংবাদ',
   job: 'চাকরি',
   buy_sell: 'কেনাবেচা',
 } as const;
 
 const PUBLIC_ROUTE = {
-  news: '/news',
   job: '/jobs',
   buy_sell: '/buy-sell',
 } as const;

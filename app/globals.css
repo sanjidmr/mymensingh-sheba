@@ -61,7 +61,6 @@
   --font-sans: 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system,
     'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-display: 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
-  --font-news-serif: 'Noto Serif Bengali', 'Noto Sans Bengali', Georgia, serif;
 
   /* Deep Forest Green → Soft Sage Green — the primary identity.
      700 (#0C3B2E) is the brand anchor: nav, primary buttons, verified marks.
@@ -386,30 +385,6 @@
   #mobile-bottom-navigation svg {
     color: #0c3b2e;
     stroke-width: 2.25;
-  }
-
-  @media (max-width: 639px) {
-    .news-home-page h1 {
-      font-size: 1.4rem !important;
-    }
-
-    .news-home-page h2 {
-      font-size: 1.2rem !important;
-    }
-
-    .news-home-page h3 {
-      font-size: 1rem !important;
-    }
-
-    .news-home-page h4 {
-      font-size: 0.9rem !important;
-    }
-
-    .news-home-page p,
-    .news-home-page li,
-    .news-home-page a {
-      font-size: 0.8rem !important;
-    }
   }
 
   ::selection {

@@ -6,18 +6,14 @@ import {
   ToletProfile,
   HomeTutorProfile,
   BloodDonorProfile,
-  ServiceRequestItem,
   SavedListingItem,
   NotificationItem,
 } from './supabase/types';
 import { createClient, isSupabaseConfigured } from './supabase/client';
 import { safeUUID } from './safe';
-import { normalizeJsonArray } from './request-data';
-import { LAUNCH_SERVICES } from './services-data';
 import { isSafeInternalPath, type AppRole } from './auth-routes';
 import { normalizeBangladeshPhone } from './onboarding';
 import { normalizeAreaName } from './area-names';
-import { apiFetch } from './api-fetch';
 import { Browser } from '@capacitor/browser';
 import { isNative } from './platform';
 import { removeDeviceToken } from './native-push';
@@ -31,8 +27,6 @@ import { getSiteOrigin } from './site-url';
 const NOT_CONFIGURED_MESSAGE =
   'ডেটাবেজ সংযোগ নেই। Supabase কনফিগারেশন যাচাই করে আবার চেষ্টা করুন।';
 const ACCOUNT_DATA_PAGE_SIZE = 50;
-const SERVICE_REQUEST_COLUMNS =
-  'id, reference_code, customer_id, service_slug, status, area_id, address_line, contact_name, contact_phone, preferred_date, details, profile_id, profile_title, service_type, preferred_time, attachment_url, admin_notes, updated_at, created_at, pickup_area_id, destination_area_id, pickup_address, destination_address, pickup_floor, destination_floor, has_lift, parking_info, moving_items, photo_urls, quotation';
 const SAVED_ITEM_COLUMNS = 'id, user_id, item_type, item_id, created_at';
 const NOTIFICATION_COLUMNS =
   'id, user_id, target_role, title, body, type, related_type, related_id, is_read, created_at';
@@ -77,29 +71,6 @@ function authErrorLogDetails(error: unknown): Record<string, string | number | u
     code: typeof candidate.code === 'string' ? candidate.code : undefined,
     reason: typeof candidate.message === 'string' ? candidate.message : 'Unknown auth error',
   };
-}
-
-function mapServiceRequestRows(rows: Array<Record<string, unknown>>): ServiceRequestItem[] {
-  return rows.map((row) => {
-    const camel = toCamelObject(row) as unknown as ServiceRequestItem;
-    camel.movingItems = normalizeJsonArray(camel.movingItems).filter(
-      (item): item is NonNullable<ServiceRequestItem['movingItems']>[number] =>
-        Boolean(item) &&
-        typeof item === 'object' &&
-        typeof (item as Record<string, unknown>).id === 'string' &&
-        typeof (item as Record<string, unknown>).labelBn === 'string'
-    );
-    camel.photoUrls = normalizeJsonArray(camel.photoUrls).filter(
-      (url): url is string => typeof url === 'string'
-    );
-    const service = LAUNCH_SERVICES.find((s) => s.slug === camel.serviceSlug);
-    camel.serviceTitleBn = service?.nameBn || camel.serviceSlug;
-    if (!camel.profileTitleBn) {
-      camel.profileTitleBn =
-        ((camel as unknown as Record<string, unknown>).profileTitle as string) || undefined;
-    }
-    return camel;
-  });
 }
 
 function mapSavedItemRows(rows: Array<Record<string, unknown>>): SavedListingItem[] {
@@ -175,7 +146,6 @@ function notificationLink(n: {
   const id = n.relatedId;
   if (!id) return undefined;
   if (n.targetRole === 'admin') {
-    if (n.relatedType === 'service_request') return `/admin/requests/${id}`;
     if (n.relatedType === 'blood_request') return '/admin/blood/donors';
     if (n.relatedType === 'contact_message') return `/admin/messages/${id}`;
     return '/admin/reports';
@@ -206,11 +176,6 @@ interface AuthContextType {
   toletProfile: ToletProfile | null;
   homeTutorProfile: HomeTutorProfile | null;
   bloodDonorProfile: BloodDonorProfile | null;
-  requests: ServiceRequestItem[];
-  requestsLoading: boolean;
-  requestsError: string;
-  hasMoreRequests: boolean;
-  loadMoreRequests: () => Promise<void>;
   savedListings: SavedListingItem[];
   savedListingsLoading: boolean;
   savedListingsError: string;
@@ -257,9 +222,6 @@ interface AuthContextType {
     mode?: 'draft' | 'submit'
   ) => Promise<{ success: true; profile: BloodDonorProfile } | { success: false; error: string }>;
   toggleSaveItem: (item: Omit<SavedListingItem, 'id' | 'userId' | 'savedAt'>) => Promise<{ success: boolean; error?: string }>;
-  createServiceRequest: (
-    request: Omit<ServiceRequestItem, 'id' | 'customerId' | 'createdAt' | 'status' | 'serviceTitleBn'>
-  ) => Promise<{ success: boolean; error?: string; referenceCode?: string; requestId?: string }>;
 }
 
 interface UserRefreshResult {
@@ -283,12 +245,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [toletProfile, setToletProfile] = useState<ToletProfile | null>(null);
   const [homeTutorProfile, setHomeTutorProfile] = useState<HomeTutorProfile | null>(null);
   const [bloodDonorProfile, setBloodDonorProfile] = useState<BloodDonorProfile | null>(null);
-  const [requests, setRequests] = useState<ServiceRequestItem[]>([]);
-  const [requestsLoading, setRequestsLoading] = useState(true);
-  const [requestsError, setRequestsError] = useState('');
-  const [hasMoreRequests, setHasMoreRequests] = useState(false);
-  const requestCursorRef = React.useRef<AccountDataCursor | null>(null);
-  const requestLoadInFlightRef = React.useRef(false);
   const [savedListings, setSavedListings] = useState<SavedListingItem[]>([]);
   const [savedListingsLoading, setSavedListingsLoading] = useState(true);
   const [savedListingsError, setSavedListingsError] = useState('');
@@ -314,12 +270,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToletProfile(null);
     setHomeTutorProfile(null);
     setBloodDonorProfile(null);
-    setRequests([]);
-    setRequestsLoading(false);
-    setRequestsError('');
-    setHasMoreRequests(false);
-    requestCursorRef.current = null;
-    requestLoadInFlightRef.current = false;
     setSavedListings([]);
     setSavedListingsError('');
     setSavedListingsLoading(false);
@@ -331,54 +281,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setNotificationsLoading(false);
     notificationLoadInFlightRef.current = false;
   }, []);
-
-  const loadMoreRequests = useCallback(async () => {
-    if (!user?.id || requestLoadInFlightRef.current) return;
-    const client = createClient();
-    if (!client) {
-      setRequestsError(NOT_CONFIGURED_MESSAGE);
-      return;
-    }
-
-    requestLoadInFlightRef.current = true;
-    setRequestsLoading(true);
-    setRequestsError('');
-    try {
-      let query = client
-        .from('service_requests')
-        .select(SERVICE_REQUEST_COLUMNS)
-        .eq('customer_id', user.id)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false });
-      const cursor = requestCursorRef.current;
-      if (cursor) {
-        query = query.or(
-          `created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`
-        );
-      }
-      const { data, error } = await query.limit(ACCOUNT_DATA_PAGE_SIZE + 1);
-      if (activeUserIdRef.current !== user.id) return;
-      if (error) throw error;
-
-      const page = (data ?? []).slice(0, ACCOUNT_DATA_PAGE_SIZE);
-      const last = page[page.length - 1] as Record<string, unknown> | undefined;
-      requestCursorRef.current = last
-        ? { created_at: String(last.created_at), id: String(last.id) }
-        : requestCursorRef.current;
-      setHasMoreRequests((data?.length ?? 0) > ACCOUNT_DATA_PAGE_SIZE);
-      setRequests((previous) => [...previous, ...mapServiceRequestRows(page)]);
-    } catch (error) {
-      if (!isAbortError(error)) {
-        console.error('Signed-in service request page load failed:', error);
-        setRequestsError(`রিকোয়েস্ট লোড করা যায়নি: ${describeDataError(error)}`);
-      }
-    } finally {
-      if (activeUserIdRef.current === user.id) {
-        requestLoadInFlightRef.current = false;
-        setRequestsLoading(false);
-      }
-    }
-  }, [user]);
 
   const loadMoreSavedListings = useCallback(async () => {
     if (!user?.id || savedLoadInFlightRef.current) return;
@@ -501,7 +403,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ): Promise<UserRefreshResult> => {
       const requestSignal = signal ?? new AbortController().signal;
       if (activeUserIdRef.current !== userId) {
-        requestLoadInFlightRef.current = false;
         savedLoadInFlightRef.current = false;
       }
       activeUserIdRef.current = userId;
@@ -548,15 +449,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const role: AppRole =
         profile.role === 'admin'
           ? 'admin'
-          : profile.role === 'news_editor'
-            ? 'news_editor'
-            : 'customer';
+          : 'customer';
       setUser({ ...profile, status: profile.status || 'active' });
-      setRequests([]);
-      setRequestsLoading(true);
-      setRequestsError('');
-      setHasMoreRequests(false);
-      requestCursorRef.current = null;
       setSavedListings([]);
       setSavedListingsLoading(true);
       setSavedListingsError('');
@@ -572,7 +466,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         toletResult,
         tutorResult,
         donorResult,
-        requestResult,
         savedResult,
         personalNotificationResult,
         adminNotificationResult,
@@ -580,14 +473,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         client.rpc('fn_my_tolet_profile').abortSignal(requestSignal).maybeSingle(),
         client.rpc('fn_my_tutor_profile').abortSignal(requestSignal).maybeSingle(),
         client.rpc('fn_my_donor_profile').abortSignal(requestSignal).maybeSingle(),
-        client
-          .from('service_requests')
-          .select(SERVICE_REQUEST_COLUMNS)
-          .eq('customer_id', userId)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .limit(ACCOUNT_DATA_PAGE_SIZE + 1)
-          .abortSignal(requestSignal),
         client
           .from('saved_items')
           .select(SAVED_ITEM_COLUMNS)
@@ -631,25 +516,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setHomeTutorProfile(tutorRow ? (toCamelObject(tutorRow as Record<string, unknown>) as unknown as HomeTutorProfile) : null);
       const { data: donorRow } = donorResult;
       setBloodDonorProfile(donorRow ? (toCamelObject(donorRow as Record<string, unknown>) as unknown as BloodDonorProfile) : null);
-
-      if (requestResult.error) {
-        if (!isAbortError(requestResult.error)) {
-          console.error('Signed-in service request lookup failed:', requestResult.error);
-          setRequestsError(`রিকোয়েস্ট লোড করা যায়নি: ${describeDataError(requestResult.error)}`);
-        }
-        setRequests([]);
-        setHasMoreRequests(false);
-      } else {
-        const requestRows = requestResult.data ?? [];
-        const firstPage = requestRows.slice(0, ACCOUNT_DATA_PAGE_SIZE);
-        const lastRequest = firstPage[firstPage.length - 1];
-        requestCursorRef.current = lastRequest
-          ? { created_at: lastRequest.created_at, id: lastRequest.id }
-          : null;
-        setHasMoreRequests(requestRows.length > ACCOUNT_DATA_PAGE_SIZE);
-        setRequests(mapServiceRequestRows(firstPage));
-      }
-      setRequestsLoading(false);
 
       if (savedResult.error) {
         if (!isAbortError(savedResult.error)) {
@@ -1573,89 +1439,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: true };
   };
 
-  const createServiceRequest = async (
-    requestData: Omit<
-      ServiceRequestItem,
-      'id' | 'customerId' | 'createdAt' | 'status' | 'serviceTitleBn'
-    >
-  ): Promise<{ success: boolean; error?: string; referenceCode?: string; requestId?: string }> => {
-    if (!user) {
-      return { success: false, error: 'অনুরোধ পাঠাতে লগইন করতে হবে।' };
-    }
-
-    // Write first, then reflect it. A request that failed to persist must not
-    // appear in the customer's list as if it had been filed — and callers rely
-    // on this result to know whether the submission was really recorded.
-    let requestId: string | undefined;
-    let referenceCode: string | undefined;
-    if (isSupabaseConfigured) {
-      let response: Response;
-      try {
-        response = await apiFetch('/api/order', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            service_type: requestData.serviceSlug,
-            service_slug: requestData.serviceSlug,
-            service_label: requestData.serviceType || null,
-            area_id: requestData.areaId,
-            address_line: requestData.addressLine,
-            contact_name: requestData.contactName,
-            contact_phone: requestData.contactPhone,
-            preferred_date: requestData.preferredDate || null,
-            preferred_time: requestData.preferredTime || null,
-            details: requestData.details || null,
-            profile_id: requestData.profileId || null,
-            profile_title: requestData.profileTitleBn || null,
-            attachment_url: requestData.attachmentUrl || null,
-            pickup_area_id: requestData.pickupAreaId || null,
-            destination_area_id: requestData.destinationAreaId || null,
-            pickup_address: requestData.pickupAddress || null,
-            destination_address: requestData.destinationAddress || null,
-            pickup_floor: requestData.pickupFloor || null,
-            destination_floor: requestData.destinationFloor || null,
-            has_lift: requestData.hasLift || false,
-            parking_info: requestData.parkingInfo || null,
-            moving_items: requestData.movingItems ?? [],
-            photo_urls: requestData.photoUrls ?? [],
-          }),
-        });
-      } catch {
-        return { success: false, error: 'অনুরোধ সংরক্ষণ করা যায়নি। ইন্টারনেট সংযোগ যাচাই করে আবার চেষ্টা করুন।' };
-      }
-      let result: {
-        success?: boolean;
-        requestId?: string;
-        reference?: string;
-        error?: string;
-      };
-      try {
-        result = await response.json() as typeof result;
-      } catch {
-        return { success: false, error: 'সার্ভার থেকে সঠিক উত্তর পাওয়া যায়নি। আবার চেষ্টা করুন।' };
-      }
-      if (!response.ok || !result.success || !result.requestId) {
-        return { success: false, error: result.error || 'অনুরোধ সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।' };
-      }
-      requestId = result.requestId;
-      referenceCode = result.reference;
-    }
-
-    const newReq: ServiceRequestItem = {
-      ...requestData,
-      id: requestId ?? `req-${Date.now()}`,
-      referenceCode,
-      customerId: user.id,
-      status: 'new',
-      serviceTitleBn:
-        LAUNCH_SERVICES.find((s) => s.slug === requestData.serviceSlug)?.nameBn ||
-        requestData.serviceSlug,
-      createdAt: new Date().toISOString(),
-    };
-    setRequests((prev) => [newReq, ...prev]);
-    return { success: true, requestId, referenceCode };
-  };
-
   return (
     <AuthContext.Provider
       value={{
@@ -1663,11 +1446,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         toletProfile,
         homeTutorProfile,
         bloodDonorProfile,
-        requests,
-        requestsLoading,
-        requestsError,
-        hasMoreRequests,
-        loadMoreRequests,
         savedListings,
         savedListingsLoading,
         savedListingsError,
@@ -1700,7 +1478,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         activateHomeTutorProfile,
         activateBloodDonorProfile,
         toggleSaveItem,
-        createServiceRequest,
       }}
     >
       {children}

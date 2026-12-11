@@ -4,7 +4,6 @@ import type { Metadata } from 'next';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Facebook } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ContactHero from '@/components/contact/ContactHero';
@@ -16,7 +15,6 @@ import ContactClosing from '@/components/contact/ContactClosing';
 import { mergeSiteContact } from '@/lib/site-content';
 import type { SiteContentOverrides } from '@/lib/site-content';
 import { fetchSiteContentOverrides } from '@/lib/site-content-client';
-import type { ContactSubject } from '@/lib/contact-types';
 
 export const metadata: Metadata = {
   title: 'যোগাযোগ করুন — Mymensingh Sheba',
@@ -25,10 +23,7 @@ export const metadata: Metadata = {
 };
 
 export default function ContactPageClient() {
-  const searchParams = useSearchParams();
   const [overrides, setOverrides] = useState<SiteContentOverrides>();
-  const requestedSubject = searchParams.get('subject');
-  const initialSubject: ContactSubject | '' = requestedSubject === 'news_submission' ? 'news_submission' : '';
 
   useEffect(() => {
     let active = true;
@@ -60,7 +55,7 @@ export default function ContactPageClient() {
         </nav>
         <ContactHero contact={contact} />
         <Suspense fallback={null}>
-          <ContactComposer key={initialSubject} contact={contact} initialSubject={initialSubject} />
+          <ContactComposer contact={contact} />
         </Suspense>
         <ContactPostCta />
         <ContactFaq />

@@ -13,9 +13,9 @@ const STEPS = [
   },
   {
     icon: PhoneCall,
-    step: 'অনুরোধ',
-    title: 'অনুরোধ জমা দিন',
-    text: 'আপনার প্রয়োজন ও সময় জানান। অ্যাডমিন টিম অনুরোধটি যাচাই করে সঠিক সেবাদাতার সঙ্গে সংযুক্ত করে।',
+    step: 'যোগাযোগ',
+    title: 'সেবাদাতার সঙ্গে কথা বলুন',
+    text: 'কল বা WhatsApp বাটন ব্যবহার করে তালিকায় থাকা সেবাদাতার সঙ্গে সরাসরি যোগাযোগ করুন।',
   },
   {
     icon: BadgeCheck,
@@ -31,7 +31,7 @@ const STEPS = [
  */
 export default function StepsSection() {
   return (
-    <section id="how-it-works" className="scroll-mt-24 border-b border-brand-100/70 bg-mist-50">
+    <section className="border-b border-brand-100/70 bg-mist-50">
       <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.22em] text-brand-600 max-sm:hidden sm:text-xs">
@@ -42,7 +42,7 @@ export default function StepsSection() {
             সেবা পাওয়া এখন সহজ
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-balance text-sm leading-relaxed text-ink-500 sm:text-[15px]">
-            জটিল কিছু নয় — খুঁজুন, অনুরোধ জানান, নিরাপদে কাজ সম্পন্ন করুন।
+            জটিল কিছু নয় — খুঁজুন, সরাসরি যোগাযোগ করুন, সেবা নিন।
           </p>
         </div>
 
@@ -79,7 +79,7 @@ export default function StepsSection() {
               সেবা সমূহ দেখুন
             </Link>
             <Link
-              href="/how-it-works"
+              href="/services"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-brand-700 px-6 py-3 text-sm font-bold text-brand-800 transition-colors hover:bg-brand-50"
             >
               কোন সেবায় পোস্ট করা যায়?

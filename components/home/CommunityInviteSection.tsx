@@ -9,7 +9,6 @@ import {
   Layers,
   PenSquare,
   Star,
-  Workflow,
 } from 'lucide-react';
 import { FACEBOOK_MESSENGER_URL, PUBLIC_WHATSAPP_URL } from '@/lib/site-contact';
 import FacebookUpdatesLink from '@/components/site/FacebookUpdatesLink';
@@ -49,10 +48,6 @@ export default function CommunityInviteSection() {
           <Link href="/register" className={actionClass}>
             <PenSquare className="h-4 w-4 shrink-0 text-brand-950" aria-hidden="true" />
             <span className="truncate">সেবা যোগ করুন</span>
-          </Link>
-          <Link href="/how-it-works" className={actionClass}>
-            <Workflow className="h-4 w-4 shrink-0 text-brand-950" aria-hidden="true" />
-            <span className="truncate">ব্যবহারের নিয়ম</span>
           </Link>
           <button
             type="button"

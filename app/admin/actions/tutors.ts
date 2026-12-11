@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { runAdminAction, type ActionResult } from '@/lib/admin/actions';
-import type { TutorProfileStatus, ServiceRequestStatus } from '@/lib/supabase/types';
+import type { TutorProfileStatus } from '@/lib/supabase/types';
 
 const TUTOR_STATUSES: TutorProfileStatus[] = [
   'draft',
@@ -11,18 +11,6 @@ const TUTOR_STATUSES: TutorProfileStatus[] = [
   'rejected',
   'paused',
   'suspended',
-];
-
-const REQUEST_STATUSES: ServiceRequestStatus[] = [
-  'new',
-  'reviewing',
-  'contacted',
-  'in_progress',
-  'completed',
-  'cancelled',
-  'rejected',
-  'submitted',
-  'assigned',
 ];
 
 export async function moderateTutorProfile(input: {
@@ -188,40 +176,5 @@ export async function editTutorProfile(
     revalidatePath('/home-tutor');
     revalidatePath(`/home-tutor/${id}`);
     return { ok: true, message: 'টিউটর প্রোফাইলের তথ্য সংরক্ষিত হয়েছে।' };
-  });
-}
-
-export async function updateTutorRequest(input: {
-  id: string;
-  status: ServiceRequestStatus;
-  adminNotes?: string;
-}): Promise<ActionResult> {
-  return runAdminAction(async (client) => {
-    if (!/^[0-9a-f-]{36}$/i.test(input.id) || !REQUEST_STATUSES.includes(input.status)) {
-      return { ok: false, error: 'রিকোয়েস্ট বা স্ট্যাটাস সঠিক নয়।' };
-    }
-    const { data: request, error: lookupError } = await client
-      .from('service_requests')
-      .select('id')
-      .eq('id', input.id)
-      .eq('service_slug', 'home-tutor')
-      .maybeSingle();
-    if (lookupError || !request) return { ok: false, error: 'টিউটর রিকোয়েস্টটি পাওয়া যায়নি।' };
-
-    const patch: { status: ServiceRequestStatus; admin_notes?: string | null; updated_at: string } = {
-      status: input.status,
-      updated_at: new Date().toISOString(),
-    };
-    if (input.adminNotes !== undefined) patch.admin_notes = input.adminNotes.trim() || null;
-    const { error } = await client
-      .from('service_requests')
-      .update(patch)
-      .eq('id', input.id)
-      .eq('service_slug', 'home-tutor');
-    if (error) return { ok: false, error: error.message };
-
-    revalidatePath('/admin/tutor-requests');
-    revalidatePath(`/admin/tutor-requests/${input.id}`);
-    return { ok: true, message: 'রিকোয়েস্টের অবস্থা সংরক্ষিত হয়েছে।' };
   });
 }

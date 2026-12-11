@@ -5,7 +5,7 @@
  *
  * A real page, not a wrapper around the shared `PostDetail`. The shared
  * component treats buy-sell as one of three post kinds and prints the same
- * skeleton for all three, which is right for news and wrong here: a marketplace
+ * skeleton for all service directories, which is wrong here: a marketplace
  * item is a photo, a price and a phone number, and the page has to be built
  * around that order rather than around an article body.
  *

@@ -392,7 +392,7 @@ export default function ToletDetailPage({ params }: ToletDetailPageProps) {
             href="/home-moving"
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
           >
-            বাসা পাল্টানোর সেবা নিন
+            সেবা প্রদানকারী দেখুন
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </section>

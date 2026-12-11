@@ -7,7 +7,6 @@ import {
   Wind,
   Move,
   Briefcase,
-  Newspaper,
   ShoppingBag,
   Wifi,
   BookOpen,
@@ -69,7 +68,6 @@ export interface HomepageCategory {
   compact?: boolean;
   /** Dense cards — even tighter than compact (short image, tiny body) to take very little vertical space */
   dense?: boolean;
-  viewAll?: { href: string; label: string };
   items: HomepageService[];
 }
 
@@ -78,13 +76,12 @@ export interface HomepageCategory {
 /* ------------------------------------------------------------------ */
 export const DAILY_CATEGORY: HomepageCategory = {
   id: 'daily',
-  title: 'জনপ্রিয় সেবা',
+  title: 'দৈনন্দিন সেবা',
   description:
     'বাসা, মেরামত, যাতায়াত ও পড়াশোনা — জীবন চলার কাজগুলো এখন এক পরিচিত জায়গায়।',
   tone: 'white',
   grid: 'grid-cols-8 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8',
   compact: true,
-  viewAll: { href: '/services', label: 'সব সেবা দেখুন' },
   items: [
     {
       id: 'tolet',
@@ -129,7 +126,7 @@ export const DAILY_CATEGORY: HomepageCategory = {
       href: '/electrician',
       image: '/e&p.jpg',
       chips: ['ওয়্যারিং', 'মেরামত'],
-      cta: 'সেবা নিন',
+      cta: 'সেবা দেখুন',
       icon: Zap,
     },
     {
@@ -140,7 +137,7 @@ export const DAILY_CATEGORY: HomepageCategory = {
       href: '/plumber',
       image: '/e&p.jpg',
       chips: ['পাইপ', 'স্যানিটারি'],
-      cta: 'সেবা নিন',
+      cta: 'সেবা দেখুন',
       icon: Wrench,
     },
     {
@@ -173,13 +170,12 @@ export const DAILY_CATEGORY: HomepageCategory = {
 /* ------------------------------------------------------------------ */
 export const SHOP_TRAVEL_CATEGORY: HomepageCategory = {
   id: 'shop-travel',
-  title: 'প্রয়োজনীয় সব সেবা',
+  title: 'অন্যান্য প্রয়োজনীয় সেবা',
   description:
     'শুধু সেবা নয় — জীবনযাপন আর জ্ঞানের জায়গাগুলোও যেন হাতের কাছেই থাকে।',
   tone: 'mist',
   grid: 'grid-cols-4 sm:grid-cols-4 lg:grid-cols-7',
   compact: true,
-  viewAll: { href: '/services', label: 'সব সেবা দেখুন' },
   items: [
     {
       id: 'blood-donor',
@@ -215,17 +211,6 @@ export const SHOP_TRAVEL_CATEGORY: HomepageCategory = {
       chips: ['নিয়োগ বিজ্ঞপ্তি'],
       cta: 'দেখুন',
       icon: Briefcase,
-    },
-    {
-      id: 'news',
-      name: 'স্থানীয় খবর ও ঘোষণা',
-      en: 'স্থানীয় খবর',
-      text: 'ময়মনসিংহের প্রয়োজনীয় খবর ও ঘোষণা, অবিলম্বে।',
-      href: '/news',
-      image: '/news.jpg',
-      chips: ['স্থানীয় খবর'],
-      cta: 'দেখুন',
-      icon: Newspaper,
     },
     {
       id: 'wifi',

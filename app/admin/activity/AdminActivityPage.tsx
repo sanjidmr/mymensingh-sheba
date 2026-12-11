@@ -19,8 +19,6 @@ const ENTITY_LABELS: Record<string, { label: string; href: string }> = {
   tolet_profiles: { label: 'বাসা মালিক', href: '/admin/approvals' },
   blood_donor_profiles: { label: 'রক্তদাতা', href: '/admin/blood/donors' },
   staff_profiles: { label: 'সেবা প্রোফাইল', href: '/admin/services' },
-  service_requests: { label: 'সেবা রিকোয়েস্ট', href: '/admin/requests' },
-  vehicle_requests: { label: 'গাড়ি রিকোয়েস্ট', href: '/admin/vehicle-requests' },
   tolet_listings: { label: 'বাসা ভাড়া পোস্ট', href: '/admin/tolet' },
   community_posts: { label: 'কমিউনিটি পোস্ট', href: '/admin/posts' },
   service_listings: { label: 'সেবা তালিকা', href: '/admin/directories/coaching' },
